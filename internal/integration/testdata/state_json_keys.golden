@@ -80,7 +80,11 @@ headers.X-PLATFORM
 headers.X-PLATFORM-VERSION
 headers.X-Title
 headers.fixture-key
+maxChatBodyBytes
+maxCountTokensBytes
+maxMessagesBodyBytes
 maxRequestBodyBytes
+maxResponsesBodyBytes
 modelAliases
 modelAliases[].alias
 modelAliases[].force
@@ -295,6 +299,7 @@ proxyStrategy
 [].providerId
 [].providerName
 [].requestedModel
+[].semanticOutcome
 [].startedAt
 [].stream
 [].totalTokens

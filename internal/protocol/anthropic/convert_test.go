@@ -12,7 +12,10 @@ func TestToOpenAIBasic(t *testing.T) {
 		Messages: []Message{{Role: "user", Content: "hi"}},
 	}
 	var logs []string
-	out := ToOpenAI(req, Options{Logf: func(f string, a ...any) { logs = append(logs, f) }})
+	out, err := ToOpenAI(req, Options{Logf: func(f string, a ...any) { logs = append(logs, f) }})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if out["model"] != "claude" || out["max_tokens"] != 100 || out["stream"] != true {
 		t.Fatalf("out = %v", out)
 	}
@@ -36,7 +39,10 @@ func TestToOpenAIBasic(t *testing.T) {
 
 func TestToOpenAIOverrideWins(t *testing.T) {
 	req := Request{Messages: []Message{{Role: "user", Content: "x"}}, System: json.RawMessage(`"client"`)}
-	out := ToOpenAI(req, Options{SystemOverride: "override"})
+	out, err := ToOpenAI(req, Options{SystemOverride: "override"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	msgs := out["messages"].([]any)
 	if msgs[0].(map[string]any)["content"] != "override" {
 		t.Fatalf("system = %v", msgs[0])
@@ -46,15 +52,27 @@ func TestToOpenAIOverrideWins(t *testing.T) {
 func TestToOpenAIThinking(t *testing.T) {
 	base := Request{Messages: []Message{{Role: "user", Content: "x"}}}
 	base.Thinking = json.RawMessage(`{"type":"enabled"}`)
-	if got := ToOpenAI(base, Options{ReasoningEffort: "high"})["reasoning_effort"]; got != "high" {
+	out, err := ToOpenAI(base, Options{ReasoningEffort: "high"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := out["reasoning_effort"]; got != "high" {
 		t.Fatalf("enabled = %v", got)
 	}
 	base.Thinking = json.RawMessage(`{"type":"disabled"}`)
-	if got := ToOpenAI(base, Options{ReasoningEffort: "high"})["reasoning_effort"]; got != "none" {
+	out, err = ToOpenAI(base, Options{ReasoningEffort: "high"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := out["reasoning_effort"]; got != "none" {
 		t.Fatalf("disabled = %v", got)
 	}
 	base.Thinking = json.RawMessage(`{"type":"other"}`)
-	if _, ok := ToOpenAI(base, Options{ReasoningEffort: "high"})["reasoning_effort"]; ok {
+	out, err = ToOpenAI(base, Options{ReasoningEffort: "high"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := out["reasoning_effort"]; ok {
 		t.Fatal("unexpected reasoning_effort")
 	}
 }
@@ -96,7 +114,10 @@ func TestToOpenAIToolUseAndResult(t *testing.T) {
 			}},
 		},
 	}
-	out := ToOpenAI(req, Options{NewToolUseID: func() string { return "generated" }})
+	out, err := ToOpenAI(req, Options{NewToolUseID: func() string { return "generated" }})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	msgs := out["messages"].([]any)
 	if len(msgs) != 3 {
 		t.Fatalf("messages = %v", msgs)
@@ -126,7 +147,10 @@ func TestToOpenAICompactionBlock(t *testing.T) {
 	req := Request{Messages: []Message{{Role: "user", Content: []any{
 		map[string]any{"type": "compaction", "content": "summary text"},
 	}}}}
-	out := ToOpenAI(req, Options{})
+	out, err := ToOpenAI(req, Options{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	msgs := out["messages"].([]any)
 	if len(msgs) != 2 {
 		t.Fatalf("messages = %v", msgs)

@@ -8,12 +8,15 @@ import (
 // ============ Responses API 转换测试 ============
 
 func TestResponsesToChatStringInput(t *testing.T) {
-	out := responsesToChat(map[string]any{
+	out, err := responsesToChat(map[string]any{
 		"model":             "m1",
 		"input":             "hello",
 		"instructions":      "be brief",
 		"max_output_tokens": 500.0,
 	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	msgs := out["messages"].([]any)
 	if len(msgs) != 2 {
 		t.Fatalf("want system+user, got %d", len(msgs))
@@ -39,7 +42,10 @@ func TestResponsesToChatToolRoundTrip(t *testing.T) {
 			"parameters": map[string]any{"type": "object"},
 		}},
 	}
-	out := responsesToChat(body)
+	out, err := responsesToChat(body)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	msgs := out["messages"].([]any)
 	if len(msgs) != 3 {
 		t.Fatalf("want user+assistant(tool_call)+tool, got %d msgs", len(msgs))

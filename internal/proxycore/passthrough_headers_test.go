@@ -92,7 +92,7 @@ func TestWithBodyLimitRejectsOversizedBody(t *testing.T) {
 	t.Cleanup(func() { ConfigProvider = old })
 
 	var readErr error
-	h := withBodyLimit(func(w http.ResponseWriter, r *http.Request) {
+	handler := withBodyLimit(16)(func(w http.ResponseWriter, r *http.Request) {
 		_, readErr = io.ReadAll(r.Body)
 		if readErr != nil {
 			w.WriteHeader(http.StatusBadRequest)
@@ -100,20 +100,24 @@ func TestWithBodyLimitRejectsOversizedBody(t *testing.T) {
 		}
 	})
 
-	srv := httptest.NewServer(h)
+	srv := httptest.NewServer(handler)
 	defer srv.Close()
 
+	// Oversized body: middleware returns 413 before handler runs.
 	resp, err := http.Post(srv.URL, "application/json", strings.NewReader(strings.Repeat("a", 64)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "too large") {
-		t.Fatalf("oversized body must fail the read: status=%d body=%q", resp.StatusCode, body)
+	if resp.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized body must return 413: status=%d body=%q", resp.StatusCode, body)
+	}
+	if !strings.Contains(string(body), "request_too_large") {
+		t.Fatalf("error type must be request_too_large: body=%q", body)
 	}
 
-	// Within limit: reads fine.
+	// Within limit: reads fine, handler runs.
 	resp2, err := http.Post(srv.URL, "application/json", strings.NewReader(`{"model":"m"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -128,11 +132,11 @@ func TestWithBodyLimitDisabledPassesEverything(t *testing.T) {
 	installPassthroughConfig(t, false) // MaxRequestBodyBytes zero
 	big := strings.Repeat("b", 1<<20)
 	var got string
-	h := withBodyLimit(func(w http.ResponseWriter, r *http.Request) {
+	handler := withBodyLimit(0)(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		got = string(b)
 	})
-	srv := httptest.NewServer(h)
+	srv := httptest.NewServer(handler)
 	defer srv.Close()
 	resp, err := http.Post(srv.URL, "application/json", strings.NewReader(big))
 	if err != nil {

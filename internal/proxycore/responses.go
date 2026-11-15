@@ -25,11 +25,11 @@ import (
 // 所有上游生效：zen 免费模型与 Cline 账号池均可通过该端点访问（Cursor 等客户端直连）。
 // ============================================================================
 
-func responsesToChat(body map[string]any) map[string]any {
+func responsesToChat(body map[string]any) (map[string]any, error) {
 	return responsesconv.ToChat(body)
 }
 
-func responsesInputToMessages(input any) []any {
+func responsesInputToMessages(input any) ([]any, error) {
 	return responsesconv.InputToMessages(input)
 }
 
@@ -80,20 +80,20 @@ func chatStreamToResponses(ctx context.Context, w http.ResponseWriter, upstream 
 	if reqLog != nil {
 		startedAt = reqLog.StartedAt
 	}
-	finalize := func(ok bool, reason string) {
+	finalize := func(ok bool, reason string, outcome domain.SemanticOutcome) {
 		res.usage = latestUsage
 		if reqLog == nil {
 			return
 		}
 		recordUsage(acc, upstream, reqLog, reqLog.Model, latestUsage)
-		requestlog.Finalize(reqLog, latestUsage, res.firstOutputAt, startedAt, ok, reason)
+		requestlog.Finalize(reqLog, latestUsage, res.firstOutputAt, startedAt, ok, reason, outcome)
 	}
 	gone := func() streamResult {
 		upstream.Body.Close()
 		res.clientGone = true
 		res.usage = latestUsage
 		if reqLog != nil {
-			requestlog.Finalize(reqLog, latestUsage, res.firstOutputAt, startedAt, false, "client disconnected")
+			requestlog.Finalize(reqLog, latestUsage, res.firstOutputAt, startedAt, false, "client disconnected", domain.SemanticRetryable)
 		}
 		return res
 	}
@@ -133,13 +133,13 @@ func chatStreamToResponses(ctx context.Context, w http.ResponseWriter, upstream 
 					})
 					sink.release()
 					res.terminal = true
-					finalize(true, "")
+					finalize(true, "", domain.SemanticSuccess)
 					return res
 				}
 				if res.produced {
 					res.truncated = true
 					s.Fail("upstream stream ended before completion", "upstream_stream_truncated")
-					finalize(false, "upstream stream truncated before completion")
+					finalize(false, "upstream stream truncated before completion", domain.SemanticRetryable)
 					return res
 				}
 				res.empty = true
@@ -248,7 +248,7 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	reqLog := domain.RequestLog{StartedAt: time.Now(), Protocol: "responses", Model: model, Stream: isStream}
 
 	if msg := legacyIngressFreeOnlyRejection(model); msg != "" {
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg)
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
 			"error": map[string]string{"message": msg, "type": "invalid_request_error"},
 		})
@@ -263,7 +263,13 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	chat := responsesToChat(params)
+	chat, err := responsesToChat(params)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
+			"error": map[string]string{"message": err.Error(), "type": "invalid_request_error"},
+		})
+		return
+	}
 	// 清洗畸形 tool_calls（空 function.name / 孤儿 tool 结果），避免上游 400
 	if msgs, ok := chat["messages"].([]any); ok {
 		chat["messages"] = openaichat.SanitizeMessages(msgs)
@@ -274,7 +280,7 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	call, err := startUnifiedDispatch(r.Context(), chat, isStream, "responses", sessionID, &reqLog)
 	if err != nil {
 		log.Printf("  responses api error: %v", err)
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error())
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)
 		status := unifiedDispatchHTTPStatus(chatModel, err)
 		errType := "api_error"
 		if status == http.StatusBadRequest {
@@ -288,7 +294,7 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	upResp, acc := call.result.Response, call.result.Account
 	if upResp == nil || upResp.Body == nil {
 		err := fmt.Errorf("upstream returned no response")
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error())
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)
 		httpx.WriteJSON(w, http.StatusBadGateway, map[string]any{
 			"error": map[string]string{"message": err.Error(), "type": "api_error"},
 		})
@@ -305,7 +311,7 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	copyPassthroughHeaders(w, upResp.Header)
 	var raw map[string]any
 	if err := json.NewDecoder(upResp.Body).Decode(&raw); err != nil {
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, "decode response: "+err.Error())
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, "decode response: "+err.Error(), domain.SemanticRetryable)
 		status := http.StatusInternalServerError
 		if call.result.Serving.ProviderID == "opencode" || reqLog.RequestedModel != "" {
 			status = http.StatusBadGateway
@@ -319,7 +325,7 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	restoreToolCallsInResponse(out, reqLog.ToolNames)
 	usage := ParseTokenUsage(out["usage"])
 	recordUsage(acc, upResp, &reqLog, reqLog.Model, usage)
-	requestlog.Finalize(&reqLog, usage, time.Time{}, reqLog.StartedAt, true, "")
+	requestlog.Finalize(&reqLog, usage, time.Time{}, reqLog.StartedAt, true, "", domain.SemanticSuccess)
 	httpx.WriteJSON(w, http.StatusOK, chatToResponses(out))
 }
 

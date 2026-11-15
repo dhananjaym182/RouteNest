@@ -237,20 +237,8 @@ func RunQuickModelTest(model string, forcedProvider *CustomProvider, pinSource s
 		return result
 	}
 
-	kind := combos.RouteKind(model)
-	switch kind {
-	case "reject":
-		setResult(zen.UpstreamOpenCode, fmt.Sprintf("model %q is a paid opencode model; only free models are proxied", model))
-		return result
-	case "zen-degraded":
-		setResult(zen.UpstreamOpenCode, fmt.Sprintf("model %q temporarily unavailable (opencode zen degraded)", model))
-		return result
-	case "zen":
-		tryZen()
-		return result
-	}
-
-	// cline 侧：先自定义 provider（若有），失败/缺席再走账号池。
+	// First, always try custom providers (they bypass cooldown/budget and work independently of zen state).
+	// This is the correct behavior for model testing - test actual availability via providers first.
 	var lastProviderErr error
 	for _, p := range providers.ResolveForModelProbe(model) {
 		resp, err := providers.ProbeCall(p, params, false)
@@ -264,8 +252,28 @@ func RunQuickModelTest(model string, forcedProvider *CustomProvider, pinSource s
 		log.Printf("  model test: provider attempt failed name=%s model=%q: %v", p.Name, model, err)
 	}
 	if lastProviderErr != nil {
-		log.Printf("  model test: model %q provider fallback to account pool: %v", model, lastProviderErr)
+		log.Printf("  model test: model %q provider fallback to zen/cline: %v", model, lastProviderErr)
 	}
+
+	// Only if no custom providers worked, check zen routing state.
+	kind := combos.RouteKind(model)
+	switch kind {
+	case "reject":
+		setResult(zen.UpstreamOpenCode, fmt.Sprintf("model %q is a paid opencode model; only free models are proxied", model))
+		return result
+	case "zen-degraded":
+		// zen is degraded - try zen directly anyway (probe bypasses failover), then fall back to pool.
+		tryZen()
+		if result["ok"] == true {
+			return result
+		}
+		// zen failed, fall through to pool
+	case "zen":
+		tryZen()
+		return result
+	}
+
+	// cline 侧：账号池兜底。
 	tryPool()
 	return result
 }

@@ -173,3 +173,113 @@ func TestSSEWriterCompleteText(t *testing.T) {
 		}
 	}
 }
+
+func TestSSEWriterParallelToolCalls(t *testing.T) {
+	rec := httptest.NewRecorder()
+	s := NewSSEWriter(rec)
+	st := &StreamState{}
+
+	// First delta: two tool calls arrive with IDs and names
+	s.EmitDelta(map[string]any{"tool_calls": []any{
+		map[string]any{"id": "call_1", "function": map[string]any{"name": "lookup", "arguments": `{"q":`}},
+		map[string]any{"id": "call_2", "function": map[string]any{"name": "search", "arguments": `{"term":`}},
+	}}, st)
+
+	// Second delta: argument fragments for both calls (no IDs, but same array order)
+	s.EmitDelta(map[string]any{"tool_calls": []any{
+		map[string]any{"function": map[string]any{"arguments": `"x"}`}},
+		map[string]any{"function": map[string]any{"arguments": `"y"}`}},
+	}}, st)
+
+	s.Complete(st, Usage{Prompt: 10, Completion: 20, Total: 30})
+
+	events := parseSSE(t, rec.Body.String())
+
+	// Should have two output_item.added for tool calls (indices 1 and 2)
+	addedCount := 0
+	argsDoneCount := 0
+	itemDoneCount := 0
+	var call1Args, call2Args string
+	for _, e := range events {
+		switch e.Name {
+		case "response.output_item.added":
+			if e.Data["output_index"] != float64(0) { // skip text output_index 0
+				addedCount++
+			}
+		case "response.function_call_arguments.done":
+			argsDoneCount++
+			idx := e.Data["output_index"]
+			if idx == float64(1) {
+				call1Args = e.Data["arguments"].(string)
+			} else if idx == float64(2) {
+				call2Args = e.Data["arguments"].(string)
+			}
+		case "response.output_item.done":
+			if e.Data["output_index"] != float64(0) {
+				itemDoneCount++
+			}
+		}
+	}
+
+	if addedCount != 2 {
+		t.Fatalf("expected 2 tool call added events, got %d", addedCount)
+	}
+	if argsDoneCount != 2 {
+		t.Fatalf("expected 2 args done events, got %d", argsDoneCount)
+	}
+	if itemDoneCount != 2 {
+		t.Fatalf("expected 2 item done events, got %d", itemDoneCount)
+	}
+	if call1Args != `{"q":"x"}` {
+		t.Fatalf("call 1 args = %q, want %q", call1Args, `{"q":"x"}`)
+	}
+	if call2Args != `{"term":"y"}` {
+		t.Fatalf("call 2 args = %q, want %q", call2Args, `{"term":"y"}`)
+	}
+}
+
+func TestSSEWriterInterleavedToolCalls(t *testing.T) {
+	rec := httptest.NewRecorder()
+	s := NewSSEWriter(rec)
+	st := &StreamState{}
+
+	// First delta: call 1 starts
+	s.EmitDelta(map[string]any{"tool_calls": []any{
+		map[string]any{"id": "call_1", "function": map[string]any{"name": "first", "arguments": `{"a":`}},
+	}}, st)
+
+	// Second delta: call 2 starts (parallel)
+	s.EmitDelta(map[string]any{"tool_calls": []any{
+		map[string]any{"function": map[string]any{"arguments": `1`}}, // fragment for call_1
+		map[string]any{"id": "call_2", "function": map[string]any{"name": "second", "arguments": `{"b":`}},
+	}}, st)
+
+	// Third delta: more fragments
+	s.EmitDelta(map[string]any{"tool_calls": []any{
+		map[string]any{"function": map[string]any{"arguments": `2`}}, // fragment for call_1
+		map[string]any{"function": map[string]any{"arguments": `3`}}, // fragment for call_2
+	}}, st)
+
+	s.Complete(st, Usage{})
+
+	events := parseSSE(t, rec.Body.String())
+
+	// Verify both calls completed with correct accumulated arguments
+	argsDone := make(map[int]string)
+	for _, e := range events {
+		if e.Name == "response.function_call_arguments.done" {
+			idx := int(e.Data["output_index"].(float64))
+			argsDone[idx] = e.Data["arguments"].(string)
+		}
+	}
+
+	if len(argsDone) != 2 {
+		t.Fatalf("expected 2 tool calls, got %d", len(argsDone))
+	}
+	if argsDone[1] != `{"a":12` {
+		t.Fatalf("call 1 args = %q, want %q", argsDone[1], `{"a":12`)
+	}
+	if argsDone[2] != `{"b":3` {
+		t.Fatalf("call 2 args = %q, want %q", argsDone[2], `{"b":3`)
+	}
+}

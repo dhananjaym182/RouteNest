@@ -30,5 +30,5 @@ func AnthropicToOpenAI(body []byte) (map[string]any, error) {
 	if err := json.Unmarshal(body, &req); err != nil {
 		return nil, err
 	}
-	return anthropic.MessagesToOpenAI(req, AnthropicOptions()), nil
+	return anthropic.MessagesToOpenAI(req, AnthropicOptions())
 }

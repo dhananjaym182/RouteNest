@@ -27,7 +27,10 @@ func TestAnthropicThinkingMapping(t *testing.T) {
 		if c.thinking != "" {
 			req.Thinking = json.RawMessage(c.thinking)
 		}
-		out := AnthropicToOpenAI(req)
+		out, err := AnthropicToOpenAI(req)
+		if err != nil {
+			t.Fatalf("[%s] unexpected error: %v", c.name, err)
+		}
 		got, ok := out["reasoning_effort"]
 		if c.want == nil {
 			if ok {

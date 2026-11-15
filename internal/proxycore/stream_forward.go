@@ -442,13 +442,13 @@ func handleStreamResponse(ctx context.Context, w http.ResponseWriter, upstream *
 	sawTerminal := false
 	sawDone := false
 
-	finalize := func(ok bool, reason string) {
+	finalize := func(ok bool, reason string, outcome domain.SemanticOutcome) {
 		res.usage = latestUsage
 		if reqLog == nil {
 			return
 		}
 		recordUsage(acc, upstream, reqLog, reqLog.Model, latestUsage)
-		requestlog.Finalize(reqLog, latestUsage, res.firstOutputAt, reqLog.StartedAt, ok, reason)
+		requestlog.Finalize(reqLog, latestUsage, res.firstOutputAt, reqLog.StartedAt, ok, reason, outcome)
 	}
 
 	gone := func() streamResult {
@@ -456,7 +456,7 @@ func handleStreamResponse(ctx context.Context, w http.ResponseWriter, upstream *
 		res.clientGone = true
 		res.usage = latestUsage
 		if reqLog != nil {
-			requestlog.Finalize(reqLog, latestUsage, res.firstOutputAt, reqLog.StartedAt, false, "client disconnected")
+			requestlog.Finalize(reqLog, latestUsage, res.firstOutputAt, reqLog.StartedAt, false, "client disconnected", domain.SemanticRetryable)
 		}
 		return res
 	}
@@ -502,13 +502,13 @@ func handleStreamResponse(ctx context.Context, w http.ResponseWriter, upstream *
 					}
 					sink.release()
 					res.terminal = true
-					finalize(true, "")
+					finalize(true, "", domain.SemanticSuccess)
 					return res
 				}
 				if res.produced {
 					res.truncated = true
 					emitChatStreamError(w, "upstream stream ended before completion")
-					finalize(false, "upstream stream truncated before completion")
+					finalize(false, "upstream stream truncated before completion", domain.SemanticRetryable)
 					return res
 				}
 				res.empty = true
@@ -539,7 +539,7 @@ func handleStreamResponse(ctx context.Context, w http.ResponseWriter, upstream *
 				sawTerminal = true
 				sink.release()
 				res.terminal = true
-				finalize(true, "")
+				finalize(true, "", domain.SemanticSuccess)
 				return res
 			}
 
@@ -632,7 +632,7 @@ func serveWithBootstrap(
 		}
 		if retry == nil || attempt >= maxBoot {
 			emitError(w, message)
-			requestlog.Finalize(reqLog, res.usage, res.firstOutputAt, reqLog.StartedAt, false, message)
+			requestlog.Finalize(reqLog, res.usage, res.firstOutputAt, reqLog.StartedAt, false, message, domain.SemanticRetryable)
 			return
 		}
 		if currentAcc != nil && reqLog.Model != "" {
@@ -646,7 +646,7 @@ func serveWithBootstrap(
 			}
 			detail := message + ": " + err.Error()
 			emitError(w, detail)
-			requestlog.Finalize(reqLog, res.usage, res.firstOutputAt, reqLog.StartedAt, false, detail)
+			requestlog.Finalize(reqLog, res.usage, res.firstOutputAt, reqLog.StartedAt, false, detail, domain.SemanticRetryable)
 			return
 		}
 		current, currentAcc = retryResp, retryAcc

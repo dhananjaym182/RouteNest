@@ -183,11 +183,12 @@ func List(limit int, cursor string) (requestLogPage, error) {
 	return page, nil
 }
 
-func Finalize(entry *requestLog, usage openaichat.Usage, firstOutputAt time.Time, startedAt time.Time, completed bool, errMsg string) {
+func Finalize(entry *requestLog, usage openaichat.Usage, firstOutputAt time.Time, startedAt time.Time, completed bool, errMsg string, semanticOutcome domain.SemanticOutcome) {
 	entry.FinishedAt = time.Now()
 	entry.DurationMs = entry.FinishedAt.Sub(startedAt).Milliseconds()
 	entry.Completed = completed
 	entry.Error = platform.Truncate(errMsg, 200)
+	entry.SemanticOutcome = semanticOutcome
 
 	if usage.Valid {
 		entry.UsageAvailable = true

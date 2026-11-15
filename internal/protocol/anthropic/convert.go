@@ -104,7 +104,8 @@ func ExtractStringContent(raw json.RawMessage) string {
 }
 
 // ToOpenAI converts an Anthropic Messages request to OpenAI chat params.
-func ToOpenAI(req Request, opts Options) map[string]any {
+// Returns an error if the request contains unsupported content (e.g., images).
+func ToOpenAI(req Request, opts Options) (map[string]any, error) {
 	openAI := map[string]any{
 		"model":      req.Model,
 		"max_tokens": req.MaxTokens,
@@ -176,7 +177,7 @@ func ToOpenAI(req Request, opts Options) map[string]any {
 						textParts = append(textParts, t)
 					}
 				case "image":
-					// images are not forwarded
+					return nil, fmt.Errorf("images are not supported in Anthropic Messages API; please use OpenAI Responses API for multimodal inputs")
 				case "tool_use":
 					// Skip malformed tool_use blocks with an empty name.
 					name, _ := b["name"].(string)
@@ -245,7 +246,7 @@ func ToOpenAI(req Request, opts Options) map[string]any {
 	}
 
 	openAI["messages"] = msgs
-	return openAI
+	return openAI, nil
 }
 
 // FromOpenAI converts an OpenAI chat completion (or chunk simulated as one)

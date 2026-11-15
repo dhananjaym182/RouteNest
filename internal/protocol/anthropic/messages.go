@@ -28,14 +28,16 @@ type MessagesRequest struct {
 }
 
 // MessagesToOpenAI converts an Anthropic Messages request to OpenAI form.
-func MessagesToOpenAI(req MessagesRequest, opts Options) map[string]any {
+// Returns an error if the request contains unsupported content (e.g., images).
+func MessagesToOpenAI(req MessagesRequest, opts Options) (map[string]any, error) {
 	msgs := make([]Message, 0, len(req.Messages))
 	for _, m := range req.Messages {
 		msgs = append(msgs, Message{Role: m.Role, Content: m.Content})
 	}
-	return ToOpenAI(Request{
+	openAIReq, err := ToOpenAI(Request{
 		Model: req.Model, MaxTokens: req.MaxTokens, Stream: req.Stream,
 		Temperature: req.Temperature, TopP: req.TopP, System: req.System,
 		Messages: msgs, Tools: req.Tools, ToolChoice: req.ToolChoice, Thinking: req.Thinking,
 	}, opts)
+	return openAIReq, err
 }

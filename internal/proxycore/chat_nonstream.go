@@ -15,7 +15,7 @@ func handleNonStreamResponse(w http.ResponseWriter, upstream *http.Response, acc
 	copyPassthroughHeaders(w, upstream.Header)
 	var raw map[string]any
 	if err := json.NewDecoder(upstream.Body).Decode(&raw); err != nil {
-		requestlog.Finalize(reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, "decode response: "+err.Error())
+		requestlog.Finalize(reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, "decode response: "+err.Error(), domain.SemanticRetryable)
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{
 			"error": map[string]string{"message": err.Error(), "type": "parse_error"},
 		})
@@ -34,7 +34,7 @@ func handleNonStreamResponse(w http.ResponseWriter, upstream *http.Response, acc
 	restoreToolCallsInResponse(out, reqLog.ToolNames)
 	usage := ParseTokenUsage(out["usage"])
 	recordUsage(acc, upstream, reqLog, reqLog.Model, usage)
-	requestlog.Finalize(reqLog, usage, time.Time{}, reqLog.StartedAt, true, "")
+	requestlog.Finalize(reqLog, usage, time.Time{}, reqLog.StartedAt, true, "", domain.SemanticSuccess)
 
 	if msg, ok := protocol.GetNested(out, "choices", 0, "message").(map[string]any); ok {
 		tc, _ := msg["tool_calls"].([]any)

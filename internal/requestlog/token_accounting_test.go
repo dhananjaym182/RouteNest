@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"routenest/internal/budget"
+	"routenest/internal/domain"
 	"routenest/internal/platform"
 	"routenest/internal/protocol/openaichat"
 	"routenest/internal/providers"
@@ -48,8 +49,8 @@ func TestFinalizeReplaysOneIdempotentProviderTokenEvent(t *testing.T) {
 		ProviderID: "provider-finalize", BudgetAttemptID: receipt.AttemptID,
 	}
 	usage := openaichat.Usage{Valid: true, Prompt: 3, Completion: 4, Total: 7}
-	Finalize(entry, usage, time.Time{}, now, true, "")
-	Finalize(entry, usage, time.Time{}, now, true, "")
+	Finalize(entry, usage, time.Time{}, now, true, "", domain.SemanticSuccess)
+	Finalize(entry, usage, time.Time{}, now, true, "", domain.SemanticSuccess)
 
 	state, err := backend.Snapshot(context.Background(), "provider-finalize")
 	if err != nil {

@@ -2,6 +2,21 @@ package domain
 
 import "time"
 
+// SemanticOutcome classifies the logical result of a request attempt.
+// HTTP status alone cannot establish logical success.
+type SemanticOutcome string
+
+const (
+	// SemanticSuccess: upstream produced valid content and completed normally.
+	SemanticSuccess SemanticOutcome = "success"
+	// SemanticRetryable: no content produced, connection issues, timeouts - safe to retry with another model/account.
+	SemanticRetryable SemanticOutcome = "retryable"
+	// SemanticNonRetryable: invalid request, auth failure, model not found - do not retry.
+	SemanticNonRetryable SemanticOutcome = "non_retryable"
+	// SemanticCancelled: client disconnected, not a system failure.
+	SemanticCancelled SemanticOutcome = "cancelled"
+)
+
 // AttemptLog records one upstream attempt during ordered combo fallback.
 type AttemptLog struct {
 	Model           string `json:"model"`
@@ -60,8 +75,9 @@ type RequestLog struct {
 	DurationMs     int64   `json:"durationMs"`
 	TTFTMs         int64   `json:"ttftMs"`
 	OutputTPS      float64 `json:"outputTokensPerSecond"`
-	Completed      bool    `json:"completed"`
-	Error          string  `json:"error,omitempty"`
+	Completed        bool             `json:"completed"`
+	Error            string           `json:"error,omitempty"`
+	SemanticOutcome  SemanticOutcome  `json:"semanticOutcome,omitempty"`
 	// Combo attribution fields.
 	RequestedModel    string                `json:"requestedModel,omitempty"`
 	ComboID           string                `json:"comboId,omitempty"`

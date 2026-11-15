@@ -4,13 +4,17 @@ package responses
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 )
 
+var ErrImageNotSupported = errors.New("images are not supported in Responses API input; use OpenAI chat/completions with image_url content blocks for multimodal inputs")
+
 // ToChat converts a Responses request body to a chat/completions body.
-func ToChat(body map[string]any) map[string]any {
+// Returns an error if the input contains unsupported media (e.g., images).
+func ToChat(body map[string]any) (map[string]any, error) {
 	out := map[string]any{}
 	if m, ok := body["model"].(string); ok {
 		out["model"] = m
@@ -26,7 +30,10 @@ func ToChat(body map[string]any) map[string]any {
 			out[k] = v
 		}
 	}
-	msgs := InputToMessages(body["input"])
+	msgs, err := InputToMessages(body["input"])
+	if err != nil {
+		return nil, err
+	}
 	if instr, ok := body["instructions"].(string); ok && instr != "" {
 		msgs = append([]any{map[string]any{"role": "system", "content": instr}}, msgs...)
 	}
@@ -37,11 +44,12 @@ func ToChat(body map[string]any) map[string]any {
 	if tc, ok := body["tool_choice"]; ok {
 		out["tool_choice"] = tc
 	}
-	return out
+	return out, nil
 }
 
 // InputToMessages handles both the string and item-array input forms.
-func InputToMessages(input any) []any {
+// Returns an error if the input contains unsupported media (e.g., images).
+func InputToMessages(input any) ([]any, error) {
 	var msgs []any
 	switch v := input.(type) {
 	case string:
@@ -58,7 +66,11 @@ func InputToMessages(input any) []any {
 				if role == "" {
 					role = "user"
 				}
-				msgs = append(msgs, map[string]any{"role": role, "content": StringifyContent(m["content"])})
+				content, err := StringifyContent(m["content"])
+				if err != nil {
+					return nil, err
+				}
+				msgs = append(msgs, map[string]any{"role": role, "content": content})
 			case "function_call":
 				callID, _ := m["call_id"].(string)
 				if callID == "" {
@@ -103,14 +115,15 @@ func InputToMessages(input any) []any {
 			}
 		}
 	}
-	return msgs
+	return msgs, nil
 }
 
 // StringifyContent flattens string or content-block input to text.
-func StringifyContent(content any) string {
+// Returns an error if the content contains unsupported media (e.g., images).
+func StringifyContent(content any) (string, error) {
 	switch v := content.(type) {
 	case string:
-		return v
+		return v, nil
 	case []any:
 		parts := []string{}
 		for _, block := range v {
@@ -118,11 +131,14 @@ func StringifyContent(content any) string {
 				if t, ok := b["text"].(string); ok {
 					parts = append(parts, t)
 				}
+				if typ, ok := b["type"].(string); ok && typ == "image_url" {
+					return "", ErrImageNotSupported
+				}
 			}
 		}
-		return strings.Join(parts, "\n")
+		return strings.Join(parts, "\n"), nil
 	}
-	return ""
+	return "", nil
 }
 
 // ToolsToChat converts flat Responses function tools to the nested chat shape.

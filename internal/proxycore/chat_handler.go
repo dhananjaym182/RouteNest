@@ -94,7 +94,7 @@ func newChatCompletionsHandler() http.HandlerFunc {
 		// Free-only routing rejects models whose route access is not verified
 		// free (or free_tier with an active allowance).
 		if msg := legacyIngressFreeOnlyRejection(model); msg != "" {
-			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg)
+				requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
 			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
 				"error": map[string]string{"message": msg, "type": "invalid_request_error"},
 			})
@@ -134,9 +134,9 @@ func newChatCompletionsHandler() http.HandlerFunc {
 
 		sessionID := compaction.RequestSessionID(params, r.Header)
 		call, err := startUnifiedDispatch(r.Context(), params, isStream, "chat", sessionID, &reqLog)
-		if err != nil {
-			log.Printf("  api error: %v", err)
-			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error())
+			if err != nil {
+				log.Printf("  api error: %v", err)
+				requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)
 			status := unifiedDispatchHTTPStatus(model, err)
 			errType := "api_error"
 			if status == http.StatusBadRequest {
@@ -148,9 +148,9 @@ func newChatCompletionsHandler() http.HandlerFunc {
 			return
 		}
 		resp, acc := call.result.Response, call.result.Account
-		if resp == nil || resp.Body == nil {
-			err := fmt.Errorf("upstream returned no response")
-			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error())
+			if resp == nil || resp.Body == nil {
+				err := fmt.Errorf("upstream returned no response")
+				requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)
 			httpx.WriteJSON(w, http.StatusBadGateway, map[string]any{
 				"error": map[string]string{"message": err.Error(), "type": "api_error"},
 			})

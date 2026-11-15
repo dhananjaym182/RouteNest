@@ -49,11 +49,14 @@ func TestBuildUpstreamBodyClampsMaxTokens(t *testing.T) {
 }
 
 func TestBuildUpstreamBodyPreservesAnthropicIntegerMaxTokens(t *testing.T) {
-	params := AnthropicToOpenAI(AnthropicReq{
+	params, err := AnthropicToOpenAI(AnthropicReq{
 		Model:     "m1",
 		MaxTokens: 1024,
 		Messages:  []anthropicMsg{{Role: "user", Content: "hi"}},
 	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	body := routing.BuildUpstreamBody(params, false)
 	if got, _ := body["max_tokens"].(int); got != 1024 {

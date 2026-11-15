@@ -60,8 +60,8 @@ func emitAnthropicErrorEvent(sw *sseWriter, msg string) {
 
 // finishAnthropicStreamFailure 统一处理流式尝试失败后的报错：
 // 响应头尚未发送 → JSON 状态码；已经发出 → 带内 error 事件（避免重复 WriteHeader）。
-func finishAnthropicStreamFailure(sw *sseWriter, w http.ResponseWriter, reqLog *domain.RequestLog, status int, note, msg string) {
-	requestlog.Finalize(reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, note)
+func finishAnthropicStreamFailure(sw *sseWriter, w http.ResponseWriter, reqLog *domain.RequestLog, status int, note, msg string, semanticOutcome domain.SemanticOutcome) {
+	requestlog.Finalize(reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, note, semanticOutcome)
 	if sw.Started {
 		log.Printf("  anthropic stream: %s (reported as in-band error event)", note)
 		emitAnthropicErrorEvent(sw, msg)
@@ -132,7 +132,7 @@ func StreamAnthropicCombo(ctx context.Context, w http.ResponseWriter, params map
 
 	if len(cands) == 0 {
 		finishAnthropicStreamFailure(sw, w, reqLog, http.StatusBadGateway,
-			"combo has no eligible entries", "combo has no eligible entries")
+			"combo has no eligible entries", "combo has no eligible entries", domain.SemanticNonRetryable)
 		return
 	}
 
@@ -226,7 +226,7 @@ func StreamAnthropicCombo(ctx context.Context, w http.ResponseWriter, params map
 	}
 	log.Printf("  combo %q: giving up after %d attempt(s) with no content", combo.ID, len(cands))
 	finishAnthropicStreamFailure(sw, w, reqLog, http.StatusBadGateway,
-		"combo stream failed before first token", "upstream stream failed before first token")
+		"combo stream failed before first token", "upstream stream failed before first token", domain.SemanticRetryable)
 }
 
 func streamAnthropicWithRetry(ctx context.Context, w http.ResponseWriter, fetch func() (*http.Response, *domain.Account, error), reqLog *domain.RequestLog, compactionSummary string, compactionApplied []compaction.CMAppliedEdit) {
@@ -242,10 +242,10 @@ func streamAnthropicWithRetry(ctx context.Context, w http.ResponseWriter, fetch 
 		}
 		resp, acc, err := fetch()
 		if err != nil {
-			log.Printf("  anthropic api error: %v", err)
-			finishAnthropicStreamFailure(sw, w, reqLog, clineErrorHTTPStatus(err), err.Error(), err.Error())
-			return
-		}
+				log.Printf("  anthropic api error: %v", err)
+				finishAnthropicStreamFailure(sw, w, reqLog, clineErrorHTTPStatus(err), err.Error(), err.Error(), domain.SemanticRetryable)
+				return
+			}
 		if acc != nil {
 			reqLog.AccountID = acc.AccountID
 			reqLog.AccountEmail = acc.Email
@@ -271,11 +271,11 @@ func streamAnthropicWithRetry(ctx context.Context, w http.ResponseWriter, fetch 
 				reqLog.Model, streamFailoverCooldown)
 		}
 		if attempt >= maxAttempts {
-			log.Printf("  anthropic stream: giving up after %d attempts with no content", attempt)
-			finishAnthropicStreamFailure(sw, w, reqLog, http.StatusBadGateway,
-				"stream failed before first token", "upstream stream failed before first token")
-			return
-		}
+				log.Printf("  anthropic stream: giving up after %d attempts with no content", attempt)
+				finishAnthropicStreamFailure(sw, w, reqLog, http.StatusBadGateway,
+					"stream failed before first token", "upstream stream failed before first token", domain.SemanticRetryable)
+				return
+			}
 		log.Printf("  anthropic stream: upstream produced no content, retrying (%d/%d)", attempt+1, maxAttempts)
 		select {
 		case <-ctx.Done():
@@ -335,10 +335,10 @@ func streamUnifiedAnthropic(
 			log.Printf("  anthropic stream: model %q produced no content, cooling it for %s and failing over", reqLog.Model, streamFailoverCooldown)
 		}
 		if attempt >= maxAttempts {
-			finishAnthropicStreamFailure(sw, w, reqLog, http.StatusBadGateway,
-				"stream failed before first token", "upstream stream failed before first token")
-			return
-		}
+				finishAnthropicStreamFailure(sw, w, reqLog, http.StatusBadGateway,
+					"stream failed before first token", "upstream stream failed before first token", domain.SemanticRetryable)
+				return
+			}
 		next, nextAcc, err := call.Retry(ctx, "empty_stream")
 		if err != nil || next == nil || next.Body == nil {
 			note := "upstream stream failed before first token"
@@ -348,12 +348,12 @@ func streamUnifiedAnthropic(
 				note += ": retry returned no response"
 			}
 			if err != nil && !errors.Is(err, dispatch.ErrExhausted) {
-				log.Printf("  anthropic stream retry failed: %v", err)
-			}
-			finishAnthropicStreamFailure(sw, w, reqLog, http.StatusBadGateway,
-				note, "upstream stream failed before first token")
-			return
-		}
+						log.Printf("  anthropic stream retry failed: %v", err)
+					}
+					finishAnthropicStreamFailure(sw, w, reqLog, http.StatusBadGateway,
+						note, "upstream stream failed before first token", domain.SemanticRetryable)
+					return
+				}
 		current, currentAcc = next, nextAcc
 		log.Printf("  anthropic stream: upstream produced no content, retrying (%d/%d)", attempt+1, maxAttempts)
 		select {
@@ -503,15 +503,15 @@ L:
 	for {
 		select {
 		case <-ctx.Done():
-			// 客户端断开：停止转发并释放上游连接，不再为已放弃的请求继续耗账号流量
-			upstream.Body.Close()
-			if committed {
-				log.Printf("  anthropic stream aborted: client disconnected")
-				requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, false, "client disconnected")
-			} else {
-				log.Printf("  anthropic stream: client disconnected before first token")
-			}
-			return committed
+				// 客户端断开：停止转发并释放上游连接，不再为已放弃的请求继续耗账号流量
+				upstream.Body.Close()
+				if committed {
+					log.Printf("  anthropic stream aborted: client disconnected")
+					requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, false, "client disconnected", domain.SemanticCancelled)
+				} else {
+					log.Printf("  anthropic stream: client disconnected before first token")
+				}
+				return committed
 		case <-firstContentTimer.C:
 			if !st.HasContent() {
 				log.Printf("  anthropic stream: no content from upstream within %s, aborting attempt", firstContentTimeout)
@@ -536,9 +536,9 @@ L:
 					return false
 				}
 				log.Printf("  anthropic stream broken: upstream closed unexpectedly")
-				emit("error", map[string]any{"type": "error", "error": map[string]any{"type": "api_error", "message": "upstream connection closed unexpectedly"}})
-				requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, false, "upstream closed unexpectedly")
-				return true
+							emit("error", map[string]any{"type": "error", "error": map[string]any{"type": "api_error", "message": "upstream connection closed unexpectedly"}})
+							requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, false, "upstream closed unexpectedly", domain.SemanticRetryable)
+							return true
 			}
 			if sl.err != nil {
 				if !st.HasContent() {
@@ -552,9 +552,9 @@ L:
 				}
 				// 真实的读取错误（超时/重置）：记录原因、通知客户端，而不是无声截断
 				log.Printf("  anthropic stream broken: %v", sl.err)
-				emit("error", map[string]any{"type": "error", "error": map[string]any{"type": "api_error", "message": sl.err.Error()}})
-				requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, false, "stream read error: "+sl.err.Error())
-				return true
+							emit("error", map[string]any{"type": "error", "error": map[string]any{"type": "api_error", "message": sl.err.Error()}})
+							requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, false, "stream read error: "+sl.err.Error(), domain.SemanticRetryable)
+							return true
 			}
 			line := strings.TrimRight(sl.line, "\r\n")
 			if !strings.HasPrefix(line, "data:") {
@@ -602,9 +602,9 @@ L:
 					return false
 				}
 				log.Printf("  anthropic stream broken by upstream error: %s", string(errBody))
-				emit("error", map[string]any{"type": "error", "error": errPayload})
-				requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, false, "upstream error: "+string(errBody))
-				return true
+							emit("error", map[string]any{"type": "error", "error": errPayload})
+							requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, false, "upstream error: "+string(errBody), domain.SemanticRetryable)
+							return true
 			}
 
 			// 上游被截短的工具名还原为客户端原始名
@@ -658,7 +658,7 @@ L:
 	}
 	emit("message_delta", msgDelta)
 	recordUsage(acc, upstream, reqLog, reqLog.Model, latestUsage)
-	requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, true, "")
+	requestlog.Finalize(reqLog, latestUsage, firstOutputAt, reqLog.StartedAt, true, "", domain.SemanticSuccess)
 
 	emit("message_stop", map[string]any{"type": "message_stop"})
 	log.Printf("  anthropic stream done: hasText=%v tools=%d reason=%s", st.TextStarted(), st.ToolCount(), st.StopReason())

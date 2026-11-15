@@ -366,8 +366,8 @@ func startWithListener(ctx context.Context, listener net.Listener, host string, 
 	mux.HandleFunc("/models", modelsHandler)
 
 	chatHandler := apiKeyHandler(newChatCompletionsHandler())
-	mux.HandleFunc("/v1/chat/completions", withBodyLimit(chatHandler))
-	mux.HandleFunc("/chat/completions", withBodyLimit(chatHandler))
+	mux.HandleFunc("/v1/chat/completions", withBodyLimit(liveConfig().MaxChatBodyBytes)(chatHandler))
+	mux.HandleFunc("/chat/completions", withBodyLimit(liveConfig().MaxChatBodyBytes)(chatHandler))
 
 	// Anthropic Messages API support
 	anthropicHandler := apiKeyHandler(func(w http.ResponseWriter, r *http.Request) {
@@ -377,8 +377,8 @@ func startWithListener(ctx context.Context, listener net.Listener, host string, 
 		}
 		handleAnthropicMessages(w, r)
 	})
-	mux.HandleFunc("/v1/messages", withBodyLimit(anthropicHandler))
-	mux.HandleFunc("/messages", withBodyLimit(anthropicHandler))
+	mux.HandleFunc("/v1/messages", withBodyLimit(liveConfig().MaxMessagesBodyBytes)(anthropicHandler))
+	mux.HandleFunc("/messages", withBodyLimit(liveConfig().MaxMessagesBodyBytes)(anthropicHandler))
 
 	// Anthropic Messages API token counting (polyfilled)
 	countTokensHandler := apiKeyHandler(func(w http.ResponseWriter, r *http.Request) {
@@ -388,8 +388,8 @@ func startWithListener(ctx context.Context, listener net.Listener, host string, 
 		}
 		compaction.HandleCountTokens(w, r)
 	})
-	mux.HandleFunc("/v1/messages/count_tokens", withBodyLimit(countTokensHandler))
-	mux.HandleFunc("/messages/count_tokens", withBodyLimit(countTokensHandler))
+	mux.HandleFunc("/v1/messages/count_tokens", withBodyLimit(liveConfig().MaxCountTokensBytes)(countTokensHandler))
+	mux.HandleFunc("/messages/count_tokens", withBodyLimit(liveConfig().MaxCountTokensBytes)(countTokensHandler))
 
 	// OpenAI Responses API support（所有上游：zen 免费模型 + Cline 账号池）
 	responsesHandler := apiKeyHandler(func(w http.ResponseWriter, r *http.Request) {
@@ -399,8 +399,8 @@ func startWithListener(ctx context.Context, listener net.Listener, host string, 
 		}
 		HandleResponses(w, r)
 	})
-	mux.HandleFunc("/v1/responses", withBodyLimit(responsesHandler))
-	mux.HandleFunc("/responses", withBodyLimit(responsesHandler))
+	mux.HandleFunc("/v1/responses", withBodyLimit(liveConfig().MaxResponsesBodyBytes)(responsesHandler))
+	mux.HandleFunc("/responses", withBodyLimit(liveConfig().MaxResponsesBodyBytes)(responsesHandler))
 
 	addr := listenerAddress(host, port)
 	server := newListenerServer(addr, mux, ctx)

@@ -20,7 +20,10 @@ func TestToChatRequest(t *testing.T) {
 		}},
 		"tool_choice": "auto",
 	}
-	out := ToChat(body)
+	out, err := ToChat(body)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if out["model"] != "m" || out["stream"] != true || out["max_tokens"] != 256 || out["temperature"] != 0.4 {
 		t.Fatalf("out = %v", out)
 	}
@@ -51,7 +54,10 @@ func TestInputToMessagesItems(t *testing.T) {
 		map[string]any{"type": "function_call_output", "call_id": "c1", "output": map[string]any{"ok": true}},
 		map[string]any{"type": "reasoning"},
 	}
-	msgs := InputToMessages(input)
+	msgs, err := InputToMessages(input)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if len(msgs) != 3 {
 		t.Fatalf("messages = %v", msgs)
 	}
@@ -69,16 +75,26 @@ func TestInputToMessagesItems(t *testing.T) {
 }
 
 func TestStringifyContent(t *testing.T) {
-	if got := StringifyContent("x"); got != "x" {
-		t.Fatalf("string = %q", got)
+	got, err := StringifyContent("x")
+	if err != nil || got != "x" {
+		t.Fatalf("string = %q, err=%v", got, err)
 	}
-	if got := StringifyContent([]any{
+	got, err = StringifyContent([]any{
 		map[string]any{"text": "a"}, map[string]any{"text": "b"},
-	}); got != "a\nb" {
-		t.Fatalf("blocks = %q", got)
+	})
+	if err != nil || got != "a\nb" {
+		t.Fatalf("blocks = %q, err=%v", got, err)
 	}
-	if got := StringifyContent(42); got != "" {
-		t.Fatalf("other = %q", got)
+	got, err = StringifyContent(42)
+	if err != nil || got != "" {
+		t.Fatalf("other = %q, err=%v", got, err)
+	}
+	// Test image rejection
+	_, err = StringifyContent([]any{
+		map[string]any{"type": "image_url", "image_url": map[string]any{"url": "data:image/png;base64,abc"}},
+	})
+	if err == nil || err != ErrImageNotSupported {
+		t.Fatalf("expected ErrImageNotSupported, got %v", err)
 	}
 }
 

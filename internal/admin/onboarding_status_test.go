@@ -198,7 +198,7 @@ func TestOnboardingStatusSuccessfulCompletionSurvivesClearBeforeStatusRead(t *te
 	markOnboardingProviderVerified("local")
 	started := time.Now().Add(-time.Second)
 	entry := domain.RequestLog{ID: "real-request", StartedAt: started}
-	requestlog.Finalize(&entry, openaichat.Usage{}, time.Time{}, started, true, "")
+	requestlog.Finalize(&entry, openaichat.Usage{}, time.Time{}, started, true, "", domain.SemanticSuccess)
 	requestlog.Clear()
 	if got := currentOnboardingStatus(); got.Stage != "dashboard" || !got.SuccessfulGatewayRequest {
 		t.Fatalf("completion after request log clear before status read = %+v", got)
@@ -213,9 +213,9 @@ func TestOnboardingStatusFailedAndIncompleteRequestsDoNotComplete(t *testing.T) 
 	path := isolateOnboardingStatus(t)
 	started := time.Now().Add(-time.Second)
 	failed := domain.RequestLog{ID: "failed", StartedAt: started}
-	requestlog.Finalize(&failed, openaichat.Usage{}, time.Time{}, started, true, "upstream failed")
+	requestlog.Finalize(&failed, openaichat.Usage{}, time.Time{}, started, true, "upstream failed", domain.SemanticRetryable)
 	incomplete := domain.RequestLog{ID: "incomplete", StartedAt: started}
-	requestlog.Finalize(&incomplete, openaichat.Usage{}, time.Time{}, started, false, "")
+	requestlog.Finalize(&incomplete, openaichat.Usage{}, time.Time{}, started, false, "", domain.SemanticNonRetryable)
 	if got := currentOnboardingStatus(); got.SuccessfulGatewayRequest {
 		t.Fatalf("failed/incomplete requests counted as success = %+v", got)
 	}

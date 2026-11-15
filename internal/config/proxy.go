@@ -51,8 +51,20 @@ type Proxy struct {
 	// Combos are named ordered fallback combinations stored in this file.
 	Combos []domain.ModelCombo `json:"combos,omitempty"`
 
-	// MaxRequestBodyBytes rejects oversized client request bodies. 0 disables.
+	// MaxRequestBodyBytes rejects oversized client request bodies. Default 10MB.
 	MaxRequestBodyBytes int64 `json:"maxRequestBodyBytes,omitempty"`
+	// MaxChatBodyBytes overrides MaxRequestBodyBytes for /v1/chat/completions
+	// and /chat/completions. Default 10MB when zero.
+	MaxChatBodyBytes int64 `json:"maxChatBodyBytes,omitempty"`
+	// MaxMessagesBodyBytes overrides MaxRequestBodyBytes for /v1/messages
+	// and /messages. Default 10MB when zero.
+	MaxMessagesBodyBytes int64 `json:"maxMessagesBodyBytes,omitempty"`
+	// MaxResponsesBodyBytes overrides MaxRequestBodyBytes for /v1/responses
+	// and /responses. Default 10MB when zero.
+	MaxResponsesBodyBytes int64 `json:"maxResponsesBodyBytes,omitempty"`
+	// MaxCountTokensBytes overrides MaxRequestBodyBytes for
+	// /v1/messages/count_tokens and /messages/count_tokens. Default 1MB when zero.
+	MaxCountTokensBytes int64 `json:"maxCountTokensBytes,omitempty"`
 	// PassthroughHeaders forwards safe upstream response headers to clients.
 	PassthroughHeaders bool `json:"passthroughHeaders,omitempty"`
 	// NonstreamKeepaliveSeconds emits blank lines while a non-stream response
@@ -75,9 +87,10 @@ type Proxy struct {
 // DefaultProxy returns the built-in proxy configuration.
 func DefaultProxy() *Proxy {
 	return &Proxy{
-		Strategy:     "round_robin",
-		DispatchMode: DispatchModeShadow,
-		RuntimeState: DefaultRuntimeStatePolicy(),
+		Strategy:              "round_robin",
+		DispatchMode:          DispatchModeShadow,
+		RuntimeState:          DefaultRuntimeStatePolicy(),
+		MaxRequestBodyBytes:   10 << 20, // 10 MB
 		Headers: map[string]string{
 			"User-Agent":         "Cline/3.0.47",
 			"HTTP-Referer":       "https://cline.bot",
@@ -103,6 +116,18 @@ func (c *Proxy) Normalize() {
 	}
 	if c.MaxRequestBodyBytes < 0 {
 		c.MaxRequestBodyBytes = 0
+	}
+	if c.MaxChatBodyBytes < 0 {
+		c.MaxChatBodyBytes = 0
+	}
+	if c.MaxMessagesBodyBytes < 0 {
+		c.MaxMessagesBodyBytes = 0
+	}
+	if c.MaxResponsesBodyBytes < 0 {
+		c.MaxResponsesBodyBytes = 0
+	}
+	if c.MaxCountTokensBytes < 0 {
+		c.MaxCountTokensBytes = 0
 	}
 	if c.NonstreamKeepaliveSeconds < 0 {
 		c.NonstreamKeepaliveSeconds = 0

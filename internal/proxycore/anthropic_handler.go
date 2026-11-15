@@ -29,7 +29,8 @@ func AnthropicToolsToOpenAI(tools []any) []any {
 
 // AnthropicToOpenAI converts an Anthropic Messages request to OpenAI form, using
 // the same options as the compaction path (see compaction.AnthropicOptions).
-func AnthropicToOpenAI(req AnthropicReq) map[string]any {
+// Returns an error if the request contains unsupported content (e.g., images).
+func AnthropicToOpenAI(req AnthropicReq) (map[string]any, error) {
 	return anthropicconv.MessagesToOpenAI(req, compaction.AnthropicOptions())
 }
 
@@ -69,12 +70,18 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.MaxTokens = routing.ClampMaxTokens(req.MaxTokens)
-	openAIReq := AnthropicToOpenAI(req)
+	openAIReq, err := AnthropicToOpenAI(req)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
+			"error": map[string]string{"message": err.Error(), "type": "invalid_request_error"},
+		})
+		return
+	}
 	log.Printf("  anthropic: model=%s stream=%v msgs=%d", req.Model, req.Stream, len(req.Messages))
 	reqLog := domain.RequestLog{StartedAt: time.Now(), Protocol: "anthropic", Model: req.Model, Stream: req.Stream}
 
 	if resolved, reject := routing.ResolveClientModel(req.Model); reject != "" {
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, reject)
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, reject, domain.SemanticNonRetryable)
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
 			"error": map[string]string{"message": reject, "type": "invalid_request_error"},
 		})
@@ -85,7 +92,7 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 		openAIReq["model"] = resolved
 	}
 	if msg := legacyIngressFreeOnlyRejection(req.Model); msg != "" {
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg)
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
 			"error": map[string]string{"message": msg, "type": "invalid_request_error"},
 		})
@@ -100,7 +107,7 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 		res, err := compaction.ApplyContextManagement(r.Context(), req.Model, req.ContextManagement, openAIReq)
 		if err != nil {
 			msg := err.Error()
-			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg)
+			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
 			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]string{"message": msg, "type": "invalid_request_error"}})
 			return
 		}
@@ -149,8 +156,8 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 				"context_management": compaction.ContextManagementResponse(cmApplied),
 			})
 			emit("message_stop", map[string]any{"type": "message_stop"})
-			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, true, "")
-			return
+					requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, true, "", domain.SemanticSuccess)
+					return
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{
 			"id":                 "msg_" + fmt.Sprintf("%x", reqLog.StartedAt.UnixMilli()),
@@ -162,13 +169,13 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 			"usage":              map[string]any{"input_tokens": 0, "output_tokens": 0},
 			"context_management": compaction.ContextManagementResponse(cmApplied),
 		})
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, true, "")
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, true, "", domain.SemanticSuccess)
 		return
 	}
 
 	if req.Model != "" && routing.IsModelDisabled(req.Model) {
 		msg := fmt.Sprintf("model %q is disabled", req.Model)
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg)
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
 			"error": map[string]string{"message": msg, "type": "invalid_request_error"},
 		})
@@ -180,7 +187,7 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		status, errorType := anthropicDispatchError(req.Model, err)
 		log.Printf("  anthropic api error: %v", err)
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error())
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)
 		httpx.WriteJSON(w, status, map[string]any{
 			"error": map[string]string{"message": err.Error(), "type": errorType},
 		})
@@ -189,7 +196,7 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	resp, acc := call.result.Response, call.result.Account
 	if resp == nil || resp.Body == nil {
 		err := fmt.Errorf("upstream returned no response")
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error())
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)
 		httpx.WriteJSON(w, http.StatusBadGateway, map[string]any{
 			"error": map[string]string{"message": err.Error(), "type": "api_error"},
 		})
@@ -205,7 +212,7 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	defer resp.Body.Close()
 	var raw map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, "decode response: "+err.Error())
+		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, "decode response: "+err.Error(), domain.SemanticRetryable)
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{
 			"error": map[string]string{"message": err.Error(), "type": "parse_error"},
 		})
@@ -214,7 +221,7 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	out := NormalizeOpenAIResponse(unwrapDataEnvelope(raw))
 	usage := ParseTokenUsage(out["usage"])
 	recordUsage(acc, resp, &reqLog, reqLog.Model, usage)
-	requestlog.Finalize(&reqLog, usage, time.Time{}, reqLog.StartedAt, true, "")
+	requestlog.Finalize(&reqLog, usage, time.Time{}, reqLog.StartedAt, true, "", domain.SemanticSuccess)
 	restoreToolCallsInResponse(out, reqLog.ToolNames)
 	anthropicResp := openAIToAnthropic(out)
 	compaction.ApplyCMToResponse(anthropicResp, cmResult)

@@ -50,18 +50,29 @@ func (s *SSEWriter) Fail(message, code string) {
 	s.Event("error", map[string]any{"type": "error", "code": code, "message": message})
 }
 
+// toolCallState holds per-call accumulation for parallel tool calls.
+type toolCallState struct {
+	ID         string
+	Name       string
+	Args       strings.Builder
+	Emitted    bool
+	OutputIdx  int
+	Index      int // array index from upstream (0-based)
+}
+
 // StreamState accumulates text and function-call output across deltas.
+// Supports multiple parallel tool calls via a map keyed by call ID.
 type StreamState struct {
-	TextEmitted bool
-	CallID      string
-	CallName    string
-	CallEmitted bool
-	Args        strings.Builder
-	Text        strings.Builder
+	TextEmitted   bool
+	Text          strings.Builder
+	ToolCalls     map[string]*toolCallState
+	IndexToKey    map[int]string // maps upstream array index -> toolCalls key
+	NextOutputIdx int            // increments for each new tool call; 0 is reserved for text, so start at 1
 }
 
 // EmitDelta handles one chat.completion delta and emits the matching Responses
 // events. Text, reasoning, and function-call arguments are preserved.
+// Supports multiple parallel tool calls by tracking each call ID independently.
 func (s *SSEWriter) EmitDelta(delta map[string]any, st *StreamState) {
 	if c, ok := delta["content"].(string); ok && c != "" {
 		if !st.TextEmitted {
@@ -86,29 +97,92 @@ func (s *SSEWriter) EmitDelta(delta map[string]any, st *StreamState) {
 		})
 	}
 	if tc, ok := delta["tool_calls"].([]any); ok {
-		for _, c := range tc {
+		for idx, c := range tc {
 			cm, ok := c.(map[string]any)
 			if !ok {
 				continue
 			}
+			var callID string
 			if id, ok := cm["id"].(string); ok && id != "" {
-				st.CallID = id
+				callID = id
 			}
+			var callIndex int
+			if i, ok := cm["index"].(float64); ok {
+				callIndex = int(i)
+			} else {
+				callIndex = idx // fallback to array position
+			}
+			var callName string
 			fn, _ := cm["function"].(map[string]any)
 			if fn != nil {
 				if n, ok := fn["name"].(string); ok && n != "" {
-					st.CallName = n
-				}
-				if a, ok := fn["arguments"].(string); ok && a != "" {
-					st.Args.WriteString(a)
+					callName = n
 				}
 			}
-			if !st.CallEmitted && st.CallName != "" {
-				st.CallEmitted = true
+
+			// Find or create the tool call state.
+			// Priority: 1) exact ID match, 2) index match via IndexToKey, 3) create new.
+			var tcs *toolCallState
+			var key string
+			if callID != "" {
+				key = callID
+				tcs = st.ToolCalls[key]
+			}
+			if tcs == nil {
+				// Try index-based lookup for fragments without ID.
+				if st.IndexToKey != nil {
+					if existingKey, ok := st.IndexToKey[callIndex]; ok {
+						key = existingKey
+						tcs = st.ToolCalls[key]
+					}
+				}
+			}
+			if tcs == nil {
+				// Create new.
+				if st.ToolCalls == nil {
+					st.ToolCalls = make(map[string]*toolCallState)
+				}
+				if st.IndexToKey == nil {
+					st.IndexToKey = make(map[int]string)
+				}
+				if st.NextOutputIdx == 0 {
+					st.NextOutputIdx = 1 // 0 is reserved for text output
+				}
+				key = callID
+				if key == "" {
+					key = fmt.Sprintf("idx:%d", callIndex)
+				}
+				tcs = &toolCallState{
+					ID:        callID,
+					OutputIdx: st.NextOutputIdx,
+					Index:     callIndex,
+				}
+				st.ToolCalls[key] = tcs
+				st.IndexToKey[callIndex] = key
+				st.NextOutputIdx++
+			}
+			// Ensure index mapping exists.
+			if st.IndexToKey != nil {
+				st.IndexToKey[callIndex] = key
+			}
+			if callID != "" {
+				tcs.ID = callID
+			}
+			tcs.Index = callIndex
+			if callName != "" {
+				tcs.Name = callName
+			}
+			if fn != nil {
+				if a, ok := fn["arguments"].(string); ok && a != "" {
+					tcs.Args.WriteString(a)
+				}
+			}
+			if !tcs.Emitted && tcs.Name != "" {
+				tcs.Emitted = true
 				s.Event("response.output_item.added", map[string]any{
-					"type": "response.output_item.added", "output_index": 1,
-					"item": map[string]any{"type": "function_call", "id": "fc_" + st.CallName, "call_id": st.CallID,
-						"name": st.CallName, "arguments": "", "status": "in_progress"},
+					"type": "response.output_item.added", "output_index": tcs.OutputIdx,
+					"item": map[string]any{"type": "function_call", "id": "fc_" + tcs.Name, "call_id": tcs.ID,
+						"name": tcs.Name, "arguments": "", "status": "in_progress"},
 				})
 			}
 		}
@@ -132,16 +206,37 @@ func (s *SSEWriter) Complete(st *StreamState, usage Usage) {
 				"content": []any{map[string]any{"type": "output_text", "text": text, "annotations": []any{}}}},
 		})
 	}
-	if st.CallEmitted {
-		args := st.Args.String()
-		s.Event("response.function_call_arguments.done", map[string]any{
-			"type": "response.function_call_arguments.done", "item_id": "fc_" + st.CallName, "output_index": 1, "arguments": args,
-		})
-		s.Event("response.output_item.done", map[string]any{
-			"type": "response.output_item.done", "output_index": 1,
-			"item": map[string]any{"type": "function_call", "id": "fc_" + st.CallName, "call_id": st.CallID,
-				"name": st.CallName, "arguments": args, "status": "completed"},
-		})
+	// Emit completion for each tool call in output_index order.
+	if len(st.ToolCalls) > 0 {
+		// Collect and sort by OutputIdx to ensure deterministic event order.
+		type callWithIdx struct {
+			idx int
+			tcs *toolCallState
+		}
+		var ordered []callWithIdx
+		for _, tcs := range st.ToolCalls {
+			ordered = append(ordered, callWithIdx{idx: tcs.OutputIdx, tcs: tcs})
+		}
+		// Simple insertion sort (N is small, typically < 10).
+		for i := 1; i < len(ordered); i++ {
+			j := i
+			for j > 0 && ordered[j].idx < ordered[j-1].idx {
+				ordered[j], ordered[j-1] = ordered[j-1], ordered[j]
+				j--
+			}
+		}
+		for _, c := range ordered {
+			tcs := c.tcs
+			args := tcs.Args.String()
+			s.Event("response.function_call_arguments.done", map[string]any{
+				"type": "response.function_call_arguments.done", "item_id": "fc_" + tcs.Name, "output_index": tcs.OutputIdx, "arguments": args,
+			})
+			s.Event("response.output_item.done", map[string]any{
+				"type": "response.output_item.done", "output_index": tcs.OutputIdx,
+				"item": map[string]any{"type": "function_call", "id": "fc_" + tcs.Name, "call_id": tcs.ID,
+					"name": tcs.Name, "arguments": args, "status": "completed"},
+			})
+		}
 	}
 	s.Event("response.completed", map[string]any{
 		"type": "response.completed",

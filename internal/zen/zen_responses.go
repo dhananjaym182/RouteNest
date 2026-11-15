@@ -129,16 +129,20 @@ func buildZenResponsesBody(params map[string]any) map[string]any {
 				continue
 			}
 			switch role, _ := mm["role"].(string); role {
-			case "system", "developer":
-				if s := responsesconv.StringifyContent(mm["content"]); s != "" {
-					instr = append(instr, s)
-				}
-			case "tool":
-				input = append(input, map[string]any{
-					"type":    "function_call_output",
-					"call_id": mm["tool_call_id"],
-					"output":  responsesconv.StringifyContent(mm["content"]),
-				})
+					case "system", "developer":
+						if s, err := responsesconv.StringifyContent(mm["content"]); err == nil && s != "" {
+							instr = append(instr, s)
+						}
+					case "tool":
+						output, err := responsesconv.StringifyContent(mm["content"])
+						if err != nil {
+							output = ""
+						}
+						input = append(input, map[string]any{
+							"type":    "function_call_output",
+							"call_id": mm["tool_call_id"],
+							"output":  output,
+						})
 			case "assistant":
 				if tcs, ok := mm["tool_calls"].([]any); ok {
 					for _, tc := range tcs {
@@ -166,7 +170,7 @@ func buildZenResponsesBody(params map[string]any) map[string]any {
 						})
 					}
 				}
-				if s := responsesconv.StringifyContent(mm["content"]); s != "" {
+				if s, err := responsesconv.StringifyContent(mm["content"]); err == nil && s != "" {
 					input = append(input, map[string]any{"type": "message", "role": "assistant", "content": s})
 				}
 			default: // user
