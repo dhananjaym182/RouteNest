@@ -194,7 +194,25 @@
       }
       for (var i = 0; i < lines.length; i++) {
         var line = lines[i].replace(/\s+$/, '');
-        if (/^```/.test(line)) { flushParagraph(); flushList(); continue; }
+        if (/^```/.test(line)) {
+          flushParagraph();
+          flushList();
+          var codeLines = [];
+          i++;
+          while (i < lines.length && !/^```/.test(lines[i])) {
+            codeLines.push(lines[i]);
+            i++;
+          }
+          if (codeLines.length) {
+            var pre = document.createElement('pre');
+            pre.className = 'release-code';
+            var code = document.createElement('code');
+            code.textContent = codeLines.join('\n');
+            pre.appendChild(code);
+            host.appendChild(pre);
+          }
+          continue;
+        }
         var heading = line.match(/^(#{1,6})\s+(.*)$/);
         if (heading) {
           flushParagraph();
