@@ -104,3 +104,8 @@ routenest.log
 .omx/tmux-hook.json
 .omx-state-locks/
 .omx-state-locks.identity.json
+
+# The static product website's data files are site content, not runtime state,
+# so they override the `data/` runtime-state rule above.
+!website/assets/data/
+!website/assets/data/*.json

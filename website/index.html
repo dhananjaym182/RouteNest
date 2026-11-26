@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RouteNest — Free-First AI API Routing</title>
+<meta name="description" content="RouteNest is a self-hosted AI gateway written in Go. Point coding agents and AI apps at one endpoint and route requests across providers, accounts and local runtimes with fallback you control.">
+<link rel="canonical" href="https://dhananjaym182.github.io/RouteNest/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RouteNest">
+<meta property="og:title" content="RouteNest — Free-First AI API Routing">
+<meta property="og:description" content="One self-hosted gateway for OpenAI, Anthropic and Responses-compatible clients, with free-first routing, ordered fallback and a bilingual admin console.">
+<meta property="og:url" content="https://dhananjaym182.github.io/RouteNest/">
+<meta property="og:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="RouteNest — Free-First AI API Routing">
+<meta name="twitter:description" content="One self-hosted gateway for OpenAI, Anthropic and Responses-compatible clients, with free-first routing, ordered fallback and a bilingual admin console.">
+<meta name="twitter:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
+<meta name="theme-color" content="#090d18">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<link rel="icon" type="image/svg+xml" href="/RouteNest/assets/images/logo.svg">
+<link rel="apple-touch-icon" href="/RouteNest/assets/images/icon-512.png">
+<link rel="stylesheet" href="/RouteNest/assets/css/base.css">
+<link rel="stylesheet" href="/RouteNest/assets/css/pages.css">
+<script src="/RouteNest/assets/js/theme-init.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/RouteNest/" aria-label="RouteNest home">
+      <img src="/RouteNest/assets/images/logo.svg" alt="" width="30" height="30">
+      <span>
+        <span class="brand-name">RouteNest</span>
+        <span class="brand-sub">Free-First AI API Routing</span>
+      </span>
+    </a>
+    <nav id="site-nav" class="site-nav" aria-label="Primary">
+      <a href="/RouteNest/features/">Features</a>
+      <a href="/RouteNest/#how-it-works">How It Works</a>
+      <a href="/RouteNest/docs/">Documentation</a>
+      <a href="/RouteNest/updates/">Updates</a>
+      <a href="/RouteNest/download/">Download</a>
+      <a class="nav-github" href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch theme" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="icon-btn nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="container">
+      <div class="hero-grid">
+        <div>
+          <span class="eyebrow"><span class="dot"></span>Self-hosted AI gateway</span>
+          <h1>Free-First <span class="accent">AI API Routing</span></h1>
+          <p class="lede">Connect your AI providers through one gateway, prioritize eligible free routes, and manage accounts, models and fallback from a single interface.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/RouteNest/docs/#quick-start">Get Started
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+            <a class="btn" href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.91-.63.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.4 9.4 0 0 1 2.5-.34c.85 0 1.71.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.35 4.79-4.58 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.02 10.02 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"/></svg>
+              View on GitHub
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span class="tag">MIT License</span>
+            <span class="tag">Go 1.26.11</span>
+            <span class="tag">OpenAI · Anthropic · Responses</span>
+            <span class="tag">Windows · macOS · Linux</span>
+          </div>
+          <p class="hero-note">Free-first is a routing preference, not a zero-cost guarantee. Provider availability, entitlements and pricing remain your responsibility.</p>
+        </div>
+
+        <div class="hero-visual">
+          <div class="diagram-card">
+            <div class="diagram-head">
+              <span class="diagram-title">Request flow</span>
+              <span class="diagram-legend"><span><i class="dot-green"></i>free</span><span><i class="dot-violet"></i>fallback</span><span><i class="dot-blue"></i>local</span></span>
+            </div>
+            <svg viewBox="0 0 720 500" role="img" aria-labelledby="flow-title flow-desc">
+              <title id="flow-title">RouteNest request routing diagram</title>
+              <desc id="flow-desc">AI clients connect to the RouteNest gateway, which authenticates the request, resolves a model, applies routing policy and forwards it to an eligible upstream provider before streaming the response back.</desc>
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker>
+              </defs>
+              <g font-family="Inter, Segoe UI, sans-serif" font-size="15">
+                <!-- clients -->
+                <g>
+                  <rect x="16" y="70" width="168" height="58" rx="10" fill="rgba(124,92,255,0.08)" stroke="#8b93a7" stroke-width="1.2"/>
+                  <text x="34" y="96" fill="#8b93a7" font-size="11" letter-spacing="1">CLIENT</text>
+                  <text x="34" y="115" fill="#c7cfdf" font-weight="600">Claude Code</text>
+                  <rect x="16" y="146" width="168" height="58" rx="10" fill="rgba(124,92,255,0.08)" stroke="#8b93a7" stroke-width="1.2"/>
+                  <text x="34" y="172" fill="#8b93a7" font-size="11" letter-spacing="1">CLIENT</text>
+                  <text x="34" y="191" fill="#c7cfdf" font-weight="600">Cline / Roo Code</text>
+                  <rect x="16" y="222" width="168" height="58" rx="10" fill="rgba(124,92,255,0.08)" stroke="#8b93a7" stroke-width="1.2"/>
+                  <text x="34" y="248" fill="#8b93a7" font-size="11" letter-spacing="1">CLIENT</text>
+                  <text x="34" y="267" fill="#c7cfdf" font-weight="600">OpenAI SDK · curl</text>
+                </g>
+                <!-- arrows to gateway -->
+                <g stroke="#8b93a7" stroke-width="1.4" fill="none" marker-end="url(#arrow)">
+                  <path d="M184 99 H246"/>
+                  <path d="M184 175 H246"/>
+                  <path d="M184 251 H246"/>
+                </g>
+                <!-- gateway -->
+                <g>
+                  <rect x="250" y="52" width="220" height="256" rx="14" fill="rgba(124,92,255,0.10)" stroke="#7c5cff" stroke-width="1.6"/>
+                  <text x="270" y="78" fill="#7c5cff" font-size="11" letter-spacing="1.4">ROUTENEST</text>
+                  <text x="270" y="100" fill="#c7cfdf" font-weight="700" font-size="17">Gateway</text>
+                  <g font-size="14">
+                    <rect x="268" y="116" width="184" height="34" rx="7" fill="rgba(255,255,255,0.05)" stroke="#8b93a7" stroke-width="1"/>
+                    <text x="280" y="137" fill="#c7cfdf">1 · Authenticate key</text>
+                    <rect x="268" y="158" width="184" height="34" rx="7" fill="rgba(255,255,255,0.05)" stroke="#8b93a7" stroke-width="1"/>
+                    <text x="280" y="179" fill="#c7cfdf">2 · Resolve model</text>
+                    <rect x="268" y="200" width="184" height="34" rx="7" fill="rgba(255,255,255,0.05)" stroke="#8b93a7" stroke-width="1"/>
+                    <text x="280" y="221" fill="#c7cfdf">3 · Routing policy</text>
+                    <rect x="268" y="242" width="184" height="34" rx="7" fill="rgba(255,255,255,0.05)" stroke="#8b93a7" stroke-width="1"/>
+                    <text x="280" y="263" fill="#c7cfdf">4 · Try / fall back</text>
+                  </g>
+                </g>
+                <!-- arrows to providers -->
+                <g stroke="#8b93a7" stroke-width="1.4" fill="none" marker-end="url(#arrow)">
+                  <path d="M470 120 H532"/>
+                  <path d="M470 180 H532"/>
+                  <path d="M470 240 H532"/>
+                </g>
+                <!-- providers -->
+                <g>
+                  <g>
+                    <rect x="536" y="92" width="168" height="56" rx="10" fill="rgba(34,197,94,0.10)" stroke="#22c55e" stroke-width="1.3"/>
+                    <circle cx="554" cy="120" r="4" fill="#22c55e"/>
+                    <text x="566" y="116" fill="#c7cfdf" font-weight="600">Free-first route</text>
+                    <text x="566" y="133" fill="#8b93a7" font-size="12">eligible free model</text>
+                  </g>
+                  <g>
+                    <rect x="536" y="152" width="168" height="56" rx="10" fill="rgba(124,92,255,0.10)" stroke="#7c5cff" stroke-width="1.3"/>
+                    <circle cx="554" cy="180" r="4" fill="#7c5cff"/>
+                    <text x="566" y="176" fill="#c7cfdf" font-weight="600">Fallback chain</text>
+                    <text x="566" y="193" fill="#8b93a7" font-size="12">next account / provider</text>
+                  </g>
+                  <g>
+                    <rect x="536" y="212" width="168" height="56" rx="10" fill="rgba(56,189,248,0.10)" stroke="#38bdf8" stroke-width="1.3"/>
+                    <circle cx="554" cy="240" r="4" fill="#38bdf8"/>
+                    <text x="566" y="236" fill="#c7cfdf" font-weight="600">Local runtime</text>
+                    <text x="566" y="253" fill="#8b93a7" font-size="12">Ollama · vLLM · LM Studio</text>
+                  </g>
+                </g>
+                <!-- response stream -->
+                <path d="M470 290 C 470 330, 250 330, 184 300" stroke="#8b93a7" stroke-width="1.3" stroke-dasharray="4 4" fill="none" marker-end="url(#arrow)"/>
+                <text x="250" y="352" fill="#8b93a7" font-size="12">streamed back in the caller’s protocol</text>
+                <!-- monitoring -->
+                <rect x="250" y="376" width="220" height="48" rx="10" fill="rgba(255,255,255,0.04)" stroke="#8b93a7" stroke-width="1"/>
+                <text x="270" y="396" fill="#8b93a7" font-size="11" letter-spacing="1">OBSERVABILITY</text>
+                <text x="270" y="414" fill="#c7cfdf" font-size="12">Attempts · latency · tokens · upstream</text>
+                <path d="M360 308 V376" stroke="#8b93a7" stroke-width="1.2" stroke-dasharray="4 4" fill="none" marker-end="url(#arrow)"/>
+              </g>
+            </svg>
+            <p class="diagram-caption">Illustrative architecture. Actual routes depend on your configuration.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="container">
+      <div class="stats">
+        <div class="stat"><b>111</b><span>provider definitions in the registry</span></div>
+        <div class="stat"><b>3</b><span>request formats on one port</span></div>
+        <div class="stat"><b>13</b><span>admin console pages</span></div>
+        <div class="stat"><b>1</b><span>static Go binary, no database</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="why">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>Why RouteNest</span>
+        <h2>One steady endpoint while the services behind it move</h2>
+        <p class="lede">AI tooling assumes a stable base URL. The services behind it rate-limit, expire, change prices and retire models. RouteNest sits between them and keeps the endpoint — and the routing decision — readable.</p>
+      </div>
+      <div class="compare">
+        <div class="compare-row">
+          <div class="problem"><b>The problem</b>A free allowance runs out in the middle of a task.</div>
+          <div class="answer"><b>What RouteNest does</b>An ordered fallback chain moves to the next entry. Accounts that hit <code>402</code> or <code>429</code> cool down per model and recover automatically.</div>
+        </div>
+        <div class="compare-row">
+          <div class="problem"><b>The problem</b>You have several accounts for the same service.</div>
+          <div class="answer"><b>What RouteNest does</b>Pool them and rotate with <code>round_robin</code>, <code>fill</code> or <code>random</code>.</div>
+        </div>
+        <div class="compare-row">
+          <div class="problem"><b>The problem</b>Every tool wants different provider settings.</div>
+          <div class="answer"><b>What RouteNest does</b>One base URL and one client key. OpenAI and Anthropic clients both work, with streaming.</div>
+        </div>
+        <div class="compare-row">
+          <div class="problem"><b>The problem</b>You cannot tell which model is really free.</div>
+          <div class="answer"><b>What RouteNest does</b>Models are classified from visible signals — zero pricing, an upstream free flag or a <code>-free</code> ID — and each classification shows its evidence.</div>
+        </div>
+        <div class="compare-row">
+          <div class="problem"><b>The problem</b>You are not sure why a request went where it did.</div>
+          <div class="answer"><b>What RouteNest does</b><strong>Route check</strong> shows the configuration behind a model, and <strong>Request Logs</strong> record every attempt with latency, tokens and upstream.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how-it-works">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>How it works</span>
+        <h2>From install to first routed request</h2>
+        <p class="lede">Three steps, one endpoint. Desktop downloads are prebuilt; the CLI and Docker image are built from source because this preview does not publish those artifacts.</p>
+      </div>
+      <div class="steps">
+        <article class="step">
+          <h3>Install RouteNest</h3>
+          <p>Download the verified desktop archive for Windows, macOS Apple Silicon or Linux, or build the static binary with <code>go build -o routenest .</code>.</p>
+        </article>
+        <article class="step">
+          <h3>Configure providers and models</h3>
+          <p>Connect a Cline account, OpenCode Zen, a provider API key or a local runtime. Review discovered models and enable the ones you trust.</p>
+        </article>
+        <article class="step">
+          <h3>Connect a client</h3>
+          <p>Point Claude Code, Cline, an OpenAI SDK or <code>curl</code> at the gateway’s <code>/v1</code> base URL and let routing policy choose the upstream.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="architecture">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>Gateway architecture</span>
+        <h2>What happens between your client and the upstream</h2>
+        <p class="lede">RouteNest resolves a model to a Cline account pool, an OpenCode Zen upstream, a provider preset or a custom provider. It then selects an attempt, applies policy and relays the response in the protocol your client already speaks.</p>
+      </div>
+      <div class="arch">
+        <div class="arch-diagram">
+          <svg viewBox="0 0 640 470" role="img" aria-labelledby="arch-title arch-desc">
+            <title id="arch-title">RouteNest gateway stages</title>
+            <desc id="arch-desc">Stages: client request, client-key authentication, logical model selection, routing and policy, upstream provider, response forwarding and monitoring.</desc>
+            <defs>
+              <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker>
+            </defs>
+            <g font-family="Inter, Segoe UI, sans-serif" font-size="13">
+              <rect x="24" y="24" width="592" height="46" rx="10" fill="rgba(255,255,255,0.04)" stroke="#8b93a7"/>
+              <text x="42" y="45" fill="#8b93a7" font-size="10.5" letter-spacing="1">STEP 1</text>
+              <text x="42" y="62" fill="#c7cfdf" font-weight="600">Client request · POST /v1/chat/completions, /v1/messages or /v1/responses</text>
+              <path d="M320 70 V92" stroke="#8b93a7" stroke-width="1.4" marker-end="url(#arrow2)"/>
+              <rect x="24" y="94" width="592" height="46" rx="10" fill="rgba(255,255,255,0.04)" stroke="#8b93a7"/>
+              <text x="42" y="115" fill="#8b93a7" font-size="10.5" letter-spacing="1">STEP 2</text>
+              <text x="42" y="132" fill="#c7cfdf" font-weight="600">Authenticate client API key · session-based administration stays separate</text>
+              <path d="M320 140 V162" stroke="#8b93a7" stroke-width="1.4" marker-end="url(#arrow2)"/>
+              <rect x="24" y="164" width="592" height="46" rx="10" fill="rgba(124,92,255,0.10)" stroke="#7c5cff"/>
+              <text x="42" y="185" fill="#7c5cff" font-size="10.5" letter-spacing="1">STEP 3</text>
+              <text x="42" y="202" fill="#c7cfdf" font-weight="600">Resolve logical model or combo · pin with model@ProviderName when needed</text>
+              <path d="M320 210 V232" stroke="#8b93a7" stroke-width="1.4" marker-end="url(#arrow2)"/>
+              <rect x="24" y="234" width="592" height="46" rx="10" fill="rgba(124,92,255,0.10)" stroke="#7c5cff"/>
+              <text x="42" y="255" fill="#7c5cff" font-size="10.5" letter-spacing="1">STEP 4</text>
+              <text x="42" y="272" fill="#c7cfdf" font-weight="600">Routing and policy · rotation, cooldowns, ordered fallback, aliases, affinity</text>
+              <path d="M320 280 V302" stroke="#8b93a7" stroke-width="1.4" marker-end="url(#arrow2)"/>
+              <rect x="24" y="304" width="592" height="46" rx="10" fill="rgba(34,197,94,0.10)" stroke="#22c55e"/>
+              <text x="42" y="325" fill="#22c55e" font-size="10.5" letter-spacing="1">STEP 5</text>
+              <text x="42" y="342" fill="#c7cfdf" font-weight="600">Upstream attempt · provider API, connected account pool or local runtime</text>
+              <path d="M320 350 V372" stroke="#8b93a7" stroke-width="1.4" marker-end="url(#arrow2)"/>
+              <rect x="24" y="374" width="592" height="46" rx="10" fill="rgba(255,255,255,0.04)" stroke="#8b93a7"/>
+              <text x="42" y="395" fill="#8b93a7" font-size="10.5" letter-spacing="1">STEP 6</text>
+              <text x="42" y="412" fill="#c7cfdf" font-weight="600">Stream the response back in the inbound protocol (OpenAI chunks or Anthropic events)</text>
+              <path d="M320 420 V442" stroke="#8b93a7" stroke-width="1.4" marker-end="url(#arrow2)"/>
+              <text x="42" y="462" fill="#8b93a7" font-size="11.5">Step 7 · monitoring: each attempt, latency, tokens and upstream is recorded.</text>
+            </g>
+          </svg>
+        </div>
+        <div class="arch-list">
+          <div class="arch-item"><span class="arch-num">01</span><div><h3>Protocol entry</h3><p>OpenAI Chat Completions, a chat-completions-backed subset of OpenAI Responses, and Anthropic Messages share one port.</p></div></div>
+          <div class="arch-item"><span class="arch-num">02</span><div><h3>Client authentication</h3><p>Client API keys protect <code>/v1/*</code> once at least one key exists. Administrator sessions and roles are a separate plane.</p></div></div>
+          <div class="arch-item"><span class="arch-num">03</span><div><h3>Model resolution</h3><p>A model name resolves to a provider, account pool, Zen upstream or combo. <code>model@ProviderName</code> pins the source.</p></div></div>
+          <div class="arch-item"><span class="arch-num">04</span><div><h3>Routing policy</h3><p>Rotation, per-model cooldowns, ordered combos, a global fallback chain, aliases and optional session affinity.</p></div></div>
+          <div class="arch-item"><span class="arch-num">05</span><div><h3>Upstream attempt</h3><p>Provider APIs, pooled Cline accounts, native OpenCode Zen or local runtimes, each with its own egress rules.</p></div></div>
+          <div class="arch-item"><span class="arch-num">06</span><div><h3>Response relay</h3><p>SSE streaming in the caller’s protocol, with usage metadata when the upstream returns it.</p></div></div>
+          <div class="arch-item"><span class="arch-num">07</span><div><h3>Observability</h3><p>Request logs record every attempt; Usage &amp; Quotas and Provider Health show limits and availability.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="section" id="highlights">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>Product highlights</span>
+        <h2>Built for people who run the gateway themselves</h2>
+        <p class="lede">Every capability below is present in the current repository. Presets are configuration templates, not integration certification.</p>
+      </div>
+      <div class="card-grid">
+        <article class="card">
+          <span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
+          <h3>One endpoint, several protocols</h3>
+          <p>OpenAI Chat Completions, a supported subset of the Responses API, and Anthropic Messages all share one port and one client key scheme.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+          <h3>A large provider catalog</h3>
+          <p>111 built-in definitions with 109 selectable presets, custom OpenAI-compatible endpoints, and local runtimes such as Ollama, vLLM and LM Studio.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/></svg></span>
+          <h3>Fallback you can read</h3>
+          <p>Ordered combos, a global fallback chain, per-model cooldowns and optional session affinity. Unhealthy entries are skipped, not silently reordered.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg></span>
+          <h3>Model discovery with approval</h3>
+          <p>New models wait in a batch for your approval, delisted models are flagged, and removing a model cleans up combos and routes that referenced it.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <h3>Security-conscious administration</h3>
+          <p>One-time setup with no default password, role-based access, OIDC and SAML, revocable desktop trust, an audit journal and a recovery code.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-7"/></svg></span>
+          <h3>Usage and request monitoring</h3>
+          <p>Request logs record latency, tokens, TPS, upstream and attempts. Usage &amp; Quotas exposes limits and cooldowns; Provider Health shows availability.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="works-with">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>Works with</span>
+        <h2>Clients you already use</h2>
+        <p class="lede">Clients using supported OpenAI or Anthropic request patterns can point at RouteNest. Full API or provider certification is not implied.</p>
+      </div>
+      <div class="chips" aria-label="Compatible clients">
+        <span class="tag accent">Claude Code</span>
+        <span class="tag accent">Cline</span>
+        <span class="tag accent">Roo Code</span>
+        <span class="tag accent">OpenCode Zen</span>
+        <span class="tag">OpenAI SDK</span>
+        <span class="tag">Anthropic SDK</span>
+        <span class="tag">curl</span>
+        <span class="tag">Ollama · vLLM · LM Studio</span>
+      </div>
+      <div class="callout mt-3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <p><strong>Keep expectations precise.</strong> Protocol translation covers text, tool calls and thinking content; non-text content such as images is not translated between protocols. Token counts are local estimates, not the provider’s exact count.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="deploy">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>Deployment</span>
+        <h2>Runs where you do</h2>
+        <p class="lede">A single executable with file-based state and no external database. Choose the desktop app, the CLI/server binary or Docker.</p>
+      </div>
+      <div class="card-grid">
+        <article class="card">
+          <h3>Desktop app</h3>
+          <p>Prebuilt archives for Windows x64, macOS Apple Silicon and Linux x64. The native setup window creates the administrator password and shows the recovery code once.</p>
+          <a class="card-link" href="/RouteNest/download/">Download preview <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <h3>CLI / server</h3>
+          <p>Build one statically linked Go binary. It serves the API and the embedded admin console, listening on <code>127.0.0.1:3457</code> by default.</p>
+          <a class="card-link" href="/RouteNest/docs/#installation">Installation guide <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <h3>Docker</h3>
+          <p>The sample compose file keeps the backend on host loopback for a local TLS reverse proxy, and mounts <code>./data</code> so recreating the container keeps state.</p>
+          <a class="card-link" href="/RouteNest/docs/#installation">Docker setup <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="container">
+      <div class="cta-band">
+        <div class="cta-inner">
+          <div>
+            <h2>Start with one endpoint</h2>
+            <p>Read the quick start, verify a release, or explore the feature and documentation guides before you rely on it for real traffic.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-primary" href="/RouteNest/docs/#quick-start">Get Started</a>
+            <a class="btn" href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">View on GitHub</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="/RouteNest/" aria-label="RouteNest home">
+          <img src="/RouteNest/assets/images/logo.svg" alt="" width="30" height="30">
+          <span><span class="brand-name">RouteNest</span><span class="brand-sub">Free-First AI API Routing</span></span>
+        </a>
+        <p>Self-hosted AI gateway with free-first routing, ordered fallback and a bilingual admin console. MIT licensed.</p>
+        <div class="chips mt-2"><span class="tag">Go</span><span class="tag">Open source</span><span class="tag">Self-hosted</span></div>
+      </div>
+      <div class="footer-col">
+        <h3>Product</h3>
+        <a href="/RouteNest/features/">Features</a>
+        <a href="/RouteNest/#how-it-works">How it works</a>
+        <a href="/RouteNest/updates/">Updates</a>
+        <a href="/RouteNest/download/">Download</a>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="/RouteNest/docs/#quick-start">Quick start</a>
+        <a href="/RouteNest/docs/#installation">Installation</a>
+        <a href="/RouteNest/docs/#providers">Providers</a>
+        <a href="/RouteNest/docs/#security">Security</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">Releases</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/issues" rel="noopener noreferrer" target="_blank">Issues</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">License</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© <span data-year>2026</span> RouteNest. MIT licensed. Not affiliated with or endorsed by Cline, OpenCode, Qoder or any listed provider.</p>
+      <div class="footer-links">
+        <a href="/RouteNest/docs/#security">Security</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer" target="_blank">Third-party notices</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<button id="back-top" class="back-top" type="button" aria-label="Back to top">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+</button>
+<script src="/RouteNest/assets/js/site.js" defer></script>
+</body>
+</html>

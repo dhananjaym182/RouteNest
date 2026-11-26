@@ -1,0 +1,10 @@
+{
+  "note": "Curated development announcements. Only verified project information belongs here; published releases live in releases.json.",
+  "entries": [
+    {
+      "date": "2026-11-26",
+      "title": "Independent product website",
+      "body": "Added a standalone static product site and an automatic GitHub Pages deployment workflow. The site covers features, installation and setup documentation, downloads, and release history sourced from published GitHub Releases."
+    }
+  ]
+}

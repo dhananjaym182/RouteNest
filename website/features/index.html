@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Features — RouteNest</title>
+<meta name="description" content="Detailed RouteNest features: multi-protocol gateway, provider and credential management, model discovery, free-first routing, fallback, administration, monitoring and deployment.">
+<link rel="canonical" href="https://dhananjaym182.github.io/RouteNest/features/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RouteNest">
+<meta property="og:title" content="Features — RouteNest">
+<meta property="og:description" content="What RouteNest implements, how each part works, and the limitations to know before relying on it.">
+<meta property="og:url" content="https://dhananjaym182.github.io/RouteNest/features/">
+<meta property="og:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#090d18">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<link rel="icon" type="image/svg+xml" href="/RouteNest/assets/images/logo.svg">
+<link rel="apple-touch-icon" href="/RouteNest/assets/images/icon-512.png">
+<link rel="stylesheet" href="/RouteNest/assets/css/base.css">
+<link rel="stylesheet" href="/RouteNest/assets/css/pages.css">
+<link rel="stylesheet" href="/RouteNest/assets/css/docs.css">
+<script src="/RouteNest/assets/js/theme-init.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/RouteNest/" aria-label="RouteNest home">
+      <img src="/RouteNest/assets/images/logo.svg" alt="" width="30" height="30">
+      <span><span class="brand-name">RouteNest</span><span class="brand-sub">Free-First AI API Routing</span></span>
+    </a>
+    <nav id="site-nav" class="site-nav" aria-label="Primary">
+      <a href="/RouteNest/features/" aria-current="page">Features</a>
+      <a href="/RouteNest/#how-it-works">How It Works</a>
+      <a href="/RouteNest/docs/">Documentation</a>
+      <a href="/RouteNest/updates/">Updates</a>
+      <a href="/RouteNest/download/">Download</a>
+      <a class="nav-github" href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch theme" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="icon-btn nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/RouteNest/">Home</a><span aria-hidden="true">/</span><span>Features</span></nav>
+      <span class="eyebrow"><span class="dot"></span>Capabilities</span>
+      <h1>Everything the gateway does, and where it stops</h1>
+      <p class="lede">RouteNest is deliberately narrow: one gateway, explicit routing, local state. Each section below covers the problem, the implemented behavior, the configuration path and the limitations.</p>
+    </div>
+  </div>
+
+  <div class="container">
+    <section class="feature-section" id="gateway">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Gateway and protocols</div>
+          <h2>One endpoint for OpenAI and Anthropic clients</h2>
+          <p class="lede">Coding agents and SDKs expect different wire formats. RouteNest accepts them on the same port and relays responses in the protocol the caller used.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#client-config">Client configuration</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>Each tool wants its own base URL and provider account configuration.</dd>
+            <dt>How RouteNest handles it</dt><dd>OpenAI Chat Completions, a chat-completions-backed subset of OpenAI Responses, and Anthropic Messages, with SSE streaming, tools, reasoning content and usage where the upstream supplies them.</dd>
+            <dt>Configuration workflow</dt><dd>Create a client API key, then set the client base URL to <code>http://127.0.0.1:3457/v1</code> (or your host). Use the Quick Start page to generate examples from the running instance.</dd>
+            <dt>Limitations</dt><dd class="limitation">Non-text content such as images is not translated between protocols. Structured-output behavior is not normalized across providers. The Responses API is implemented by converting to chat completions.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="feature-section" id="providers">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Providers and credentials</div>
+          <h2>A large catalog, plus any compatible endpoint</h2>
+          <p class="lede">Use a built-in preset, add a custom OpenAI-compatible provider, or connect a local runtime without an API key.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#providers">Provider setup</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>Provider settings, authentication methods and model IDs differ and change over time.</dd>
+            <dt>How RouteNest handles it</dt><dd>111 built-in provider definitions (109 selectable presets), custom endpoints, API-key providers, browser or device login for some presets, and local runtimes such as Ollama, vLLM, LM Studio and llama.cpp.</dd>
+            <dt>Configuration workflow</dt><dd>Open <strong>Providers</strong>, choose a preset or custom endpoint, enter its base URL and key or complete its login, then review and enable models. Per-provider egress overrides live in the same editor.</dd>
+            <dt>Limitations</dt><dd class="limitation">Presets are configuration templates, not integration certification. The Cline account integration is unofficial and may be restricted. Only a subset of presets and request patterns is exercised by tests and real deployments.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="feature-section" id="models-routing">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Models and routing</div>
+          <h2>A catalog you approve, not one that mutates silently</h2>
+          <p class="lede">Model discovery queues new entries for approval and flags delisted ones. Routing resolves a name to the right source every time.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#routing">Routing policies</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>Provider model lists change without notice, and duplicate names make routing ambiguous.</dd>
+            <dt>How RouteNest handles it</dt><dd>Startup and hourly catalog sync, on-demand <strong>Sync all</strong>, approval batches for new models, delisted flags, custom model IDs, aliases, and <code>model@ProviderName</code> pinning. Removing a model cleans up combos and routes that referenced it.</dd>
+            <dt>Configuration workflow</dt><dd>Review offerings under <strong>Models &amp; Offerings</strong>, enable a default model, and set rotation and fallback under <strong>Routing Policy</strong>. Use <strong>Route check</strong> to inspect the configuration behind a model.</dd>
+            <dt>Limitations</dt><dd class="limitation">Discovery depends on what each upstream exposes. Route check reads existing configuration and stored records; it does not predict where a future request will go.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="feature-section" id="free-first">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Free-first preferences</div>
+          <h2>Prefer eligible free routes, with the evidence shown</h2>
+          <p class="lede">RouteNest classifies models from visible signals and lets you override the classification per provider.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#models">Model classification</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>A model can look free in one client and paid in another, and provider names rarely say which is true.</dd>
+            <dt>How RouteNest handles it</dt><dd>Each free or paid classification shows its signal: zero pricing, an upstream free flag, a <code>-free</code> ID suffix or segment, a provider-wide free allowance, or no free signal. An optional free-only mode filters on that classification, with per-provider handling for auto-detect, all-free, or allow-every-model.</dd>
+            <dt>Configuration workflow</dt><dd>Set <strong>Free-only handling</strong> in a provider editor, or use the global free-only setting. The change applies on save with no re-sync.</dd>
+            <dt>Limitations</dt><dd class="limitation">This is not a zero-cost guarantee. Classification can be incomplete or stale, and a free label does not guarantee that the account, route or request is free of charge. Verify provider terms, entitlements and pricing.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="feature-section" id="fallback">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Fallback and reliability</div>
+          <h2>Move to the next entry without rewriting your client</h2>
+          <p class="lede">Account rotation, per-model cooldowns and ordered combos keep a task moving when an upstream is rate-limited or unavailable.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#routing">Fallback configuration</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>A free allowance runs out, an account is throttled, or one provider has an outage mid-task.</dd>
+            <dt>How RouteNest handles it</dt><dd>Pools rotate with <code>round_robin</code>, <code>fill</code> or <code>random</code>. Accounts that hit <code>402</code> or <code>429</code> cool down per model and recover automatically. Ordered combos skip unhealthy entries rather than reordering them, and an opt-in global free chain is available as an emergency fallback.</dd>
+            <dt>Configuration workflow</dt><dd>Create combos under <strong>Routing Combos</strong> and set the fallback chain, rotation strategy and optional session affinity under <strong>Routing Policy</strong>.</dd>
+            <dt>Limitations</dt><dd class="limitation">Fallback improves resilience but cannot guarantee availability or free capacity. Upstream behavior, quotas and terms remain the provider’s.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="feature-section" id="security">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Administration and security</div>
+          <h2>No default password, and two separate key planes</h2>
+          <p class="lede">Administrator access is protected by one-time setup, roles, SSO and recovery. Client API keys protect inference routes and never grant admin authority.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#security">Security guide</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>An exposed admin panel with a default password is a common and dangerous failure mode.</dd>
+            <dt>How RouteNest handles it</dt><dd>One-time setup with a permanent password, Argon2id hashing, durable revocable sessions, session-bound CSRF, roles (<code>viewer</code>, <code>provider_admin</code>, <code>credential_admin</code>, <code>security_admin</code>, <code>break_glass</code>), OIDC/SAML, a recovery code, an audit journal and revocable OS-protected desktop trust.</dd>
+            <dt>Configuration workflow</dt><dd>Complete first-run setup, save the recovery code, then add users or SSO providers under <strong>Administrator Security</strong>. Keep hosted administration behind HTTPS with narrow trusted-proxy settings.</dd>
+            <dt>Limitations</dt><dd class="limitation">Provider credentials, refresh tokens and generated client keys are stored in plaintext, protected by filesystem permissions rather than encryption at rest. Identity and session state are single-node; MFA/WebAuthn is not claimed.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="feature-section" id="monitoring">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Usage and monitoring</div>
+          <h2>See which attempt served the request, and why</h2>
+          <p class="lede">Request logs, quotas and provider health turn routing into something you can inspect instead of guess at.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/">Console overview</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>When a request fails or is slow, you need the upstream, attempt and token count.</dd>
+            <dt>How RouteNest handles it</dt><dd><strong>Request Logs</strong> record each attempt with latency, tokens, TPS, upstream and outcome. <strong>Usage &amp; Quotas</strong> shows limits and cooldowns. <strong>Provider Health</strong> shows provider and credential status. <strong>Route check</strong> shows the configuration behind a model.</dd>
+            <dt>Configuration workflow</dt><dd>Open the Observability pages from the sidebar. Request logs can be cleared by a role with the required permissions.</dd>
+            <dt>Limitations</dt><dd class="limitation">Logs and usage are stored in RouteNest state files. Retention and disk use are your responsibility, and clearing logs requires elevated permissions.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="feature-section" id="deployment">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Deployment</div>
+          <h2>Desktop, static binary or Docker</h2>
+          <p class="lede">One Go binary with embedded UI and file-based state, or a native desktop package for Windows, macOS Apple Silicon and Linux x64.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/download/">Downloads</a><a class="btn btn-sm" href="/RouteNest/docs/#installation">Installation</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>You want to run locally without Node.js, <code>node_modules</code> or an external database.</dd>
+            <dt>How RouteNest handles it</dt><dd>A statically linked binary built with <code>CGO_ENABLED=0</code>, an embedded admin console, plain-file state, and a sample Docker compose file that keeps the backend on host loopback.</dd>
+            <dt>Configuration workflow</dt><dd>Download a verified desktop archive, run <code>go build -o routenest .</code>, or start the compose file after setting the required first-run variables.</dd>
+            <dt>Limitations</dt><dd class="limitation">Windows artifacts are unsigned; macOS is not notarized; there is no Intel macOS artifact, installer, separate CLI release asset or published container image. Linux desktop needs GTK 3 and WebKitGTK 4.0.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section tight">
+      <div class="cta-band">
+        <div class="cta-inner">
+          <div>
+            <h2>Ready to inspect the details?</h2>
+            <p>The documentation walks through installation, first-run setup, providers, routing and client configuration with copyable commands.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-primary" href="/RouteNest/docs/">Read the docs</a>
+            <a class="btn" href="/RouteNest/download/">Download</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="/RouteNest/" aria-label="RouteNest home">
+          <img src="/RouteNest/assets/images/logo.svg" alt="" width="30" height="30">
+          <span><span class="brand-name">RouteNest</span><span class="brand-sub">Free-First AI API Routing</span></span>
+        </a>
+        <p>Self-hosted AI gateway with free-first routing, ordered fallback and a bilingual admin console. MIT licensed.</p>
+      </div>
+      <div class="footer-col"><h3>Product</h3><a href="/RouteNest/features/">Features</a><a href="/RouteNest/#how-it-works">How it works</a><a href="/RouteNest/updates/">Updates</a><a href="/RouteNest/download/">Download</a></div>
+      <div class="footer-col"><h3>Documentation</h3><a href="/RouteNest/docs/#quick-start">Quick start</a><a href="/RouteNest/docs/#installation">Installation</a><a href="/RouteNest/docs/#providers">Providers</a><a href="/RouteNest/docs/#security">Security</a></div>
+      <div class="footer-col"><h3>Project</h3><a href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a><a href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">Releases</a><a href="https://github.com/dhananjaym182/RouteNest/issues" rel="noopener noreferrer" target="_blank">Issues</a><a href="https://github.com/dhananjaym182/RouteNest/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">License</a></div>
+    </div>
+    <div class="footer-bottom">
+      <p>© <span data-year>2026</span> RouteNest. MIT licensed. Not affiliated with or endorsed by Cline, OpenCode, Qoder or any listed provider.</p>
+      <div class="footer-links"><a href="/RouteNest/docs/#security">Security</a><a href="https://github.com/dhananjaym182/RouteNest/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer" target="_blank">Third-party notices</a></div>
+    </div>
+  </div>
+</footer>
+
+<button id="back-top" class="back-top" type="button" aria-label="Back to top">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+</button>
+<script src="/RouteNest/assets/js/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dhananjaym182.github.io/RouteNest/sitemap.xml

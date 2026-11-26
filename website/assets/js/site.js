@@ -1,0 +1,426 @@
+/* RouteNest website — interactions.
+   No framework, no runtime backend, no third-party requests.
+   All untrusted release text is inserted with textContent, never as HTML. */
+(function () {
+  'use strict';
+
+  var BASE = '/RouteNest/';
+  var THEME_KEY = 'routenest-site-theme';
+  var root = document.documentElement;
+
+  function $(sel, ctx) { return (ctx || document).querySelector(sel); }
+  function $all(sel, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(sel)); }
+  function text(value, fallback) {
+    return (typeof value === 'string' && value.trim()) ? value.trim() : (fallback || '');
+  }
+
+  /* ---------- Theme ---------- */
+  function setTheme(theme, persist) {
+    if (theme !== 'light' && theme !== 'dark') return;
+    root.setAttribute('data-theme', theme);
+    $all('[data-theme-toggle]').forEach(function (btn) {
+      btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+      btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+    });
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignore */ }
+    }
+  }
+  setTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+  $all('[data-theme-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
+    });
+  });
+
+  /* ---------- Mobile navigation ---------- */
+  var navToggle = $('[data-nav-toggle]');
+  var nav = $('#site-nav');
+  function closeNav(returnFocus) {
+    if (!nav || !nav.classList.contains('open')) return;
+    nav.classList.remove('open');
+    if (navToggle) navToggle.setAttribute('aria-expanded', 'false');
+    if (returnFocus && navToggle) navToggle.focus();
+  }
+  if (navToggle && nav) {
+    navToggle.addEventListener('click', function () {
+      var open = !nav.classList.contains('open');
+      nav.classList.toggle('open', open);
+      navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        var first = nav.querySelector('a');
+        if (first) first.focus();
+      }
+    });
+    nav.addEventListener('click', function (e) {
+      if (e.target.closest('a')) closeNav(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeNav(true);
+    });
+    document.addEventListener('click', function (e) {
+      if (nav.classList.contains('open') && !nav.contains(e.target) && !navToggle.contains(e.target)) closeNav(false);
+    });
+  }
+
+  /* ---------- Back to top ---------- */
+  var backTop = $('#back-top');
+  if (backTop) {
+    function syncBackTop() {
+      backTop.classList.toggle('show', window.scrollY > 640);
+    }
+    window.addEventListener('scroll', syncBackTop, { passive: true });
+    syncBackTop();
+    backTop.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+  }
+
+  /* ---------- Copy buttons ---------- */
+  $all('.copy-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.code');
+      var pre = code && code.querySelector('pre');
+      if (!pre) return;
+      var text = pre.innerText;
+      function done() {
+        var label = btn.querySelector('.copy-label');
+        var original = label ? label.textContent : '';
+        btn.classList.add('copied');
+        if (label) label.textContent = 'Copied';
+        setTimeout(function () {
+          btn.classList.remove('copied');
+          if (label) label.textContent = original || 'Copy';
+        }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
+      } else {
+        fallbackCopy(text);
+        done();
+      }
+    });
+  });
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+    document.body.removeChild(ta);
+  }
+
+  /* ---------- Docs scrollspy ---------- */
+  var docsNav = $('#docs-nav');
+  if (docsNav && 'IntersectionObserver' in window) {
+    var links = $all('a[href^="#"]', docsNav);
+    var byId = {};
+    links.forEach(function (a) {
+      var id = a.getAttribute('href').slice(1);
+      if (id) byId[id] = a;
+    });
+    var visible = {};
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) { visible[entry.target.id] = entry.isIntersecting; });
+      var active = null;
+      Object.keys(byId).some(function (id) { if (visible[id]) { active = id; return true; } return false; });
+      if (!active) {
+        var firstVisible = Object.keys(visible).filter(function (id) { return visible[id]; })[0];
+        active = firstVisible || null;
+      }
+      links.forEach(function (a) { a.classList.toggle('active', a === byId[active]); });
+    }, { rootMargin: '-20% 0px -65% 0px', threshold: 0 });
+    Object.keys(byId).forEach(function (id) {
+      var section = document.getElementById(id);
+      if (section) observer.observe(section);
+    });
+  }
+
+  /* ---------- Updates ---------- */
+  var releaseList = $('#release-list');
+  if (releaseList) {
+    var allReleases = [];
+    var activeFilter = 'all';
+    var filterGroup = $('#release-filters');
+
+    function safeUrl(url) {
+      if (typeof url !== 'string') return '';
+      try {
+        var parsed = new URL(url, window.location.origin);
+        if (parsed.protocol === 'https:' && parsed.hostname === 'github.com') return parsed.href;
+      } catch (e) { /* ignore */ }
+      return '';
+    }
+    function formatDate(value) {
+      if (!value) return '';
+      var d = new Date(value);
+      if (isNaN(d.getTime())) return '';
+      try {
+        return new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(d);
+      } catch (e) { return d.toISOString().slice(0, 10); }
+    }
+    function stripInline(line) {
+      return line
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[*_~`]+/g, '')
+        .replace(/^>\s?/, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>');
+    }
+    function renderBody(host, body) {
+      host.textContent = '';
+      if (!body) return;
+      var lines = String(body).replace(/\r\n/g, '\n').split('\n');
+      var paragraph = [];
+      var list = null;
+      function flushParagraph() {
+        if (!paragraph.length) return;
+        var p = document.createElement('p');
+        p.textContent = paragraph.join(' ');
+        host.appendChild(p);
+        paragraph = [];
+        list = null;
+      }
+      function flushList() { list = null; }
+      function tableCells(line) {
+        return line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(function (cell) {
+          return stripInline(cell.trim());
+        });
+      }
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].replace(/\s+$/, '');
+        if (/^```/.test(line)) { flushParagraph(); flushList(); continue; }
+        var heading = line.match(/^(#{1,6})\s+(.*)$/);
+        if (heading) {
+          flushParagraph();
+          var tag = heading[1].length <= 2 ? 'h4' : 'h5';
+          var h = document.createElement(tag);
+          h.textContent = stripInline(heading[2]);
+          host.appendChild(h);
+          continue;
+        }
+        // Markdown table: a pipe row followed by a |---| separator row.
+        if (/^\s*\|/.test(line) && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]) && /-/.test(lines[i + 1])) {
+          flushParagraph();
+          flushList();
+          var wrap = document.createElement('div');
+          wrap.className = 'table-wrap';
+          var table = document.createElement('table');
+          var thead = document.createElement('thead');
+          var headRow = document.createElement('tr');
+          tableCells(line).forEach(function (value) {
+            var th = document.createElement('th');
+            th.scope = 'col';
+            th.textContent = value;
+            headRow.appendChild(th);
+          });
+          thead.appendChild(headRow);
+          table.appendChild(thead);
+          var tbody = document.createElement('tbody');
+          i += 2;
+          while (i < lines.length && /^\s*\|/.test(lines[i])) {
+            var tr = document.createElement('tr');
+            tableCells(lines[i]).forEach(function (value) {
+              var td = document.createElement('td');
+              td.textContent = value;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+            i++;
+          }
+          i--;
+          table.appendChild(tbody);
+          wrap.appendChild(table);
+          host.appendChild(wrap);
+          continue;
+        }
+        var ordered = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
+        var bullet = line.match(/^\s*[-*+]\s+(.*)$/);
+        if (ordered || bullet) {
+          flushParagraph();
+          var want = ordered ? 'ol' : 'ul';
+          if (!list || list.tagName.toLowerCase() !== want) {
+            list = document.createElement(want);
+            host.appendChild(list);
+          }
+          var li = document.createElement('li');
+          li.textContent = stripInline(ordered ? ordered[2] : bullet[1]);
+          list.appendChild(li);
+          continue;
+        }
+        if (!line.trim()) { flushParagraph(); flushList(); continue; }
+        paragraph.push(stripInline(line));
+      }
+      flushParagraph();
+    }
+
+    function buildRelease(release) {
+      var isPre = release.prerelease === true;
+      var article = document.createElement('article');
+      article.className = 'release ' + (isPre ? 'prerelease' : 'stable');
+
+      var card = document.createElement('div');
+      card.className = 'release-card';
+
+      var top = document.createElement('div');
+      top.className = 'release-top';
+      var version = document.createElement('span');
+      version.className = 'release-version';
+      version.textContent = text(release.tag, 'Unnamed release');
+      top.appendChild(version);
+      var badge = document.createElement('span');
+      badge.className = 'tag ' + (isPre ? 'warning' : 'success');
+      badge.textContent = isPre ? 'Prerelease' : 'Stable';
+      top.appendChild(badge);
+      var date = document.createElement('span');
+      date.className = 'release-date';
+      date.textContent = formatDate(release.date);
+      if (date.textContent) top.appendChild(date);
+      card.appendChild(top);
+
+      var name = text(release.name);
+      if (name && name !== text(release.tag)) {
+        var nameEl = document.createElement('p');
+        nameEl.className = 'release-name';
+        nameEl.textContent = name;
+        card.appendChild(nameEl);
+      }
+
+      var body = document.createElement('div');
+      body.className = 'release-body';
+      renderBody(body, release.body);
+      if (body.childNodes.length) card.appendChild(body);
+
+      var assets = Array.isArray(release.assets) ? release.assets.filter(function (a) { return typeof a === 'string' && a; }) : [];
+      if (assets.length) {
+        var assetWrap = document.createElement('div');
+        assetWrap.className = 'release-assets';
+        assets.forEach(function (asset) {
+          var href = 'https://github.com/dhananjaym182/RouteNest/releases/download/' + encodeURIComponent(text(release.tag)) + '/' + encodeURIComponent(asset);
+          var a = document.createElement('a');
+          a.href = href;
+          a.textContent = asset;
+          assetWrap.appendChild(a);
+        });
+        card.appendChild(assetWrap);
+      }
+
+      var pageUrl = safeUrl(release.url);
+      if (pageUrl) {
+        var actions = document.createElement('div');
+        actions.className = 'release-actions';
+        var link = document.createElement('a');
+        link.className = 'btn btn-sm';
+        link.href = pageUrl;
+        link.rel = 'noopener noreferrer';
+        link.target = '_blank';
+        link.textContent = 'View release on GitHub';
+        actions.appendChild(link);
+        card.appendChild(actions);
+      }
+
+      article.appendChild(card);
+      return article;
+    }
+
+    function renderReleases() {
+      releaseList.textContent = '';
+      var filtered = allReleases.filter(function (r) {
+        if (activeFilter === 'stable') return r.prerelease !== true;
+        if (activeFilter === 'prerelease') return r.prerelease === true;
+        return true;
+      });
+      if (!filtered.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty-note';
+        empty.textContent = allReleases.length
+          ? 'No releases match this filter.'
+          : 'No published releases are available in the embedded data yet. See the GitHub releases page for the authoritative list.';
+        releaseList.appendChild(empty);
+        return;
+      }
+      filtered.forEach(function (release) { releaseList.appendChild(buildRelease(release)); });
+    }
+
+    if (filterGroup) {
+      $all('[data-filter]', filterGroup).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeFilter = btn.getAttribute('data-filter') || 'all';
+          $all('[data-filter]', filterGroup).forEach(function (b) {
+            var on = b === btn;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          renderReleases();
+        });
+      });
+    }
+
+    fetch(BASE + 'assets/data/releases.json', { cache: 'no-store' })
+      .then(function (res) { if (!res.ok) throw new Error('unavailable'); return res.json(); })
+      .then(function (data) {
+        allReleases = (data && Array.isArray(data.releases) ? data.releases : [])
+          .filter(function (r) { return r && typeof r === 'object'; })
+          .sort(function (a, b) { return new Date(b.date || 0) - new Date(a.date || 0); });
+      })
+      .catch(function () { allReleases = []; })
+      .then(function () {
+        renderReleases();
+        var meta = $('#releases-meta');
+        if (meta && allReleases.length) {
+          meta.textContent = allReleases.length + (allReleases.length === 1 ? ' published release.' : ' published releases.');
+        }
+      });
+  }
+
+  /* ---------- Curated development updates ---------- */
+  var devHost = $('#dev-updates');
+  if (devHost) {
+    fetch(BASE + 'assets/data/updates.json', { cache: 'no-store' })
+      .then(function (res) { if (!res.ok) throw new Error('unavailable'); return res.json(); })
+      .then(function (data) {
+        var entries = (data && Array.isArray(data.entries) ? data.entries : [])
+          .filter(function (e) { return e && typeof e === 'object'; })
+          .sort(function (a, b) { return new Date(b.date || 0) - new Date(a.date || 0); });
+        devHost.textContent = '';
+        if (!entries.length) {
+          var empty = document.createElement('p');
+          empty.className = 'muted small';
+          empty.textContent = 'No development notes have been published yet.';
+          devHost.appendChild(empty);
+          return;
+        }
+        entries.forEach(function (entry) {
+          var item = document.createElement('article');
+          item.className = 'dev-update';
+          var date = document.createElement('span');
+          date.className = 'dev-date';
+          var d = new Date(entry.date || '');
+          date.textContent = isNaN(d.getTime()) ? text(entry.date) : d.toISOString().slice(0, 10);
+          var title = document.createElement('h3');
+          title.textContent = text(entry.title, 'Update');
+          var body = document.createElement('p');
+          body.textContent = text(entry.body);
+          item.appendChild(date);
+          item.appendChild(title);
+          item.appendChild(body);
+          devHost.appendChild(item);
+        });
+      })
+      .catch(function () {
+        devHost.textContent = '';
+        var empty = document.createElement('p');
+        empty.className = 'muted small';
+        empty.textContent = 'Development notes are unavailable right now.';
+        devHost.appendChild(empty);
+      });
+  }
+
+  /* ---------- Footer year ---------- */
+  $all('[data-year]').forEach(function (el) { el.textContent = String(new Date().getFullYear()); });
+})();
