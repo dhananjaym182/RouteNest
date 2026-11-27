@@ -14,7 +14,10 @@ func TestListConnectionsRedactsAllTokens(t *testing.T) {
 		c := UpsertConnection(&Connection{
 			Provider: "kilocode", Email: "redact@x.io", AccessToken: "acc-secret-1",
 			RefreshToken: "ref-secret-2", Status: "active",
-			ProviderSpecificData: map[string]string{exchangedTokenKey: "job-secret-3", "orgId": "org-1"},
+			ProviderSpecificData: map[string]string{
+				exchangedTokenKey: "job-secret-3", "deviceToken": "device-secret-4",
+				"deviceRefreshToken": "device-refresh-secret-5", "orgId": "org-1",
+			},
 		})
 		defer RemoveConnection(c.ID)
 		out := ListConnections()
@@ -25,8 +28,10 @@ func TestListConnectionsRedactsAllTokens(t *testing.T) {
 		if got.AccessToken != "" || got.RefreshToken != "" {
 			t.Errorf("tokens returned: access=%q refresh=%q", got.AccessToken, got.RefreshToken)
 		}
-		if _, ok := got.ProviderSpecificData[exchangedTokenKey]; ok {
-			t.Error("exchanged job token returned")
+		for _, key := range []string{exchangedTokenKey, "deviceToken", "deviceRefreshToken"} {
+			if _, ok := got.ProviderSpecificData[key]; ok {
+				t.Errorf("secret metadata %q returned", key)
+			}
 		}
 		if got.ProviderSpecificData["orgId"] != "org-1" {
 			t.Error("non-secret providerSpecificData must stay visible")

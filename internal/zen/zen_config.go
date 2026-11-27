@@ -2,6 +2,7 @@ package zen
 
 import (
 	"log"
+	"slices"
 	"sync"
 	"time"
 
@@ -104,12 +105,20 @@ func GetConfig() *ConfigData {
 // SetConfig 原子替换配置并持久化，重建信号量与 HTTP 传输层。
 // It stores a clone, so the caller cannot mutate published state afterwards.
 func SetConfig(c *ConfigData) {
+	if err := SetConfigChecked(c); err != nil {
+		log.Printf("zen config update failed: %v", err)
+	}
+}
+
+// SetConfigChecked exposes runtime-refresh failures to administrative callers.
+func SetConfigChecked(c *ConfigData) error {
 	if c == nil {
-		return
+		return nil
 	}
 	c = cloneConfig(c)
 	c.NormalizeForSave(APIBase)
 	ConfigMu.Lock()
+	previous := cloneConfig(getConfigLocked())
 	Config = c
 	ConfigMu.Unlock()
 
@@ -124,8 +133,29 @@ func SetConfig(c *ConfigData) {
 		FailUntil = time.Time{}
 		StateMu.Unlock()
 	}
-	rebuildZenTransport()
+	resetProxies, resetSessions := zenRuntimeRefreshChanges(previous, c)
+	if err := refreshZenRuntimeState(resetProxies || resetSessions, resetProxies, resetSessions); err != nil {
+		if resetSessions {
+			resetZenSessions()
+		}
+		if resetProxies {
+			resetZenProxyCooldowns()
+		}
+		rebuildZenTransport()
+		rebuildZenSem()
+		return err
+	}
 	rebuildZenSem()
+	return nil
+}
+
+func zenRuntimeRefreshChanges(previous, current *ConfigData) (bool, bool) {
+	if previous == nil || current == nil {
+		return previous != current, previous != current
+	}
+	resetProxies := previous.BaseURL != current.BaseURL || !slices.Equal(previous.Proxies, current.Proxies)
+	resetSessions := previous.AutoHarvestSessions() != current.AutoHarvestSessions() || !slices.Equal(previous.SessionIDs, current.SessionIDs)
+	return resetProxies, resetSessions
 }
 
 // ValidateProxyList 校验代理列表格式：支持 http/https/socks5/socks5h，必须含 host:port。

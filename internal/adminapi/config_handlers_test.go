@@ -33,6 +33,56 @@ func TestOpencodeConfigMasksProxies(t *testing.T) {
 	}
 }
 
+func TestOpencodeResetRuntime(t *testing.T) {
+	called := 0
+	h := &Opencode{
+		ResetRuntime: func() (int, error) { called++; return 3, nil },
+		Translate:    func(_ *http.Request, key string) string { return key },
+		Logf:         func(string, ...any) {},
+	}
+
+	rec := httptest.NewRecorder()
+	h.ResetRuntimeHandler(rec, httptest.NewRequest(http.MethodPost, "/admin/api/opencode/runtime/reset", nil))
+	if rec.Code != http.StatusOK || called != 1 || !strings.Contains(rec.Body.String(), "opencode_runtime_reset") || !strings.Contains(rec.Body.String(), `"removed":3`) {
+		t.Fatalf("status=%d called=%d body=%s", rec.Code, called, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	h.ResetRuntimeHandler(rec, httptest.NewRequest(http.MethodGet, "/admin/api/opencode/runtime/reset", nil))
+	if rec.Code != http.StatusMethodNotAllowed || called != 1 {
+		t.Fatalf("GET status=%d called=%d body=%s", rec.Code, called, rec.Body.String())
+	}
+}
+
+func TestOpencodeResetRuntimeReportsStateFailure(t *testing.T) {
+	h := &Opencode{
+		ResetRuntime: func() (int, error) { return 0, errors.New("state unavailable") },
+		Translate:    func(_ *http.Request, key string) string { return key },
+		Logf:         func(string, ...any) {},
+	}
+	rec := httptest.NewRecorder()
+	h.ResetRuntimeHandler(rec, httptest.NewRequest(http.MethodPost, "/admin/api/opencode/runtime/reset", nil))
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "opencode_runtime_reset_failed") {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestOpencodeUpdateReportsRuntimeRefreshFailure(t *testing.T) {
+	cfg := &config.Zen{ProxyStrategy: "round_robin", MaxConcurrency: 8}
+	h := &Opencode{
+		Get:           func() *config.Zen { return cfg },
+		SetChecked:    func(*config.Zen) error { return errors.New("state unavailable") },
+		ValidateProxy: func([]string) error { return nil },
+		Translate:     func(_ *http.Request, key string) string { return key },
+		Logf:          func(string, ...any) {},
+	}
+	rec := httptest.NewRecorder()
+	h.Update(rec, postJSON("/admin/api/opencode/config/update", `{}`))
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "opencode_config_refresh_failed") {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestOpencodeUpdateAppliesPatchAndValidates(t *testing.T) {
 	cfg := &config.Zen{ProxyStrategy: "round_robin", MaxConcurrency: 8}
 	var saved *config.Zen

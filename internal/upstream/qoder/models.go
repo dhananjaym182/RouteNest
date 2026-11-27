@@ -2,6 +2,7 @@ package qoder
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,7 +12,7 @@ import (
 	"time"
 )
 
-// catalogTTL matches the Kiro catalog cache: one hour per credential.
+// catalogTTL keeps one live catalog for an hour per credential revision.
 const catalogTTL = time.Hour
 
 // catalogEntry is one raw entry from /algo/api/v2/model/list. The raw JSON is
@@ -58,22 +59,39 @@ var (
 	catalogInflight = map[string]*catalogCall{}
 )
 
-// InvalidateCatalog drops the cached catalog for a (baseURL, userID) pair, so
+// InvalidateCatalog drops the cached catalogs for a (baseURL, userID) pair, so
 // the next Models/Chat call re-fetches. Callers use it after re-authenticating
 // or when a model_config is missing.
 func InvalidateCatalog(baseURL, userID string) {
+	prefix := strings.TrimRight(baseURL, "/") + "\x00" + userID + "\x00"
 	catalogMu.Lock()
-	delete(catalogCache, catalogCacheKey(baseURL, userID))
+	for key := range catalogCache {
+		if strings.HasPrefix(key, prefix) {
+			delete(catalogCache, key)
+		}
+	}
 	catalogMu.Unlock()
 }
 
-func catalogCacheKey(baseURL, userID string) string {
-	return strings.TrimRight(baseURL, "/") + "\x00" + userID
+func InvalidateUserCatalogs(userID string) {
+	catalogMu.Lock()
+	for key := range catalogCache {
+		parts := strings.SplitN(key, "\x00", 3)
+		if len(parts) == 3 && parts[1] == userID {
+			delete(catalogCache, key)
+		}
+	}
+	catalogMu.Unlock()
 }
 
-// Models returns the live model catalog (Qoder model keys) for a credential.
-// Entries with enable:false are included: the upstream still accepts chat for
-// them, they are only hidden in the Qoder UI.
+func catalogCacheKey(baseURL, userID, authToken string) string {
+	fingerprint := sha256.Sum256([]byte(authToken))
+	return fmt.Sprintf("%s\x00%s\x00%x", strings.TrimRight(baseURL, "/"), userID, fingerprint)
+}
+
+// Models returns the live, account-visible model catalog for a credential.
+// Entries explicitly marked enable:false remain cached for historical chat
+// replay but are not advertised as models the connected account currently offers.
 func Models(ctx context.Context, hc *http.Client, creds Creds) ([]string, error) {
 	cat, err := loadCatalog(ctx, hc, creds, false)
 	if err != nil {
@@ -81,7 +99,12 @@ func Models(ctx context.Context, hc *http.Client, creds Creds) ([]string, error)
 	}
 	keys := make([]string, 0, len(cat.entries))
 	for _, e := range cat.entries {
-		keys = append(keys, e.key)
+		if e.enable {
+			keys = append(keys, e.key)
+		}
+	}
+	if len(keys) == 0 {
+		return nil, fmt.Errorf("qoder model list: this account catalog contains no enabled models")
 	}
 	return keys, nil
 }
@@ -94,7 +117,7 @@ func loadCatalog(ctx context.Context, hc *http.Client, creds Creds, force bool) 
 	if creds.UserID == "" || creds.AuthToken == "" {
 		return nil, fmt.Errorf("qoder: credential is missing userId or accessToken")
 	}
-	key := catalogCacheKey(creds.BaseURL, creds.UserID)
+	key := catalogCacheKey(creds.BaseURL, creds.UserID, creds.AuthToken)
 
 	catalogMu.Lock()
 	if !force {
@@ -131,19 +154,20 @@ func loadCatalog(ctx context.Context, hc *http.Client, creds Creds, force bool) 
 	return cat, err
 }
 
-// fetchCatalog performs the COSY-signed GET. The body is empty, so the COSY
-// signature covers an empty payload.
+// fetchCatalog performs the COSY-signed GET. Qoder's CLI signs and sends the
+// encoded form of an empty JSON object; a bodyless GET receives a degraded list.
 func fetchCatalog(ctx context.Context, hc *http.Client, creds Creds) (*catalog, error) {
 	if hc == nil {
 		hc = http.DefaultClient
 	}
 	endpoint := ModelListURL(creds.BaseURL)
-	headers, err := buildCosyHeaders(nil, endpoint, creds)
+	encodedBody := encodeBody([]byte("{}"))
+	headers, err := buildCosyHeaders([]byte(encodedBody), endpoint, creds)
 	if err != nil {
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, strings.NewReader(encodedBody))
 	if err != nil {
 		return nil, fmt.Errorf("qoder model list: build request: %w", err)
 	}
@@ -151,6 +175,7 @@ func fetchCatalog(ctx context.Context, hc *http.Client, creds Creds) (*catalog, 
 		req.Header[k] = vs
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
 	// gzip would invalidate the body signature; force identity.
 	req.Header.Set("Accept-Encoding", "identity")
 
@@ -165,28 +190,45 @@ func fetchCatalog(ctx context.Context, hc *http.Client, creds Creds) (*catalog, 
 		return nil, fmt.Errorf("qoder model list: HTTP %d %s", resp.StatusCode, truncate(strings.TrimSpace(string(snippet)), 200))
 	}
 
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, fmt.Errorf("qoder model list: read: %w", err)
+	}
 	var payload struct {
+		App  []json.RawMessage `json:"app"`
 		Chat []json.RawMessage `json:"chat"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if err := json.Unmarshal(body, &payload); err != nil {
 		return nil, fmt.Errorf("qoder model list: decode: %w", err)
 	}
-	if payload.Chat == nil {
-		// A 200 whose body has no "chat" array is a shape mismatch (WAF page,
-		// changed API). Do NOT cache it: an empty catalog would hard-error
-		// every chat for a full TTL hour. The JS reference behaves the same.
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 200))
-		return nil, fmt.Errorf("qoder model list: unexpected response shape %q", truncate(string(b), 120))
+	if payload.App == nil && payload.Chat == nil {
+		var envelope struct {
+			Body json.RawMessage `json:"body"`
+		}
+		if json.Unmarshal(body, &envelope) == nil && len(envelope.Body) > 0 {
+			inner := envelope.Body
+			var encoded string
+			if json.Unmarshal(inner, &encoded) == nil {
+				inner = []byte(encoded)
+			}
+			_ = json.Unmarshal(inner, &payload)
+		}
 	}
+	if payload.App == nil && payload.Chat == nil {
+		return nil, fmt.Errorf("qoder model list: unexpected response shape %q", truncate(string(body), 120))
+	}
+	entries := make([]json.RawMessage, 0, len(payload.Chat)+len(payload.App))
+	entries = append(entries, payload.Chat...)
+	entries = append(entries, payload.App...)
 
 	cat := &catalog{
 		expiresAt: time.Now().Add(catalogTTL),
-		byKey:     make(map[string]int, len(payload.Chat)),
+		byKey:     make(map[string]int, len(entries)),
 	}
-	for _, raw := range payload.Chat {
+	for _, raw := range entries {
 		var meta struct {
 			Key             string `json:"key"`
-			Enable          *bool  `json:"enable"`
+			Enable          any    `json:"enable"`
 			IsReasoning     bool   `json:"is_reasoning"`
 			MaxOutputTokens any    `json:"max_output_tokens"`
 		}
@@ -196,8 +238,6 @@ func fetchCatalog(ctx context.Context, hc *http.Client, creds Creds) (*catalog, 
 		if meta.Key == "" {
 			continue
 		}
-		// enable is absent on some entries; only an explicit false disables.
-		enable := meta.Enable == nil || *meta.Enable
 		maxOut := 0
 		if n, ok := numberToInt(meta.MaxOutputTokens); ok && n > 0 {
 			maxOut = n
@@ -209,12 +249,32 @@ func fetchCatalog(ctx context.Context, hc *http.Client, creds Creds) (*catalog, 
 		cat.entries = append(cat.entries, catalogEntry{
 			key:             meta.Key,
 			raw:             append(json.RawMessage(nil), raw...),
-			enable:          enable,
+			enable:          modelEnabled(meta.Enable),
 			isReasoning:     meta.IsReasoning,
 			maxOutputTokens: maxOut,
 		})
 	}
 	return cat, nil
+}
+
+func modelEnabled(value any) bool {
+	switch enabled := value.(type) {
+	case nil:
+		return true
+	case bool:
+		return enabled
+	case float64:
+		return enabled != 0
+	case string:
+		switch strings.ToLower(strings.TrimSpace(enabled)) {
+		case "false", "0", "off", "disabled":
+			return false
+		default:
+			return true
+		}
+	default:
+		return true
+	}
 }
 
 // modelConfigFor resolves the raw model_config block for modelKey. A missing

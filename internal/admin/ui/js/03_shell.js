@@ -454,6 +454,16 @@ async function logoutAdmin() {
   }
 }
 
+// 关于页项目链接：普通浏览器直接跟随真实 <a> 在新标签页打开；桌面 WebView 内
+// 导航会留在应用里，所以改为交给后端用系统默认浏览器打开。返回 true 时保留
+// 锚点的原生行为（新标签页），返回 false 时阻止默认导航。
+function openExternalLink(event, url) {
+  if (typeof nativeDesktopAvailable !== 'function' || !nativeDesktopAvailable()) return true;
+  if (event) event.preventDefault();
+  openExternal(url);
+  return false;
+}
+
 // 用系统默认浏览器打开外部链接（桌面 WebView 内导航不会跳外部浏览器，需走后端）
 async function openExternal(url) {
   try {

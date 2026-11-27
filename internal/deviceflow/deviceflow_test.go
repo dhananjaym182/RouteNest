@@ -50,9 +50,26 @@ func TestNewPKCE(t *testing.T) {
 	}
 }
 
+func TestNewQoderPKCE(t *testing.T) {
+	verifier, challenge, err := NewQoderPKCE()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(verifier) != 64 || strings.Trim(verifier, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~") != "" {
+		t.Fatalf("verifier = %q", verifier)
+	}
+	sum := sha256.Sum256([]byte(verifier))
+	if want := base64.RawURLEncoding.EncodeToString(sum[:]); challenge != want {
+		t.Fatalf("challenge = %q, want %q", challenge, want)
+	}
+}
+
 func TestQoderExpiryMs(t *testing.T) {
-	if got := QoderExpiryMs(map[string]any{"expires_in": float64(0)}); got < time.Now().Add(23*time.Hour).UnixMilli() {
-		t.Fatalf("short lifetime not floored: %d", got)
+	if got := QoderExpiryMs(map[string]any{"expires_in": float64(0)}); got < time.Now().Add(29*24*time.Hour).UnixMilli() {
+		t.Fatalf("missing lifetime not defaulted to 30 days: %d", got)
+	}
+	if remaining := time.Until(time.UnixMilli(QoderExpiryMs(map[string]any{"expires_in": float64(3_600_000)}))); remaining < 59*time.Minute || remaining > 61*time.Minute {
+		t.Fatalf("millisecond lifetime = %s", remaining)
 	}
 	sec := time.Now().Add(72 * time.Hour).Unix()
 	if got := QoderExpiryMs(map[string]any{"expires_at": float64(sec)}); got != sec*1000 {
@@ -67,6 +84,44 @@ func TestQoderExpiryMs(t *testing.T) {
 	}
 	if got := QoderExpiryMs(map[string]any{}); got <= time.Now().UnixMilli() {
 		t.Fatalf("default expiry not in the future: %d", got)
+	}
+}
+
+func TestInitiateQoderUsesRegionSpecificParameters(t *testing.T) {
+	for _, test := range []struct {
+		name, provider, clientID, host, redirect string
+		hexNonce                                 bool
+	}{
+		{name: "international", provider: "qoder", clientID: "e883ade2-e6e3-4d6d-adf7-f92ceff5fdcb", host: "qoder.com", hexNonce: true},
+		{name: "china", provider: "qoder-cn", clientID: "1c5e33e1-364d-4ce6-b02c-acaa81274a5c", host: "qoder.com.cn", redirect: "qoder-work-cn://"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			spec := Specs()[test.provider]
+			init, err := Initiate(context.Background(), http.DefaultClient, spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed, err := url.Parse(init.VerificationURL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if parsed.Host != test.host || parsed.Query().Get("client_id") != test.clientID || parsed.Query().Get("redirect_uri") != test.redirect {
+				t.Fatalf("authorization URL = %q", init.VerificationURL)
+			}
+			if strings.Contains(parsed.Query().Get("nonce"), "-") == test.hexNonce {
+				t.Fatalf("nonce = %q, hex=%v", parsed.Query().Get("nonce"), test.hexNonce)
+			}
+		})
+	}
+}
+
+func TestInitiateQoderUsesReferenceLoginWindow(t *testing.T) {
+	init, err := Initiate(context.Background(), http.DefaultClient, Specs()["qoder"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if init.ExpiresIn != 600 {
+		t.Fatalf("ExpiresIn = %d, want 600", init.ExpiresIn)
 	}
 }
 
@@ -291,10 +346,13 @@ func TestPollQoderPendingThenTokenWithProfile(t *testing.T) {
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"token": "qd-at", "refresh_token": "qd-rt", "user_id": "u-1", "expires_in": 0,
+				"token": "qd-at", "refresh_token": "qd-rt", "user_id": "u-1", "expires_in": 30 * 24 * 60 * 60 * 1000,
 			})
 		case strings.HasSuffix(r.URL.Path, "/userinfo"):
-			_ = json.NewEncoder(w).Encode(map[string]any{"email": "q@example.test", "organization_id": "org-q"})
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id": "profile-u-1", "name": "Qoder User", "email": "q@example.test",
+				"user_type": "personal_professional", "organization_id": "org-q", "organization_name": "Org Q",
+			})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -303,17 +361,86 @@ func TestPollQoderPendingThenTokenWithProfile(t *testing.T) {
 
 	spec := Spec{
 		Mode: "qoder", TokenURL: srv.URL + "/poll", ProfileURL: srv.URL + "/userinfo",
-		EmailPath: "email", OrgIDPath: "organization_id", UserAgent: "Go-http-client/2.0", IntervalSec: 1,
+		EmailPath: "email", UserIDPath: "id", NamePath: "name", UserTypePath: "user_type",
+		OrgIDPath: "organization_id", OrgNamePath: "organization_name", UserAgent: "Qoder/1.1.75", IntervalSec: 1,
 	}
 	res, err := Poll(context.Background(), srv.Client(), spec, &Initiation{Code: "nonce-1", Verifier: "ver-1", ExpiresIn: 30})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Token != "qd-at" || res.UserID != "u-1" || res.Email != "q@example.test" || res.OrgID != "org-q" {
+	if res.Token != "qd-at" || res.UserID != "profile-u-1" || res.Email != "q@example.test" || res.OrgID != "org-q" ||
+		res.Name != "Qoder User" || res.UserType != "personal_professional" || res.OrgName != "Org Q" {
 		t.Fatalf("result = %+v", res)
 	}
-	if res.ExpiresAtMs < time.Now().Add(23*time.Hour).UnixMilli() {
-		t.Fatalf("expiry not floored: %d", res.ExpiresAtMs)
+	if res.ExchangedToken != "" {
+		t.Fatalf("OAuth device login must not exchange to a job token: %+v", res)
+	}
+	if res.ExpiresAtMs < time.Now().Add(29*24*time.Hour).UnixMilli() {
+		t.Fatalf("expiry not defaulted to 30 days: %d", res.ExpiresAtMs)
+	}
+}
+
+func TestPollQoderReadsCamelCaseOrganizationProfile(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/poll") {
+			_ = json.NewEncoder(w).Encode(map[string]any{"token": "dt-camel", "user_id": "u-camel"})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "u-camel", "organizationId": "org-camel", "organizationName": "Camel Org",
+		})
+	}))
+	defer srv.Close()
+
+	res, err := Poll(context.Background(), srv.Client(), Spec{
+		Mode: "qoder", TokenURL: srv.URL + "/poll", ProfileURL: srv.URL + "/userinfo",
+		UserIDPath: "id", OrgIDPath: "organization_id", OrgNamePath: "organization_name", IntervalSec: 1,
+	}, &Initiation{Code: "n", Verifier: "v", ExpiresIn: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.OrgID != "org-camel" || res.OrgName != "Camel Org" {
+		t.Fatalf("result = %+v", res)
+	}
+}
+
+func TestPollQoderAcceptsDeviceTokenAlias(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"device_token": "dt-device-alias", "refresh_token": "drt-device-alias", "user_id": "u-alias",
+		})
+	}))
+	defer srv.Close()
+
+	res, err := Poll(context.Background(), srv.Client(), Spec{Mode: "qoder", TokenURL: srv.URL, IntervalSec: 1},
+		&Initiation{Code: "n", Verifier: "v", ExpiresIn: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Token != "dt-device-alias" || res.RefreshToken != "drt-device-alias" {
+		t.Fatalf("result = %+v", res)
+	}
+}
+
+func TestPollQoderRetriesSuccessfulResponseWithoutToken(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": "pending"})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"token": "dt-after-pending", "user_id": "u-pending"})
+	}))
+	defer srv.Close()
+
+	res, err := Poll(context.Background(), srv.Client(), Spec{Mode: "qoder", TokenURL: srv.URL, IntervalSec: 1},
+		&Initiation{Code: "n", Verifier: "v", ExpiresIn: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 || res.Token != "dt-after-pending" {
+		t.Fatalf("calls=%d result=%+v", calls, res)
 	}
 }
 
@@ -384,6 +511,26 @@ func TestExchangeJobTokenError(t *testing.T) {
 	_, _, err := ExchangeJobToken(context.Background(), srv.Client(), Spec{ExchangeURL: srv.URL, ExchangeTokenPath: "token"}, "oauth-1")
 	if err == nil || !strings.Contains(err.Error(), "token exchange") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRefreshQoder(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["refresh_token"] != "drt-old" {
+			t.Errorf("body = %v, err = %v", body, err)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"token": "dt-new", "refresh_token": "drt-new", "expires_in": 3_600_000,
+		})
+	}))
+	defer srv.Close()
+	access, refresh, expiresAt, ok := RefreshQoder(context.Background(), srv.Client(), Spec{RefreshURL: srv.URL}, "drt-old")
+	if !ok || access != "dt-new" || refresh != "drt-new" {
+		t.Fatalf("refresh = %q/%q ok=%v", access, refresh, ok)
+	}
+	if remaining := time.Until(time.UnixMilli(expiresAt)); remaining < 59*time.Minute || remaining > 61*time.Minute {
+		t.Fatalf("expires in %s", remaining)
 	}
 }
 

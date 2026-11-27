@@ -409,6 +409,49 @@ func resettableCooldown(observation domain.AvailabilityObservation) bool {
 	}
 }
 
+// ClearMatching removes active observations selected by match for one provider.
+// Permanent or unrelated evidence remains untouched.
+func (s *Store) ClearMatching(providerID domain.ProviderInstanceID, match func(domain.AvailabilityObservation) bool) (int, error) {
+	if s == nil || !providerID.Valid() || match == nil {
+		return 0, fmt.Errorf("providerstate: invalid observation reset")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	removed := 0
+	err := s.mutateLocked(context.Background(), func(state *BackendSnapshot) (bool, error) {
+		removed = 0
+		changed := purgeExpired(state, now)
+		for i := range state.Scopes {
+			entry := &state.Scopes[i]
+			if entry.Scope.ProviderID != providerID {
+				continue
+			}
+			kept := entry.Observations[:0]
+			entryRemoved := 0
+			for _, observation := range entry.Observations {
+				if match(observation) {
+					entryRemoved++
+					continue
+				}
+				kept = append(kept, observation)
+			}
+			if entryRemoved == 0 {
+				continue
+			}
+			entry.Observations = kept
+			entry.Revision++
+			removed += entryRemoved
+			changed = true
+		}
+		return changed, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
 func observationLess(a, b domain.AvailabilityObservation) bool {
 	if a.Scope != b.Scope {
 		return scopeLess(a.Scope, b.Scope)

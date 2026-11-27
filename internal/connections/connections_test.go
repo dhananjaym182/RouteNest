@@ -353,6 +353,116 @@ func TestConnectionBearerExchangeCachesAndRenews(t *testing.T) {
 	})
 }
 
+func TestConnectionBearerRestoresDeviceTokenFromIncorrectJobMigration(t *testing.T) {
+	withTestConnections(t, func() {
+		conn := UpsertConnection(&Connection{
+			Provider: "qoder", AccessToken: "jt-wrong", RefreshToken: "jrt-wrong",
+			ExpiresAt: time.Now().Add(time.Hour).UnixMilli(), Status: "active",
+			ProviderSpecificData: map[string]string{
+				"deviceToken": "dt-right", "deviceRefreshToken": "drt-right",
+				"deviceExpiresAt": fmt.Sprintf("%d", time.Now().Add(24*time.Hour).UnixMilli()),
+			},
+		})
+		if got := ConnectionBearer(conn, deviceFlowSpec{Mode: "qoder"}); got != "dt-right" {
+			t.Fatalf("bearer = %q", got)
+		}
+		ConnectionsMu.Lock()
+		stored := *connections[0]
+		ConnectionsMu.Unlock()
+		if stored.AccessToken != "dt-right" || stored.RefreshToken != "drt-right" {
+			t.Fatalf("stored = %+v", stored)
+		}
+		for _, key := range []string{"deviceToken", "deviceRefreshToken", "deviceExpiresAt"} {
+			if stored.ProviderSpecificData[key] != "" {
+				t.Errorf("migration metadata %q not removed", key)
+			}
+		}
+	})
+}
+
+func TestConnectionBearerDoesNotTreatLegitimateJobCredentialAsDeviceOAuth(t *testing.T) {
+	withTestConnections(t, func() {
+		conn := UpsertConnection(&Connection{
+			Provider: "qoder", AuthType: "import_token", Email: "job-qoder@example.invalid",
+			AccessToken: "jt-legitimate", RefreshToken: "jrt-legitimate",
+			ExpiresAt: time.Now().Add(time.Hour).UnixMilli(), Status: "active",
+		})
+		if got := ConnectionBearer(conn, deviceFlowSpec{Mode: "qoder", RefreshURL: "https://refresh.invalid"}); got != "jt-legitimate" {
+			t.Fatalf("bearer = %q, want legitimate job token", got)
+		}
+	})
+}
+
+func TestConnectionBearerRefreshesQoderDeviceTokenOnceConcurrently(t *testing.T) {
+	withTestConnections(t, func() {
+		var refreshCalls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			refreshCalls.Add(1)
+			time.Sleep(50 * time.Millisecond)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"token": "dt-shared-new", "refresh_token": "drt-shared-new", "expires_in": 3_600_000,
+			})
+		}))
+		defer srv.Close()
+		oldClient := HTTPClient
+		HTTPClient = srv.Client()
+		defer func() { HTTPClient = oldClient }()
+
+		stored := UpsertConnection(&Connection{
+			Provider: "qoder", AuthType: "device_code", Email: "concurrent-qoder@example.invalid",
+			AccessToken: "dt-shared-old", RefreshToken: "drt-shared-old",
+			ExpiresAt: time.Now().Add(time.Minute).UnixMilli(), Status: "active",
+		})
+		spec := deviceFlowSpec{Mode: "qoder", RefreshURL: srv.URL}
+		const callers = 8
+		results := make(chan string, callers)
+		var wait sync.WaitGroup
+		for range callers {
+			wait.Add(1)
+			go func() {
+				defer wait.Done()
+				copy := *stored
+				results <- ConnectionBearer(&copy, spec)
+			}()
+		}
+		wait.Wait()
+		close(results)
+		for token := range results {
+			if token != "dt-shared-new" {
+				t.Errorf("token = %q, want dt-shared-new", token)
+			}
+		}
+		if got := refreshCalls.Load(); got != 1 {
+			t.Fatalf("refresh calls = %d, want 1", got)
+		}
+	})
+}
+
+func TestConnectionBearerRefreshesQoderDeviceToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"token": "dt-new", "refresh_token": "drt-new", "expires_in": 3_600_000,
+		})
+	}))
+	defer srv.Close()
+	spec := deviceFlowSpec{Mode: "qoder", RefreshURL: srv.URL}
+	withTestConnections(t, func() {
+		conn := UpsertConnection(&Connection{
+			Provider: "qoder", AccessToken: "dt-old", RefreshToken: "drt-old",
+			ExpiresAt: time.Now().Add(time.Minute).UnixMilli(), Status: "active",
+		})
+		if got := ConnectionBearer(conn, spec); got != "dt-new" {
+			t.Fatalf("bearer = %q", got)
+		}
+		ConnectionsMu.Lock()
+		stored := *connections[0]
+		ConnectionsMu.Unlock()
+		if stored.AccessToken != "dt-new" || stored.RefreshToken != "drt-new" {
+			t.Fatalf("stored = %+v", stored)
+		}
+	})
+}
+
 // Qoder：本地 PKCE + nonce + machine_id → 浏览器授权 → GET 轮询（202 pending →
 // 200 token）→ userinfo 补 email/org；machineId/userId 落 ProviderSpecificData。
 func TestQoderDeviceLogin(t *testing.T) {
@@ -371,7 +481,7 @@ func TestQoderDeviceLogin(t *testing.T) {
 		}
 		json.NewEncoder(w).Encode(map[string]any{
 			"token": "dt-abc", "refresh_token": "rt-q", "user_id": "u42",
-			"expires_in": 0,
+			"expires_in": 30 * 24 * 60 * 60 * 1000,
 		})
 	})
 	mux.HandleFunc("/userinfo", func(w http.ResponseWriter, r *http.Request) {
@@ -385,8 +495,9 @@ func TestQoderDeviceLogin(t *testing.T) {
 
 	restore := setTestFlow("t-qoder", deviceFlowSpec{Mode: "qoder",
 		LoginURL: "http://login.test/selectAccounts", TokenURL: srv.URL + "/deviceToken/poll",
-		ProfileURL: srv.URL + "/userinfo", EmailPath: "email", OrgIDPath: "organization_id",
-		UserAgent: "Go-http-client/2.0", IntervalSec: 1})
+		ClientID: "qoder-client", ProfileURL: srv.URL + "/userinfo",
+		EmailPath: "email", OrgIDPath: "organization_id",
+		UserAgent: "Qoder/1.1.75", PollUserAgent: "QoderWork", IntervalSec: 1})
 	defer restore()
 
 	withTestConnections(t, func() {
@@ -399,7 +510,7 @@ func TestQoderDeviceLogin(t *testing.T) {
 			t.Fatalf("auth url wrong: %q (%v)", sess.AuthURL, err)
 		}
 		q := u.Query()
-		for _, k := range []string{"challenge", "machine_id", "nonce"} {
+		for _, k := range []string{"challenge", "machine_id", "nonce", "client_id"} {
 			if q.Get(k) == "" {
 				t.Errorf("auth url missing %s: %q", k, sess.AuthURL)
 			}
@@ -432,7 +543,7 @@ func TestQoderDeviceLogin(t *testing.T) {
 		if pq.Get("nonce") != nonce || pq.Get("verifier") == "" || pq.Get("challenge_method") != "S256" {
 			t.Errorf("poll query wrong: %v", pq)
 		}
-		if ua != "Go-http-client/2.0" {
+		if ua != "QoderWork" {
 			t.Errorf("poll UA = %q", ua)
 		}
 		ConnectionsMu.Lock()
@@ -442,7 +553,7 @@ func TestQoderDeviceLogin(t *testing.T) {
 			t.Errorf("connection wrong: %+v", c)
 		}
 		if c.ExpiresAt <= time.Now().Add(23*time.Hour).UnixMilli() {
-			t.Errorf("expired/short lifetime should be floored to >= 1 day, got %d", c.ExpiresAt)
+			t.Errorf("device token expiry wrong: %d", c.ExpiresAt)
 		}
 		if c.ProviderSpecificData["orgId"] != "org-1" || c.ProviderSpecificData["userId"] != "u42" ||
 			c.ProviderSpecificData["machineId"] == "" || c.ProviderSpecificData["authMethod"] != "device" {
@@ -454,8 +565,8 @@ func TestQoderDeviceLogin(t *testing.T) {
 // ---------- 批量导入（admin UI 批量 tab 契约） ----------
 
 func TestQoderExpiryMs(t *testing.T) {
-	if got := qoderExpiryMs(map[string]any{"expires_in": float64(0)}); got < time.Now().Add(23*time.Hour).UnixMilli() {
-		t.Errorf("expired lifetime should be floored to >= 1 day, got %d", got)
+	if got := qoderExpiryMs(map[string]any{"expires_in": float64(0)}); got < time.Now().Add(29*24*time.Hour).UnixMilli() {
+		t.Errorf("missing lifetime should default to 30 days, got %d", got)
 	}
 	baseMs := time.Now().Add(10 * 24 * time.Hour).UnixMilli()
 	sec := baseMs / 1000

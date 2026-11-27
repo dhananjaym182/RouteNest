@@ -13,7 +13,11 @@ type Spec struct {
 	PollURLBase   string // kilo: GET {base}/{code}: 202 pending / 403 denied / 410 expired / 200+approved -> token
 	ProfileURL    string // optional: GET bearer, fills in account info
 	EmailPath     string // JSON path to email in ProfileURL response, e.g. "email"
+	UserIDPath    string
+	NamePath      string
+	UserTypePath  string
 	OrgIDPath     string // JSON path to organization id, e.g. "organizations.0.id"
+	OrgNamePath   string
 	OrgHeader     string // when set, injects OrgIDPath as a dynamic request header (Kilo: X-Kilocode-OrganizationID)
 	ModelsTestURL string // connectivity/probe endpoint (bearer + OrgHeader)
 	IntervalSec   int    // poll interval (default 3)
@@ -33,9 +37,13 @@ type Spec struct {
 	UserAgent string
 
 	// qoder mode: locally generated PKCE, nonce and machine_id; the browser opens
-	// {LoginURL}?challenge=&challenge_method=S256&machine_id=&nonce=; polling is
-	// GET {TokenURL}?nonce=&verifier=&challenge_method=S256 (202/404 pending).
-	LoginURL string
+	// {LoginURL}?challenge=&challenge_method=S256&machine_id=&nonce=&client_id=;
+	// polling is GET {TokenURL}?nonce=&verifier=&challenge_method=S256.
+	LoginURL      string
+	RefreshURL    string
+	NonceStyle    string // empty uses dashed UUID; "hex" removes dashes
+	RedirectURI   string
+	PollUserAgent string
 
 	// Optional second exchange: login token -> short-lived job token (GitHub: OAuth token -> copilot job token).
 	ExchangeURL       string
@@ -128,22 +136,38 @@ var builtinSpecs = map[string]Spec{
 		Mode:          "qoder",
 		LoginURL:      "https://qoder.com/device/selectAccounts",
 		TokenURL:      "https://openapi.qoder.sh/api/v1/deviceToken/poll",
+		RefreshURL:    "https://openapi.qoder.sh/api/v1/deviceToken/refresh",
+		ClientID:      "e883ade2-e6e3-4d6d-adf7-f92ceff5fdcb",
+		NonceStyle:    "hex",
 		ProfileURL:    "https://openapi.qoder.sh/api/v1/userinfo",
 		EmailPath:     "email",
+		UserIDPath:    "id",
+		NamePath:      "name",
+		UserTypePath:  "user_type",
 		OrgIDPath:     "organization_id",
+		OrgNamePath:   "organization_name",
 		ModelsTestURL: "https://openapi.qoder.sh/api/v1/userinfo",
-		UserAgent:     "Go-http-client/2.0",
+		UserAgent:     "Qoder/1.1.75",
+		PollUserAgent: "QoderWork",
 		IntervalSec:   2,
 	},
 	"qoder-cn": {
 		Mode:          "qoder",
 		LoginURL:      "https://qoder.com.cn/device/selectAccounts",
 		TokenURL:      "https://openapi.qoder.com.cn/api/v1/deviceToken/poll",
+		RefreshURL:    "https://openapi.qoder.com.cn/api/v1/deviceToken/refresh",
+		ClientID:      "1c5e33e1-364d-4ce6-b02c-acaa81274a5c",
+		RedirectURI:   "qoder-work-cn://",
 		ProfileURL:    "https://openapi.qoder.com.cn/api/v1/userinfo",
 		EmailPath:     "email",
+		UserIDPath:    "id",
+		NamePath:      "name",
+		UserTypePath:  "user_type",
 		OrgIDPath:     "organization_id",
+		OrgNamePath:   "organization_name",
 		ModelsTestURL: "https://openapi.qoder.com.cn/api/v1/userinfo",
-		UserAgent:     "Go-http-client/2.0",
+		UserAgent:     "QoderWork/1.1.75",
+		PollUserAgent: "QoderWork",
 		IntervalSec:   2,
 	},
 }

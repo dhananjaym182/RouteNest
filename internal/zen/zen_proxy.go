@@ -324,10 +324,17 @@ func cooldownZenProxy(idx int, d time.Duration) {
 	if providerstate.HasDefault() {
 		_ = providerstate.Default().Apply(domain.AvailabilityObservation{
 			Kind:  domain.ObservationRateLimited,
-			Scope: domain.AvailabilityScope{ProviderID: "opencode", EgressID: fmt.Sprintf("proxy-%d", idx)},
+			Scope: domain.AvailabilityScope{ProviderID: "opencode", EgressID: fmt.Sprintf("zen:%d", idx)},
 			Until: until, Source: "legacy_zen_proxy_cooldown", Confidence: domain.ConfidenceFallback,
 		})
 	}
+}
+
+func resetZenProxyCooldowns() {
+	zenProxyCooldownsMu.Lock()
+	zenProxyCooldowns = map[int]time.Time{}
+	zenProxyCooldownsMu.Unlock()
+	zenProxyCount.Store(0)
 }
 
 func zenProxyAvailable(idx int) bool {

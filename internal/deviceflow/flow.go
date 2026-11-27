@@ -35,8 +35,11 @@ type Result struct {
 	RefreshToken   string
 	Email          string
 	OrgID          string
+	OrgName        string
 	UserID         string // qoder upstream user_id, used when email is absent
-	ExpiresAtMs    int64  // 0 = non-expiring (Kilo semantics)
+	Name           string
+	UserType       string
+	ExpiresAtMs    int64 // 0 = non-expiring (Kilo semantics)
 	ExchangedToken string
 	ExchangedExpMs int64
 }
@@ -57,7 +60,7 @@ func Initiate(ctx context.Context, client *http.Client, spec Spec) (*Initiation,
 }
 
 func initiateQoder(spec Spec) (*Initiation, error) {
-	verifier, challenge, err := NewPKCE()
+	verifier, challenge, err := NewQoderPKCE()
 	if err != nil {
 		return nil, err
 	}
@@ -69,11 +72,20 @@ func initiateQoder(spec Spec) (*Initiation, error) {
 	if err != nil {
 		return nil, err
 	}
+	if spec.NonceStyle == "hex" {
+		nonce = strings.ReplaceAll(nonce, "-", "")
+	}
 	q := url.Values{}
 	q.Set("challenge", challenge)
 	q.Set("challenge_method", "S256")
 	q.Set("machine_id", machineID)
 	q.Set("nonce", nonce)
+	if spec.ClientID != "" {
+		q.Set("client_id", spec.ClientID)
+	}
+	if spec.RedirectURI != "" {
+		q.Set("redirect_uri", spec.RedirectURI)
+	}
 	disp := strings.ToUpper(nonce)
 	if len(disp) > 8 {
 		disp = disp[:8]
@@ -82,7 +94,7 @@ func initiateQoder(spec Spec) (*Initiation, error) {
 		Code:            nonce,
 		UserCode:        disp,
 		VerificationURL: spec.LoginURL + "?" + q.Encode(),
-		ExpiresIn:       300,
+		ExpiresIn:       600,
 		Verifier:        verifier,
 		MachineID:       machineID,
 	}, nil
@@ -282,7 +294,9 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 				return nil, fmt.Errorf("poll failed: %v", err)
 			}
 			req.Header.Set("Accept", "application/json")
-			if spec.UserAgent != "" {
+			if spec.PollUserAgent != "" {
+				req.Header.Set("User-Agent", spec.PollUserAgent)
+			} else if spec.UserAgent != "" {
 				req.Header.Set("User-Agent", spec.UserAgent)
 			}
 			resp, err := client.Do(req)
@@ -376,9 +390,12 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 				res.ExpiresAtMs = time.Now().Add(time.Duration(n) * time.Second).UnixMilli()
 			}
 		case "qoder":
-			res.Token, _ = data["token"].(string)
+			res.Token = JSONPathString(data, "token")
 			if res.Token == "" {
-				return nil, fmt.Errorf("poll succeeded but response has no token")
+				res.Token = JSONPathString(data, "device_token")
+			}
+			if res.Token == "" {
+				continue
 			}
 			res.RefreshToken, _ = data["refresh_token"].(string)
 			res.UserID, _ = data["user_id"].(string)
@@ -409,8 +426,28 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 					if res.Email == "" && spec.EmailPath != "" {
 						res.Email = JSONPathString(pdata, spec.EmailPath)
 					}
+					if spec.UserIDPath != "" {
+						if userID := JSONPathString(pdata, spec.UserIDPath); userID != "" {
+							res.UserID = userID
+						}
+					}
+					if spec.NamePath != "" {
+						res.Name = JSONPathString(pdata, spec.NamePath)
+					}
+					if spec.UserTypePath != "" {
+						res.UserType = JSONPathString(pdata, spec.UserTypePath)
+					}
 					if spec.OrgIDPath != "" {
 						res.OrgID = JSONPathString(pdata, spec.OrgIDPath)
+						if res.OrgID == "" && spec.Mode == "qoder" {
+							res.OrgID = JSONPathString(pdata, "organizationId")
+						}
+					}
+					if spec.OrgNamePath != "" {
+						res.OrgName = JSONPathString(pdata, spec.OrgNamePath)
+						if res.OrgName == "" && spec.Mode == "qoder" {
+							res.OrgName = JSONPathString(pdata, "organizationName")
+						}
 					}
 				}
 			}
@@ -466,6 +503,50 @@ func ExchangeJobToken(ctx context.Context, client *http.Client, spec Spec, acces
 		}
 	}
 	return token, expMs, nil
+}
+
+func RefreshQoder(ctx context.Context, client *http.Client, spec Spec, refreshToken string) (accessToken, newRefresh string, expiresAtMs int64, ok bool) {
+	if spec.RefreshURL == "" || refreshToken == "" {
+		return "", "", 0, false
+	}
+	body, err := json.Marshal(map[string]string{"refresh_token": refreshToken})
+	if err != nil {
+		return "", "", 0, false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, spec.RefreshURL, bytes.NewReader(body))
+	if err != nil {
+		return "", "", 0, false
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	if spec.UserAgent != "" {
+		req.Header.Set("User-Agent", spec.UserAgent)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", 0, false
+	}
+	defer resp.Body.Close()
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if resp.StatusCode != http.StatusOK {
+		return "", "", 0, false
+	}
+	var data map[string]any
+	if json.Unmarshal(responseBody, &data) != nil {
+		return "", "", 0, false
+	}
+	accessToken = JSONPathString(data, "token")
+	if accessToken == "" {
+		accessToken = JSONPathString(data, "device_token")
+	}
+	if accessToken == "" {
+		return "", "", 0, false
+	}
+	newRefresh = JSONPathString(data, "refresh_token")
+	if newRefresh == "" {
+		newRefresh = refreshToken
+	}
+	return accessToken, newRefresh, QoderExpiryMs(data), true
 }
 
 // RefreshRFC8628 performs a standard OAuth refresh-token exchange. It returns

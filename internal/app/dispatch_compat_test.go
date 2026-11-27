@@ -3,9 +3,23 @@ package app
 import (
 	"testing"
 
+	"routenest/internal/connections"
 	"routenest/internal/dispatch"
 	"routenest/internal/egress"
 )
+
+func TestProviderCredentialIncludesSavedName(t *testing.T) {
+	credential := providerCredential(&connections.Connection{
+		ID: "conn-qoder", Provider: "qoder", AccessToken: "dt-test", RefreshToken: "drt-test",
+		ProviderSpecificData: map[string]string{"name": "Qoder User"},
+	})
+	if credential.Name != "Qoder User" {
+		t.Fatalf("credential name = %q, want Qoder User", credential.Name)
+	}
+	if credential.RefreshToken != "drt-test" {
+		t.Fatal("credential refresh token was not preserved")
+	}
+}
 
 func TestDispatchEgressSpecPreservesFallbackTransport(t *testing.T) {
 	tests := []struct {

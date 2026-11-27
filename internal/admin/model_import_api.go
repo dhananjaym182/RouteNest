@@ -22,12 +22,14 @@ func handleModelImportPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ID      string            `json:"id"`
-		BaseURL string            `json:"baseURL"`
-		APIKey  string            `json:"apiKey"`
-		Headers map[string]string `json:"headers"`
-		Free    bool              `json:"free"`
-		Name    string            `json:"name"`
+		ID            string            `json:"id"`
+		BaseURL       string            `json:"baseURL"`
+		APIKey        string            `json:"apiKey"`
+		Headers       map[string]string `json:"headers"`
+		Free          bool              `json:"free"`
+		Name          string            `json:"name"`
+		AuthFlow      string            `json:"authFlow"`
+		ConnectionIDs []string          `json:"connectionIds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: "invalid_json"})
@@ -35,6 +37,7 @@ func handleModelImportPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	batch, err := providers.PreviewImport(providers.ImportSource{
 		ID: req.ID, Name: req.Name, BaseURL: req.BaseURL, APIKey: req.APIKey, Headers: req.Headers, Free: req.Free,
+		AuthFlow: req.AuthFlow, ConnectionIDs: req.ConnectionIDs,
 	})
 	var discovery *providers.DiscoveryError
 	switch {

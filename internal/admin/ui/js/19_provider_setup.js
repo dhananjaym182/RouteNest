@@ -277,14 +277,16 @@ function providerSetupLoginStarted(flow, sessionId, expectedContext) {
   if (context && (expectedContext === undefined || context === expectedContext) && context.flow === flow && _('providerEditor').classList.contains('open')) context.sessionId = sessionId;
 }
 
-function providerSetupLoginComplete(connection, sessionId, expectedContext) {
+async function providerSetupLoginComplete(connection, sessionId, expectedContext) {
   const context = _providerSetupAuthContext;
   if (!context || (expectedContext !== undefined && context !== expectedContext) || !connection || !connection.id || context.flow !== connection.provider ||
       (sessionId && context.sessionId !== sessionId) || !_('providerEditor').classList.contains('open')) return;
   toggleConnPick(connection.id, true);
   renderConnPick();
   const status = _('providerAuthSetupStatus');
-  if (status) status.textContent = t('账号已连接并选中。确认模型后保存 Provider 即可使用。');
+  if (status) status.textContent = t('账号已连接并选中。正在读取此账号可用的模型…');
+  const fetchButton = _('provFetchModelsBtn');
+  if (fetchButton && typeof fetchProviderModels === 'function') await fetchProviderModels(fetchButton);
 }
 
 async function importProviderSetupToken(flow) {

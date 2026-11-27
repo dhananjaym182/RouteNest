@@ -88,6 +88,7 @@
 /admin/api/opencode/config	GET	routes.go	wrap=security[provider.write,csrf=safe]	handler=registry
 /admin/api/opencode/config/update	POST	routes.go	wrap=security[provider.write,csrf=session]	handler=registry
 /admin/api/opencode/models/sync	POST	routes.go	wrap=security[provider.write,csrf=session]	handler=registry
+/admin/api/opencode/runtime/reset	POST	routes.go	wrap=security[provider.write,csrf=session]	handler=registry
 /admin/api/provider-instances	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
 /admin/api/provider-state	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
 /admin/api/providers	GET	routes.go	wrap=security[provider.write,csrf=safe]	handler=registry

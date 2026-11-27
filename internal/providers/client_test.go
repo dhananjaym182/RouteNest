@@ -115,9 +115,12 @@ func TestCallSelectsQoderAdapterFromProviderDefinition(t *testing.T) {
 		provideradapters.Bundle{ID: "openaicompat", Invoker: openAI},
 		provideradapters.Bundle{ID: "qoder", Invoker: qoder},
 	)
+	conn := qoderConnection(t, "uid-client-adapter")
+	conn.RefreshToken = "drt-client-adapter"
+	conn.ProviderSpecificData["name"] = "Qoder User"
 
 	response, err := Call(&CustomProvider{
-		ID: "q", Name: "Qoder", BaseURL: "https://api3.qoder.sh",
+		ID: "q", Name: "Qoder", BaseURL: "https://api3.qoder.sh", ConnectionID: conn.ID,
 	}, map[string]any{"model": "qoder/auto"}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +128,12 @@ func TestCallSelectsQoderAdapterFromProviderDefinition(t *testing.T) {
 	response.Body.Close()
 	if len(qoder.inputs) != 1 || len(openAI.inputs) != 0 {
 		t.Fatalf("qoder calls=%d openai calls=%d", len(qoder.inputs), len(openAI.inputs))
+	}
+	if got := qoder.inputs[0].Credential.Name; got != "Qoder User" {
+		t.Fatalf("credential name = %q, want Qoder User", got)
+	}
+	if got := qoder.inputs[0].Credential.RefreshToken; got != "drt-client-adapter" {
+		t.Fatalf("credential refresh token was not passed to the adapter")
 	}
 }
 

@@ -88,6 +88,10 @@ func zenEnsureSessionPool() {
 	}
 }
 
+func resetZenSessions() {
+	zenRefreshSessionPool(true)
+}
+
 // zenSessionID returns a conversation-stable opencode-shaped session ID.
 func zenSessionID(params map[string]any) string {
 	return zenSessions.SessionID(params)

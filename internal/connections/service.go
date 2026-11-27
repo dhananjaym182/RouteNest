@@ -25,6 +25,12 @@ const probeBodyShown = 240
 // token. It is a secret and is never returned.
 const exchangedTokenKey = "exchangedToken"
 
+var connectionSecretMetadataKeys = map[string]bool{
+	exchangedTokenKey:    true,
+	"deviceToken":        true,
+	"deviceRefreshToken": true,
+}
+
 // RedactedConnection returns a copy of c that is safe to return to a client: the
 // access and refresh tokens and the exchanged job token are removed.
 func RedactedConnection(c Connection) Connection {
@@ -34,7 +40,7 @@ func RedactedConnection(c Connection) Connection {
 	if c.ProviderSpecificData != nil {
 		out.ProviderSpecificData = make(map[string]string, len(c.ProviderSpecificData))
 		for k, v := range c.ProviderSpecificData {
-			if k == exchangedTokenKey {
+			if connectionSecretMetadataKeys[k] {
 				continue
 			}
 			out.ProviderSpecificData[k] = v
@@ -204,7 +210,10 @@ func TestConnection(id string) (result ProbeResult, found bool) {
 
 // secretsOf lists the values that must never appear in a probe answer.
 func secretsOf(conn *Connection, bearer string) []string {
-	out := []string{bearer, conn.AccessToken, conn.RefreshToken, conn.ProviderSpecificData[exchangedTokenKey]}
+	out := []string{
+		bearer, conn.AccessToken, conn.RefreshToken, conn.ProviderSpecificData[exchangedTokenKey],
+		conn.ProviderSpecificData["deviceToken"], conn.ProviderSpecificData["deviceRefreshToken"],
+	}
 	var nonEmpty []string
 	for _, s := range out {
 		if len(s) >= 4 {

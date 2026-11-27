@@ -137,6 +137,7 @@ var routeMethods = map[string]string{
 	"/admin/api/open-external":                   "POST",
 	"/admin/api/opencode/config":                 "GET",
 	"/admin/api/opencode/config/update":          "POST",
+	"/admin/api/opencode/runtime/reset":          "POST",
 	"/admin/api/opencode/models/sync":            "POST",
 	"/admin/api/providers":                       "GET",
 	"/admin/api/providers/cooldown-reset":        "POST",

@@ -48,6 +48,7 @@ var (
 	connections       []*Connection
 	connectionsLoaded bool
 	FilePath          string
+	qoderRefreshMu    sync.Mutex
 )
 
 // filePathMu guards first-use resolution of FilePath. Tests that assign FilePath
@@ -209,8 +210,8 @@ func jsonPathString(body map[string]any, path string) string {
 // deviceLoginResult 两种轮询模式（kilo / rfc8628）的统一成功形态。
 type deviceLoginResult struct {
 	token, refreshToken, email, orgID string
-	userID                            string // qoder：上游 user_id，用于邮箱缺失时的账号标识
-	expiresAtMs                       int64  // 0 = 不过期（Kilo 语义）
+	orgName, userID, name, userType   string
+	expiresAtMs                       int64 // 0 = 不过期（Kilo 语义）
 	exchangedToken                    string
 	exchangedExpMs                    int64
 }
@@ -280,16 +281,24 @@ func startProviderDeviceLogin(provider string) (*providerLoginSession, error) {
 			if res.orgID != "" {
 				psd["orgId"] = res.orgID
 			}
+			if res.orgName != "" {
+				psd["orgName"] = res.orgName
+			}
 			if spec.Mode == "qoder" {
 				psd["authMethod"] = "device"
 				if res.userID != "" {
 					psd["userId"] = res.userID
 				}
+				if res.name != "" {
+					psd["name"] = res.name
+				}
+				if res.userType != "" {
+					psd["userType"] = res.userType
+				}
 				if init.MachineID != "" {
 					psd["machineId"] = init.MachineID
 				}
-			}
-			if res.exchangedToken != "" {
+			} else if res.exchangedToken != "" {
 				psd["exchangedToken"] = res.exchangedToken
 				psd["exchangedExp"] = fmt.Sprintf("%d", res.exchangedExpMs)
 			}
@@ -324,7 +333,8 @@ func pollProviderDeviceToken(spec deviceFlowSpec, code string, expiresIn int, ve
 	}
 	return &deviceLoginResult{
 		token: res.Token, refreshToken: res.RefreshToken, email: res.Email,
-		orgID: res.OrgID, userID: res.UserID, expiresAtMs: res.ExpiresAtMs,
+		orgID: res.OrgID, orgName: res.OrgName, userID: res.UserID, name: res.Name,
+		userType: res.UserType, expiresAtMs: res.ExpiresAtMs,
 		exchangedToken: res.ExchangedToken, exchangedExpMs: res.ExchangedExpMs,
 	}, nil
 }
@@ -336,6 +346,9 @@ func updateConnectionPSD(id string, kv map[string]string) {
 	defer ConnectionsMu.Unlock()
 	for _, c := range connections {
 		if c.ID == id {
+			if c.ProviderSpecificData == nil {
+				c.ProviderSpecificData = map[string]string{}
+			}
 			for k, v := range kv {
 				c.ProviderSpecificData[k] = v
 			}
@@ -367,7 +380,85 @@ func refreshRFC8628Connection(conn *Connection, spec deviceFlowSpec) bool {
 	return true
 }
 
+func refreshQoderDeviceConnection(conn *Connection, spec deviceFlowSpec) bool {
+	if conn == nil || spec.RefreshURL == "" || conn.RefreshToken == "" {
+		return false
+	}
+	qoderRefreshMu.Lock()
+	defer qoderRefreshMu.Unlock()
+
+	ConnectionsMu.Lock()
+	for _, stored := range connections {
+		if stored.ID == conn.ID {
+			conn.AccessToken, conn.RefreshToken, conn.ExpiresAt = stored.AccessToken, stored.RefreshToken, stored.ExpiresAt
+			break
+		}
+	}
+	ConnectionsMu.Unlock()
+	if conn.ExpiresAt > 0 && time.Now().UnixMilli() < conn.ExpiresAt-5*60_000 {
+		return true
+	}
+	if !strings.HasPrefix(conn.RefreshToken, "drt-") {
+		return false
+	}
+
+	accessToken, refreshToken, expiresAt, ok := deviceflow.RefreshQoder(
+		context.Background(), OAuthHTTPClient(15*time.Second), spec, conn.RefreshToken)
+	if !ok {
+		return false
+	}
+	ConnectionsMu.Lock()
+	for _, stored := range connections {
+		if stored.ID == conn.ID {
+			stored.AccessToken, stored.RefreshToken, stored.ExpiresAt, stored.Status = accessToken, refreshToken, expiresAt, "active"
+			break
+		}
+	}
+	saveConnectionsLocked()
+	ConnectionsMu.Unlock()
+	conn.AccessToken, conn.RefreshToken, conn.ExpiresAt = accessToken, refreshToken, expiresAt
+	return true
+}
+
+func restoreQoderDeviceConnection(conn *Connection) string {
+	if conn == nil || conn.ProviderSpecificData == nil {
+		return ""
+	}
+	deviceToken := conn.ProviderSpecificData["deviceToken"]
+	if deviceToken == "" {
+		return ""
+	}
+	deviceRefresh := conn.ProviderSpecificData["deviceRefreshToken"]
+	deviceExpiresAt, _ := strconv.ParseInt(conn.ProviderSpecificData["deviceExpiresAt"], 10, 64)
+	ConnectionsMu.Lock()
+	for _, stored := range connections {
+		if stored.ID != conn.ID {
+			continue
+		}
+		stored.AccessToken, stored.RefreshToken, stored.ExpiresAt = deviceToken, deviceRefresh, deviceExpiresAt
+		delete(stored.ProviderSpecificData, "deviceToken")
+		delete(stored.ProviderSpecificData, "deviceRefreshToken")
+		delete(stored.ProviderSpecificData, "deviceExpiresAt")
+		break
+	}
+	saveConnectionsLocked()
+	ConnectionsMu.Unlock()
+	conn.AccessToken, conn.RefreshToken, conn.ExpiresAt = deviceToken, deviceRefresh, deviceExpiresAt
+	return deviceToken
+}
+
 func ConnectionBearer(conn *Connection, spec deviceFlowSpec) string {
+	if spec.Mode == "qoder" && strings.HasPrefix(conn.AccessToken, "jt-") {
+		if token := restoreQoderDeviceConnection(conn); token != "" {
+			return token
+		}
+	}
+	if spec.Mode == "qoder" && strings.HasPrefix(conn.RefreshToken, "drt-") &&
+		conn.ExpiresAt > 0 && time.Now().UnixMilli() >= conn.ExpiresAt-5*60_000 {
+		if refreshQoderDeviceConnection(conn, spec) {
+			return conn.AccessToken
+		}
+	}
 	if spec.Mode == "rfc8628" && conn.RefreshToken != "" &&
 		conn.ExpiresAt > 0 && time.Now().UnixMilli() >= conn.ExpiresAt-60_000 {
 		if refreshRFC8628Connection(conn, spec) {

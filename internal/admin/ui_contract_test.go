@@ -596,6 +596,19 @@ func TestAdminUICanonicalOpenCodeLabels(t *testing.T) {
 	}
 }
 
+func TestAdminUIOpenCodeRuntimeResetIsConfirmedAndDebounced(t *testing.T) {
+	src := adminUIAsset(t, "ui/js/11_upstreams.js")
+	guard := strings.Index(src, "_ocRuntimeResetBusy = true")
+	confirm := strings.Index(src, "await showConfirm")
+	request := strings.Index(src, "'/opencode/runtime/reset'")
+	if guard < 0 || confirm < 0 || request < 0 || guard > confirm || confirm > request {
+		t.Fatalf("runtime reset must guard before confirmation and request: guard=%d confirm=%d request=%d", guard, confirm, request)
+	}
+	if !strings.Contains(src, "不会重置上游真实配额") || !strings.Contains(src, "btn.disabled = true") {
+		t.Fatal("runtime reset lacks upstream-quota warning or in-flight button guard")
+	}
+}
+
 // The global provider views project the additive admin endpoints into six
 // canonical concepts. They remain read-only and explicit about unknown states.
 func TestAdminGlobalProviderViewCoversCapabilityInventory(t *testing.T) {

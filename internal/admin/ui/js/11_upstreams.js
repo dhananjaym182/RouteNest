@@ -66,6 +66,7 @@ async function loadOcConfigSnapshot() {
     else if (rt.failoverActive) status = '<span class="red-txt">🔴 ' + t('故障转移中（OpenCode Zen 暂不可用，请求走 Cline 池）') + '</span>';
     else status = '<span class="green-txt">🟢 ' + t('正常') + '</span>' +
       '<span class="ml-8">' + t('已同步模型') + ': ' + (c.syncedModels || 0) + '</span>';
+    if (c.enabled) status += '<button class="ml-8 btn btn-sm" onclick="resetOcRuntime(this)">' + t('重置 Zen 运行状态') + '</button>';
     _('ocRuntimeStatus').innerHTML = status;
     const cds = c.proxyCooldowns || {};
     const entries = Object.entries(cds);
@@ -78,6 +79,28 @@ async function loadOcConfigSnapshot() {
 
 function maskProxyForDisplay(p) {
   return p.replace(/\/\/([^@/]+)@/, '//***@');
+}
+
+let _ocRuntimeResetBusy = false;
+async function resetOcRuntime(btn) {
+  if (_ocRuntimeResetBusy) return;
+  _ocRuntimeResetBusy = true;
+  if (btn) btn.disabled = true;
+  if (!(await showConfirm(t('这会清除本地 Zen 限流与配额等待状态，并允许立即重试；不会重置上游真实配额。继续吗？')))) {
+    _ocRuntimeResetBusy = false;
+    if (btn && btn.isConnected) btn.disabled = false;
+    return;
+  }
+  try {
+    await api('POST', '/opencode/runtime/reset');
+    toast(t('Zen 本地状态已清除，请重新发送请求验证上游状态'), 'success');
+    await loadOcConfig();
+  } catch (e) {
+    toast(t('重置失败: ') + (e.message || ''), 'error');
+  } finally {
+    _ocRuntimeResetBusy = false;
+    if (btn && btn.isConnected) btn.disabled = false;
+  }
 }
 
 async function saveOcConfig(btn) {

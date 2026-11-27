@@ -35,13 +35,14 @@ type chatContext struct {
 }
 
 type businessBlock struct {
-	Product string `json:"product"`
-	Version string `json:"version"`
-	Type    string `json:"type"`
-	Stage   string `json:"stage"`
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	BeginAt int64  `json:"begin_at"`
+	Product  string `json:"product"`
+	Version  string `json:"version"`
+	Type     string `json:"type"`
+	Stage    string `json:"stage"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	ModelKey string `json:"model_key"`
+	BeginAt  int64  `json:"begin_at"`
 }
 
 // chatPayload mirrors buildQoderRequestBody in the reference executor. The
@@ -76,6 +77,10 @@ type chatPayload struct {
 
 func buildChatPayload(creds Creds, params map[string]any, modelKey string, entry catalogEntry) (*chatPayload, error) {
 	messages, systemText := normalizeMessages(params["messages"])
+	userType := creds.UserType
+	if userType == "" {
+		userType = "personal_professional_trial"
+	}
 	tools := anySlice(params["tools"])
 	if tools == nil {
 		tools = []any{}
@@ -120,7 +125,7 @@ func buildChatPayload(creds Creds, params map[string]any, modelKey string, entry
 		CodeLanguage:   "",
 		ChatPrompt:     "",
 		ImageURLs:      nil,
-		AliyunUserType: "",
+		AliyunUserType: userType,
 		System:         systemText,
 		Messages:       messages,
 		Tools:          tools,
@@ -138,13 +143,14 @@ func buildChatPayload(creds Creds, params map[string]any, modelKey string, entry
 		},
 		ModelConfig: entry.raw,
 		Business: businessBlock{
-			Product: "cli",
-			Version: "1.0.0",
-			Type:    "agent",
-			Stage:   "start",
-			ID:      businessID,
-			Name:    truncate(lastUser, 30),
-			BeginAt: time.Now().UnixMilli(),
+			Product:  "cli",
+			Version:  ideVersion,
+			Type:     "agent",
+			Stage:    "start",
+			ID:       businessID,
+			Name:     truncate(lastUser, 30),
+			ModelKey: modelKey,
+			BeginAt:  time.Now().UnixMilli(),
 		},
 	}, nil
 }

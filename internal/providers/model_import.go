@@ -19,6 +19,7 @@ import (
 
 	"routenest/internal/modelcatalog"
 	"routenest/internal/models"
+	"routenest/internal/providerreg"
 )
 
 // Tier signals (stored in Model.TierSignal; admin UI shows why a model is free
@@ -112,12 +113,14 @@ func (e *DiscoveryError) Error() string { return e.Message }
 // ImportSource names the provider to discover from: a saved provider by ID, or
 // an unsaved draft identified by its base URL.
 type ImportSource struct {
-	ID      string
-	Name    string
-	BaseURL string
-	APIKey  string
-	Headers map[string]string
-	Free    bool
+	ID            string
+	Name          string
+	BaseURL       string
+	APIKey        string
+	Headers       map[string]string
+	Free          bool
+	AuthFlow      string
+	ConnectionIDs []string
 }
 
 // PreviewImport discovers a provider's models and stores a preview batch for
@@ -136,11 +139,19 @@ func PreviewImport(src ImportSource) (*importBatch, error) {
 		}
 	} else if strings.TrimSpace(src.BaseURL) != "" {
 		prov = &CustomProvider{
-			Name:    src.Name,
-			BaseURL: strings.TrimRight(strings.TrimSpace(src.BaseURL), "/"),
-			APIKey:  src.APIKey,
-			Headers: src.Headers,
-			Free:    src.Free,
+			Name:          src.Name,
+			BaseURL:       strings.TrimRight(strings.TrimSpace(src.BaseURL), "/"),
+			APIKey:        src.APIKey,
+			Headers:       src.Headers,
+			Free:          src.Free,
+			ConnectionIDs: append([]string(nil), src.ConnectionIDs...),
+		}
+		if len(prov.ConnectionIDs) > 0 && (src.AuthFlow == "qoder" || src.AuthFlow == "qoder-cn") {
+			definition, ok := providerreg.Builtin().Get(src.AuthFlow)
+			if !ok {
+				return nil, fmt.Errorf("provider definition %q is unavailable", src.AuthFlow)
+			}
+			prov.BaseURL = definition.BaseURL
 		}
 	}
 	Mu.Unlock()

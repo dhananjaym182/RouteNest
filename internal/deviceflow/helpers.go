@@ -60,8 +60,26 @@ func NewPKCE() (verifier, challenge string, err error) {
 		return "", "", err
 	}
 	verifier = base64.RawURLEncoding.EncodeToString(b)
+	return verifier, pkceChallenge(verifier), nil
+}
+
+func NewQoderPKCE() (verifier, challenge string, err error) {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+	b := make([]byte, 64)
+	if _, err = rand.Read(b); err != nil {
+		return "", "", err
+	}
+	out := make([]byte, len(b))
+	for i, value := range b {
+		out[i] = alphabet[int(value)%len(alphabet)]
+	}
+	verifier = string(out)
+	return verifier, pkceChallenge(verifier), nil
+}
+
+func pkceChallenge(verifier string) string {
 	sum := sha256.Sum256([]byte(verifier))
-	return verifier, base64.RawURLEncoding.EncodeToString(sum[:]), nil
+	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
 // StatePollHeaders returns the fixed CodeBuddy-family request headers. X-Domain
@@ -89,34 +107,37 @@ func StatePollHeaders(spec Spec, isPoll bool) map[string]string {
 	return h
 }
 
-// QoderExpiryMs interprets Qoder's token expiry: numeric expires_at (seconds or
-// milliseconds), RFC3339 string, or expires_in seconds. Qoder's refresh endpoint
-// rejects device tokens, so short lifetimes are floored to one day; with no hint
-// at all the upstream default is 30 days.
+// QoderExpiryMs interprets Qoder device-token expiry: absolute seconds or
+// milliseconds, RFC3339, or expires_in milliseconds. Missing expiry defaults
+// to 30 days.
 func QoderExpiryMs(data map[string]any) int64 {
-	var ms int64
-	switch v := data["expires_at"].(type) {
-	case float64:
-		ms = EpochToMs(int64(v))
-	case string:
-		if n, e := strconv.ParseInt(v, 10, 64); e == nil {
-			ms = EpochToMs(n)
-		} else if ts, e := time.Parse(time.RFC3339, v); e == nil {
-			ms = ts.UnixMilli()
+	if ms := qoderAbsoluteExpiryMs(data); ms > 0 {
+		return ms
+	}
+	if n, ok := data["expires_in"].(float64); ok && n > 0 {
+		return time.Now().Add(time.Duration(n) * time.Millisecond).UnixMilli()
+	}
+	return time.Now().Add(30 * 24 * time.Hour).UnixMilli()
+}
+
+func qoderAbsoluteExpiryMs(data map[string]any) int64 {
+	for _, key := range []string{"expires_at", "expiresAt", "expire_time", "expireTime"} {
+		switch value := data[key].(type) {
+		case float64:
+			if ms := EpochToMs(int64(value)); ms > 0 {
+				return ms
+			}
+		case string:
+			if n, err := strconv.ParseInt(value, 10, 64); err == nil {
+				if ms := EpochToMs(n); ms > 0 {
+					return ms
+				}
+			} else if timestamp, err := time.Parse(time.RFC3339, value); err == nil {
+				return timestamp.UnixMilli()
+			}
 		}
 	}
-	if ms == 0 {
-		if n, ok := data["expires_in"].(float64); ok {
-			ms = time.Now().Add(time.Duration(n) * time.Second).UnixMilli()
-		}
-	}
-	if ms == 0 {
-		return time.Now().Add(30 * 24 * time.Hour).UnixMilli()
-	}
-	if floor := time.Now().Add(24 * time.Hour).UnixMilli(); ms < floor {
-		return floor
-	}
-	return ms
+	return 0
 }
 
 // EpochToMs normalizes a unix timestamp in seconds or milliseconds to ms.

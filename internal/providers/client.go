@@ -116,7 +116,8 @@ func call(p *CustomProvider, params map[string]any, stream bool, options callOpt
 			}
 			credential = provideradapters.Credential{
 				ID: domain.CredentialID("connection:" + conn.ID), Token: token,
-				Email: conn.Email, Headers: extra, Metadata: metadata,
+				RefreshToken: conn.RefreshToken, Email: conn.Email, Name: conn.ProviderSpecificData["name"],
+				Headers: extra, Metadata: metadata,
 			}
 		} else if p.APIKey != "" {
 			credential.ID = domain.CredentialID("api-key:" + p.ID)

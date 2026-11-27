@@ -10,12 +10,16 @@ import (
 
 // Creds is the per-connection identity needed to sign requests.
 type Creds struct {
-	UserID    string // Qoder user id (psd["userId"] on the connection)
-	AuthToken string // device access token, "dt-..."
-	Email     string
-	Name      string
-	MachineID string // stable per connection (psd["machineId"]); generated if empty
-	BaseURL   string // e.g. "https://api3.qoder.sh" (no trailing slash)
+	UserID       string // Qoder user id (psd["userId"] on the connection)
+	AuthToken    string // device access token, "dt-..."
+	Email        string
+	Name         string
+	RefreshToken string
+	UserType     string
+	OrgID        string
+	OrgName      string
+	MachineID    string // stable per connection (psd["machineId"]); generated if empty
+	BaseURL      string // e.g. "https://api3.qoder.sh" (no trailing slash)
 }
 
 // Chat sends an OpenAI-shaped request to Qoder and returns an OpenAI-compatible

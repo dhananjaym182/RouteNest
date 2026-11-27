@@ -153,16 +153,25 @@ func DiscoverQoderModels(p *CustomProvider) ([]upstreamModelEntry, error) {
 	if conn == nil {
 		return nil, fmt.Errorf("%s", errConnectionUnavailable)
 	}
-	token := conn.AccessToken
+	previousToken := conn.AccessToken
+	token := previousToken
 	if spec, hasSpec := connections.ProviderDeviceFlows[conn.Provider]; hasSpec {
 		token = connections.ConnectionBearer(conn, spec)
 	}
+	if token != previousToken {
+		qoder.InvalidateUserCatalogs(conn.ProviderSpecificData["userId"])
+	}
 	ids, err := qoder.Models(context.Background(), connections.OAuthHTTPClient(discoveryTimeout), qoder.Creds{
-		UserID:    conn.ProviderSpecificData["userId"],
-		AuthToken: token,
-		Email:     conn.Email,
-		MachineID: conn.ProviderSpecificData["machineId"],
-		BaseURL:   p.BaseURL,
+		UserID:       conn.ProviderSpecificData["userId"],
+		AuthToken:    token,
+		RefreshToken: conn.RefreshToken,
+		Email:        conn.Email,
+		Name:         conn.ProviderSpecificData["name"],
+		UserType:     conn.ProviderSpecificData["userType"],
+		OrgID:        conn.ProviderSpecificData["orgId"],
+		OrgName:      conn.ProviderSpecificData["orgName"],
+		MachineID:    conn.ProviderSpecificData["machineId"],
+		BaseURL:      p.BaseURL,
 	})
 	if err != nil {
 		return nil, err

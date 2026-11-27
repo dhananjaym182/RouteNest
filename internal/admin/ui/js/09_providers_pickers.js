@@ -6,11 +6,18 @@ let _provPickerExisting = {}; // 编辑器中已有的模型 id（预勾选且�
 let _provPickerTests = {};   // id → 行内测试结果（添加前试用；重绘列表时保留）
 let _provPickerStats = null;  // 本批次服务端 stats（免费/付费全量口径，与导入预览同一批次）
 
-// 已有 Provider 用 {id}（服务端补全 baseURL/key/headers）；新建直接传表单未保存值
+// 已有 Provider 用 {id}（服务端补全 baseURL/key/headers）；新建直接传表单未保存值。
+// 登录型草稿同时传选中的 connectionIds 与认证 flow，使服务端使用该账号的实时目录。
 function provEditorPayload() {
   return _editingProviderId
     ? { id: _editingProviderId }
-    : { baseURL: _('provBaseURL').value.trim(), apiKey: _('provKey').value.trim(), headers: parseHeaderText(_('provHeaders').value) };
+    : {
+        baseURL: _('provBaseURL').value.trim(),
+        apiKey: _('provKey').value.trim(),
+        headers: parseHeaderText(_('provHeaders').value),
+        connectionIds: (_provConnSel || []).slice(),
+        authFlow: (_providerSetupAuthContext && _providerSetupAuthContext.flow) || '',
+      };
 }
 
 async function fetchProviderModels(btn) {

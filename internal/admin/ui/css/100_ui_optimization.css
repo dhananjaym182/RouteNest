@@ -840,3 +840,29 @@ html:not([data-admin-auth="authenticated"]){scrollbar-gutter:stable}
 @media (max-width:900px){
   .mobile-sidebar-tools .mobile-signout-btn{width:100%;justify-content:center}
 }
+
+/* ---------- 17. Visual consistency fixes ----------
+   A few variants and states were referenced in markup but never styled, and a
+   handful of card surfaces still carried one-off radii from earlier layers.
+   These rules pull them onto the same tokens as the rest of the console. */
+
+/* Ghost buttons (security header lock / sign out): a low-emphasis variant that
+   reads as text until hovered, instead of the bordered default .btn. */
+.btn-ghost{background:transparent;border-color:transparent;color:var(--text2);box-shadow:none}
+.btn-ghost:where(:not(:disabled)):hover{background:var(--surface2);border-color:transparent;color:var(--text)}
+.btn-ghost:focus-visible{border-color:var(--accent)}
+
+/* Card surfaces: one container radius (var(--radius)) instead of ad-hoc 12px. */
+.settings-hub-card,.health-link-card,.health-summary-card,.route-flow-node,.account-card{border-radius:var(--radius)}
+
+/* Keep the settings hub on the same 16px vertical rhythm as .section blocks. */
+.settings-hub{margin-bottom:16px}
+
+/* Gateway "checking" state: the dot pulses in the accent colour so the pill is
+   visibly pending instead of reading as a neutral idle dot. */
+.gateway-status.is-checking{color:var(--text3)}
+.gateway-status.is-checking .gateway-status-dot{background:var(--accent);animation:gateway-pulse 1.4s var(--ease) infinite}
+@keyframes gateway-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){
+  .gateway-status.is-checking .gateway-status-dot{animation:none}
+}

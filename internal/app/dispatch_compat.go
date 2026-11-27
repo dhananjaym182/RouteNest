@@ -83,7 +83,8 @@ func providerCredential(connection *connections.Connection) provideradapters.Cre
 	}
 	return provideradapters.Credential{
 		ID: domain.CredentialID("connection:" + connection.ID), Token: token,
-		Email: connection.Email, Headers: headers, Metadata: metadata,
+		RefreshToken: connection.RefreshToken, Email: connection.Email, Name: connection.ProviderSpecificData["name"],
+		Headers: headers, Metadata: metadata,
 	}
 }
 

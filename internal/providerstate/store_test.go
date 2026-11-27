@@ -150,6 +150,42 @@ func TestStoreSnapshotIsDeterministicAndIndependent(t *testing.T) {
 	}
 }
 
+func TestClearMatchingRemovesOnlySelectedEvidence(t *testing.T) {
+	now := time.Now()
+	store := NewStore(func() time.Time { return now })
+	proxyScope := domain.AvailabilityScope{ProviderID: "p", EgressID: "profile:0"}
+	quotaScope := domain.AvailabilityScope{ProviderID: "p", CredentialID: "c"}
+	otherScope := domain.AvailabilityScope{ProviderID: "other", EgressID: "profile:0"}
+	for _, observation := range []domain.AvailabilityObservation{
+		{Kind: domain.ObservationRateLimited, Scope: proxyScope, Until: now.Add(time.Hour), Source: "legacy_zen_proxy_cooldown", Confidence: domain.ConfidenceFallback},
+		{Kind: domain.ObservationQuotaExhausted, Scope: quotaScope, Until: now.Add(time.Hour), Source: "retry-after", Confidence: domain.ConfidenceExplicit},
+		{Kind: domain.ObservationRateLimited, Scope: otherScope, Until: now.Add(time.Hour), Source: "legacy_zen_proxy_cooldown", Confidence: domain.ConfidenceFallback},
+	} {
+		if err := store.Apply(observation); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	removed, err := store.ClearMatching("p", func(observation domain.AvailabilityObservation) bool {
+		return observation.Kind == domain.ObservationRateLimited && observation.Source == "legacy_zen_proxy_cooldown"
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed != 1 {
+		t.Fatalf("removed = %d, want 1", removed)
+	}
+	if blocking := store.Blocking(proxyScope); len(blocking) != 0 {
+		t.Fatalf("selected evidence remains: %+v", blocking)
+	}
+	if blocking := store.Blocking(quotaScope); len(blocking) != 1 || blocking[0].Kind != domain.ObservationQuotaExhausted {
+		t.Fatalf("quota evidence changed: %+v", blocking)
+	}
+	if blocking := store.Blocking(otherScope); len(blocking) != 1 {
+		t.Fatalf("other provider evidence changed: %+v", blocking)
+	}
+}
+
 func TestStoreConcurrentApplyAndSnapshot(t *testing.T) {
 	store := NewStore(time.Now)
 	var wg sync.WaitGroup

@@ -217,6 +217,18 @@ var apiMessages = map[string]map[locale]string{
 		localeZH: "opencode 配置已保存",
 		localeEN: "OpenCode config saved",
 	},
+	"opencode_config_refresh_failed": {
+		localeZH: "OpenCode 配置已保存，但运行状态刷新失败",
+		localeEN: "OpenCode config was saved, but runtime refresh failed",
+	},
+	"opencode_runtime_reset": {
+		localeZH: "Zen 本地状态已清除，请重新发送请求验证上游状态",
+		localeEN: "Zen local state cleared. Send the request again to verify upstream status.",
+	},
+	"opencode_runtime_reset_failed": {
+		localeZH: "Zen 运行状态重置失败",
+		localeEN: "Failed to reset Zen runtime state",
+	},
 	// Cline 出口代理相关
 	"cline_proxy_saved": {
 		localeZH: "Cline 代理配置已保存",

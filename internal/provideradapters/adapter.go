@@ -14,12 +14,13 @@ import (
 // Credential is the minimal redacted credential input needed by adapters.
 // Global credential storage and lifecycle are introduced separately.
 type Credential struct {
-	ID       domain.CredentialID
-	Token    string
-	Email    string
-	Name     string
-	Headers  map[string]string
-	Metadata map[string]string
+	ID           domain.CredentialID
+	Token        string
+	RefreshToken string
+	Email        string
+	Name         string
+	Headers      map[string]string
+	Metadata     map[string]string
 }
 
 // Invocation contains one prepared provider attempt. Adapters may use Params

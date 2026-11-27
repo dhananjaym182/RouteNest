@@ -24,12 +24,16 @@ func (a *Adapter) Invoke(ctx context.Context, in provideradapters.Invocation) (*
 		client = http.DefaultClient
 	}
 	return upstream.Chat(ctx, client, upstream.Creds{
-		UserID:    in.Credential.Metadata["userId"],
-		AuthToken: in.Credential.Token,
-		Email:     in.Credential.Email,
-		Name:      in.Credential.Name,
-		MachineID: in.Credential.Metadata["machineId"],
-		BaseURL:   in.BaseURL,
+		UserID:       in.Credential.Metadata["userId"],
+		AuthToken:    in.Credential.Token,
+		RefreshToken: in.Credential.RefreshToken,
+		Email:        in.Credential.Email,
+		Name:         in.Credential.Name,
+		UserType:     in.Credential.Metadata["userType"],
+		OrgID:        in.Credential.Metadata["orgId"],
+		OrgName:      in.Credential.Metadata["orgName"],
+		MachineID:    in.Credential.Metadata["machineId"],
+		BaseURL:      in.BaseURL,
 	}, in.Params, in.Stream)
 }
 

@@ -80,12 +80,14 @@ var adminMonitoring = &adminapi.Monitoring{
 var adminOpencode = &adminapi.Opencode{
 	Get:            zen.GetConfig,
 	Set:            zen.SetConfig,
+	SetChecked:     zen.SetConfigChecked,
 	ValidateProxy:  zen.ValidateProxyList,
 	MaskProxy:      zen.MaskProxyURL,
 	ProxyCooldowns: zen.ProxyCooldownStatus,
 	FailedNow:      zen.FailedNow,
 	SyncedModels:   func() int { return len(zen.CurrentModels()) },
 	LastSync:       func() any { return zen.LastModelSync() },
+	ResetRuntime:   zen.ResetRuntimeState,
 	Translate:      func(r *http.Request, key string) string { return i18n.TAPI(r, key) },
 }
 
@@ -242,6 +244,7 @@ func registerUpstreamsRoutes(registry *adminRouteRegistry) {
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/opencode/config", csrfSafe, handleOpenCodeConfig, adminauth.PermissionProviderWrite)
 	registerProtectedRoute(registry, http.MethodPost, "/admin/api/opencode/config/update", csrfSession, handleOpenCodeConfigUpdate, adminauth.PermissionProviderWrite)
 	registerProtectedRoute(registry, http.MethodPost, "/admin/api/opencode/models/sync", csrfSession, handleOpenCodeModelSync, adminauth.PermissionProviderWrite)
+	registerProtectedRoute(registry, http.MethodPost, "/admin/api/opencode/runtime/reset", csrfSession, adminOpencode.ResetRuntimeHandler, adminauth.PermissionProviderWrite)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/routenest/config", csrfSafe, handleClineProxyConfig, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodPost, "/admin/api/routenest/config/update", csrfSession, handleClineProxyConfigUpdate, adminauth.PermissionProviderWrite)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/cline-proxy/config", csrfSafe, handleClineProxyConfig, adminauth.PermissionView)

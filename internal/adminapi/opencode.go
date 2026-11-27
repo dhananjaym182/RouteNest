@@ -17,12 +17,14 @@ import (
 type Opencode struct {
 	Get            func() *config.Zen
 	Set            func(*config.Zen)
+	SetChecked     func(*config.Zen) error
 	ValidateProxy  func([]string) error
 	MaskProxy      func(string) string
 	ProxyCooldowns func() map[string]string
 	FailedNow      func() bool
 	SyncedModels   func() int
 	LastSync       func() any
+	ResetRuntime   func() (int, error)
 	Translate      func(*http.Request, string) string
 	Logf           func(string, ...any)
 }
@@ -214,7 +216,35 @@ func (h *Opencode) Update(w http.ResponseWriter, r *http.Request) {
 		cfg.Compaction.MaxSummary = c.MaxSummary
 	}
 
-	h.Set(cfg)
+	if h.SetChecked != nil {
+		if err := h.SetChecked(cfg); err != nil {
+			h.logf("admin: opencode config runtime refresh failed: %v", err)
+			httpx.WriteAPI(w, http.StatusInternalServerError, httpx.Response{Error: h.msg(r, "opencode_config_refresh_failed")})
+			return
+		}
+	} else {
+		h.Set(cfg)
+	}
 	h.logf("admin: opencode config updated (enabled=%v)", cfg.Enabled)
 	httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Message: h.msg(r, "opencode_config_saved")})
+}
+
+// ResetRuntimeHandler handles POST /admin/api/opencode/runtime/reset.
+func (h *Opencode) ResetRuntimeHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpx.WriteAPI(w, http.StatusMethodNotAllowed, httpx.Response{Error: h.msg(r, "method_not_allowed")})
+		return
+	}
+	removed := 0
+	if h.ResetRuntime != nil {
+		var err error
+		removed, err = h.ResetRuntime()
+		if err != nil {
+			h.logf("admin: opencode zen runtime reset failed: %v", err)
+			httpx.WriteAPI(w, http.StatusInternalServerError, httpx.Response{Error: h.msg(r, "opencode_runtime_reset_failed")})
+			return
+		}
+	}
+	h.logf("admin: opencode zen runtime reset (observations=%d)", removed)
+	httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Message: h.msg(r, "opencode_runtime_reset"), Data: map[string]any{"removed": removed}})
 }

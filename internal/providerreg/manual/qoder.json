@@ -6,7 +6,7 @@
   "notes": "浏览器设备码登录（COSY 签名，非 OpenAI 兼容）；推理走 /algo/api/v2/service/pro/sse/agent_chat_generation，模型目录来自 /algo/api/v2/model/list",
   "freeTier": true,
   "modelsFetcher": {
-    "url": "https://api3.qoder.sh/algo/api/v2/model/list",
+    "url": "https://api3.qoder.sh/algo/api/v2/model/list?Encode=1",
     "type": "qoder"
   },
   "authFlow": "qoder",

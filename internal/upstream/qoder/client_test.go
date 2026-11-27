@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -46,8 +45,12 @@ func newFakeUpstream(t *testing.T, chatHandler func(w http.ResponseWriter, r *ht
 		if got := r.Header.Get("Authorization"); !strings.HasPrefix(got, "Bearer COSY.") {
 			t.Errorf("model list Authorization = %q, want Bearer COSY. prefix", got)
 		}
-		if got := r.Header.Get("Cosy-Bodylength"); got != "0" {
-			t.Errorf("model list Cosy-Bodylength = %q, want 0", got)
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read model list body: %v", err)
+		}
+		if string(body) != encodeBody([]byte("{}")) {
+			t.Errorf("model list body = %q", body)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, testCatalog)
@@ -93,9 +96,9 @@ func TestModels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Models: %v", err)
 	}
-	// enable:false entries are included; entries without a key are skipped.
-	want := []string{"auto", "hidden"}
-	if len(models) != len(want) || models[0] != want[0] || models[1] != want[1] {
+	// Only account-visible entries are advertised; entries without a key are skipped.
+	want := []string{"auto"}
+	if len(models) != len(want) || models[0] != want[0] {
 		t.Fatalf("Models = %v, want %v", models, want)
 	}
 
@@ -116,6 +119,101 @@ func TestModels(t *testing.T) {
 	}
 }
 
+func TestModelsCacheSeparatesTokenRevisions(t *testing.T) {
+	srv, listCalls := newFakeUpstream(t, nil)
+	creds := testCredsFor(srv.URL)
+	ctx := context.Background()
+
+	if _, err := Models(ctx, srv.Client(), creds); err != nil {
+		t.Fatalf("Models (first token): %v", err)
+	}
+	creds.AuthToken = "dt-reconnected-token"
+	if _, err := Models(ctx, srv.Client(), creds); err != nil {
+		t.Fatalf("Models (reconnected token): %v", err)
+	}
+	if got := listCalls.Load(); got != 2 {
+		t.Fatalf("catalog fetches = %d, want 2 for distinct token revisions", got)
+	}
+}
+
+func TestInvalidateUserCatalogsClearsAllTokenRevisions(t *testing.T) {
+	srv, listCalls := newFakeUpstream(t, nil)
+	first := testCredsFor(srv.URL)
+	second := first
+	second.AuthToken = "dt-second-token"
+	ctx := context.Background()
+
+	for _, creds := range []Creds{first, second} {
+		if _, err := Models(ctx, srv.Client(), creds); err != nil {
+			t.Fatal(err)
+		}
+	}
+	InvalidateUserCatalogs(first.UserID)
+	for _, creds := range []Creds{first, second} {
+		if _, err := Models(ctx, srv.Client(), creds); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := listCalls.Load(); got != 4 {
+		t.Fatalf("catalog fetches = %d, want 4 after user invalidation", got)
+	}
+}
+
+func TestModelsReadsAppSceneAndNumericEnable(t *testing.T) {
+	var listCalls atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/algo/api/v2/model/list", func(w http.ResponseWriter, r *http.Request) {
+		listCalls.Add(1)
+		_, _ = io.WriteString(w, `{"app":[{"key":"app-model","enable":1},{"key":"off-model","enable":0}],"chat":[{"key":"chat-model","enable":true},{"key":"app-model","enable":false}]}`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	creds := testCredsFor(srv.URL)
+	models, err := Models(context.Background(), srv.Client(), creds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"chat-model"}
+	if len(models) != len(want) || models[0] != want[0] {
+		t.Fatalf("Models = %v, want %v", models, want)
+	}
+	if listCalls.Load() != 1 {
+		t.Fatalf("catalog calls = %d", listCalls.Load())
+	}
+}
+
+func TestModelsReadsStringEnvelope(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/algo/api/v2/model/list", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"statusCodeValue": 200,
+			"body":            `{"app":[{"key":"wrapped-model","enable":true}]}`,
+		})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	models, err := Models(context.Background(), srv.Client(), testCredsFor(srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(models) != 1 || models[0] != "wrapped-model" {
+		t.Fatalf("Models = %v", models)
+	}
+}
+
+func TestModelsRejectsOAuthGrantWithNoEnabledModels(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/algo/api/v2/model/list", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"app":[{"key":"hidden-model","enable":false}]}`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	_, err := Models(context.Background(), srv.Client(), testCredsFor(srv.URL))
+	if err == nil || !strings.Contains(err.Error(), "no enabled models") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestChatStreamUnwrapsEnvelope(t *testing.T) {
 	srv, _ := newFakeUpstream(t, func(w http.ResponseWriter, r *http.Request, body []byte) {
 		if got := r.Header.Get("Content-Type"); got != "application/json" {
@@ -124,13 +222,6 @@ func TestChatStreamUnwrapsEnvelope(t *testing.T) {
 		if got := r.Header.Get("X-Model-Key"); got != "auto" {
 			t.Errorf("X-Model-Key = %q, want auto", got)
 		}
-		if got := r.Header.Get("Cosy-Bodylength"); got != strconv.Itoa(len(body)) {
-			t.Errorf("Cosy-Bodylength = %q, want %d", got, len(body))
-		}
-		if got, want := r.Header.Get("Cosy-Sigpath"), "/api/v2/service/pro/sse/agent_chat_generation"; got != want {
-			t.Errorf("Cosy-Sigpath = %q, want %q", got, want)
-		}
-
 		// The WAF-bypass encoding must decode back to valid JSON with the
 		// Qoder request shape.
 		decoded, err := decodeBody(string(body))
@@ -145,6 +236,9 @@ func TestChatStreamUnwrapsEnvelope(t *testing.T) {
 		}
 		if got := payload["system"]; got != "be brief\n\nbe nice" {
 			t.Errorf("system = %v, want hoisted system text", got)
+		}
+		if got := payload["aliyun_user_type"]; got != "personal_professional" {
+			t.Errorf("aliyun_user_type = %v, want personal_professional", got)
 		}
 		messages, _ := payload["messages"].([]any)
 		if len(messages) != 1 {
@@ -164,6 +258,12 @@ func TestChatStreamUnwrapsEnvelope(t *testing.T) {
 		if payload["stream"] != true {
 			t.Errorf("stream = %v, want true (upstream always streams)", payload["stream"])
 		}
+		if payload["session_type"] != "qodercli" {
+			t.Errorf("session_type = %v, want qodercli", payload["session_type"])
+		}
+		if business, _ := payload["business"].(map[string]any); business["product"] != "cli" || business["version"] != ideVersion || business["model_key"] != "auto" {
+			t.Errorf("business = %v", payload["business"])
+		}
 		if rs, _ := payload["request_set_id"].(string); rs == "" || rs != payload["chat_record_id"] {
 			t.Errorf("request_set_id/chat_record_id mismatch: %v / %v", payload["request_set_id"], payload["chat_record_id"])
 		}
@@ -174,6 +274,7 @@ func TestChatStreamUnwrapsEnvelope(t *testing.T) {
 	})
 
 	creds := testCredsFor(srv.URL)
+	creds.UserType = "personal_professional"
 	params := map[string]any{
 		"model": "qoder/auto",
 		"messages": []any{

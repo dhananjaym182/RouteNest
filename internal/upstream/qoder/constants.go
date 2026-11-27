@@ -11,8 +11,13 @@ package qoder
 
 import (
 	"bytes"
+	"crypto/md5"
+	"crypto/sha512"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"runtime"
 	"strings"
 )
 
@@ -20,17 +25,15 @@ import (
 // signature check compares the Cosy-* header values against the ones used at
 // signing time, so they must stay in sync with the qodercli client.
 const (
-	ideVersion   = "1.0.0"
+	ideVersion   = "1.1.75"
 	clientType   = "5"
-	dataPolicy   = "disagree"
+	dataPolicy   = "agree"
 	loginVersion = "v2"
-	machineOS    = "x86_64_windows"
-	machineType  = "5"
 )
 
 // Inference endpoints (all under /algo, all COSY-signed).
 const (
-	modelListPath = "/algo/api/v2/model/list"
+	modelListPath = "/algo/api/v2/model/list?Encode=1"
 	// The chat endpoint only streams upstream; `Encode=1` tells the server the
 	// body went through the WAF-bypass encoder.
 	chatPath = "/algo/api/v2/service/pro/sse/agent_chat_generation?FetchKeys=llm_model_result&AgentId=agent_common&Encode=1"
@@ -51,6 +54,33 @@ XcW+ML9FoCI6AOvOzwIDAQAB
 // host (mirrors providerreg.NormalizeBaseURL / the protocol lookup contract).
 func ModelListURL(baseURL string) string {
 	return sanitizeQoderBase(baseURL) + modelListPath
+}
+
+func machineToken(userID string) string {
+	digest := sha512.Sum512([]byte("machinetoken:" + userID))
+	return strings.TrimRight(base64.URLEncoding.EncodeToString(digest[:]), "=")[:43]
+}
+
+func machineType(userID string) string {
+	digest := md5.Sum([]byte("machinetype:" + userID))
+	raw := hex.EncodeToString(digest[:])
+	raw = raw[:12] + "4" + raw[13:16] + "a" + raw[17:]
+	return strings.ReplaceAll(raw, "-", "")[:18]
+}
+
+func machineOSValue() string {
+	architecture := runtime.GOARCH
+	switch architecture {
+	case "amd64":
+		architecture = "x86_64"
+	case "arm64":
+		architecture = "aarch64"
+	}
+	platform := runtime.GOOS
+	if platform == "windows" {
+		platform = "win32"
+	}
+	return architecture + "_" + platform
 }
 
 // ChatURL returns the streaming chat endpoint for baseURL.

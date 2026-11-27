@@ -4,6 +4,9 @@ import (
 	"log"
 	"sync"
 	"time"
+
+	"routenest/internal/domain"
+	"routenest/internal/providerstate"
 )
 
 // ============ 限流防御状态机 ============
@@ -36,6 +39,63 @@ func markZenSuccess() {
 // for tests that must not inherit zen failure state from earlier tests.
 func ResetFailover() {
 	markZenSuccess()
+}
+
+// ResetRuntimeState clears retryable local Zen state so the next request probes
+// the currently configured network path. Permanent auth and model evidence is
+// retained, and any real upstream limit is recorded again by that probe.
+func ResetRuntimeState() (int, error) {
+	removed := 0
+	if providerstate.HasDefault() {
+		var err error
+		removed, err = providerstate.Default().ClearCooldowns("opencode", "")
+		if err != nil {
+			return 0, err
+		}
+	}
+	ResetFailover()
+	resetZenProxyCooldowns()
+	resetZenSessions()
+	rebuildZenTransport()
+	return removed, nil
+}
+
+func refreshZenRuntimeState(resetFailover, resetProxies, resetSessions bool) error {
+	if resetProxies {
+		resetZenProxyCooldowns()
+	}
+	if resetSessions {
+		resetZenSessions()
+	}
+	rebuildZenTransport()
+	if resetProxies {
+		if err := clearZenProxyCooldownEvidence(); err != nil {
+			return err
+		}
+	}
+	if resetFailover {
+		ResetFailover()
+	}
+	return nil
+}
+
+func clearZenProxyCooldownEvidence() error {
+	if !providerstate.HasDefault() {
+		return nil
+	}
+	_, err := providerstate.Default().ClearMatching("opencode", func(observation domain.AvailabilityObservation) bool {
+		return observation.Scope.EgressID != "" && observation.Source != "configured_window" && resettableZenObservation(observation.Kind)
+	})
+	return err
+}
+
+func resettableZenObservation(kind domain.ObservationKind) bool {
+	switch kind {
+	case domain.ObservationRateLimited, domain.ObservationQuotaExhausted, domain.ObservationTransientFailure:
+		return true
+	default:
+		return false
+	}
 }
 
 func MarkFail() {

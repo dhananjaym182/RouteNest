@@ -526,6 +526,10 @@ const I18N = {
   '代理列表': 'Proxy list',
   '已停用': 'Disabled',
   '故障转移中（OpenCode Zen 暂不可用，请求走 Cline 池）': 'Failover active (OpenCode Zen unavailable, requests routed to Cline pool)',
+  '重置 Zen 运行状态': 'Reset Zen runtime',
+  '这会清除本地 Zen 限流与配额等待状态，并允许立即重试；不会重置上游真实配额。继续吗？': 'This clears local Zen rate-limit and quota wait state and allows an immediate retry. It does not reset the upstream quota. Continue?',
+  'Zen 本地状态已清除，请重新发送请求验证上游状态': 'Zen local state cleared. Send the request again to verify upstream status.',
+  '重置失败: ': 'Reset failed: ',
   '正常': 'Healthy',
   '已同步模型': 'Models synced',
   // Cline 出口代理
@@ -1312,6 +1316,7 @@ const I18N = {
   '先登录或导入 Token，再确认模型并保存 Provider。': 'Sign in or import a token, then review models and save this provider.',
   '登录账号': 'Sign in',
   '账号已连接并选中。确认模型后保存 Provider 即可使用。': 'Account connected and selected. Review your models and save the provider to start using it.',
+  '账号已连接并选中。正在读取此账号可用的模型…': 'Account connected and selected. Loading models available to this account…',
   '无需 API Key': 'No API key required',
   '高级设置': 'Advanced settings',
   '请输入管理员用户名和密码。': 'Enter your administrator username and password.',
