@@ -295,7 +295,7 @@ async function pollDeviceLogin() {
       toast(t('登录成功') + (email ? ': ' + email : ''), 'success');
       closeDeviceLogin();
       await loadConnections(true);
-      if (typeof providerSetupLoginComplete === 'function') providerSetupLoginComplete(r.connection, sessionId, setupContext);
+      if (typeof providerSetupLoginComplete === 'function') await providerSetupLoginComplete(r.connection, sessionId, setupContext);
     } else {
       _('connLoginStatus').innerHTML = renderTestResultHTML(false, r.error || t('登录失败'));
     }
@@ -532,7 +532,7 @@ async function submitConnectionImport(btn) {
     toast(t('连接已保存'), 'success');
     _('connImpToken').value = '';
     await loadConnections(true);
-    if (typeof providerSetupLoginComplete === 'function') providerSetupLoginComplete(imported.data && imported.data.connection, null, setupContext);
+    if (typeof providerSetupLoginComplete === 'function') await providerSetupLoginComplete(imported.data && imported.data.connection, null, setupContext);
   } catch (e) {
     connImpShowResult(false, t('保存失败: ') + e.message);
     toast(t('保存失败: ') + e.message, 'error');

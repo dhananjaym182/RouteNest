@@ -189,6 +189,10 @@ try {
         if (proxyFixtures) await route.fulfill({ json: envelope(proxyFixtures.shared) });
         else await route.continue();
       });
+      // OAuth completion now previews the new account's models. Answer locally so
+      // the check never depends on an outbound call to the preset upstream.
+      await context.route('**/admin/api/models/import/preview', route =>
+        route.fulfill({ json: envelope({ error: 'verification: model preview unavailable' }) }));
       // A fake OAuth credential cannot be saved by the real backend. Verify the
       // unchanged submitted contract here; Go tests cover backend persistence.
       await context.route('**/admin/api/providers/save', route => route.fulfill({ json: envelope({ provider: { id: 'verification-provider' } }) }));
@@ -393,7 +397,10 @@ try {
       await page.evaluate(() => pollDeviceLogin());
       await page.waitForFunction(id => _provConnSel.includes(id), fixtureConnection.id);
       check(await page.locator('#provConnPick input:checked').count() === 1, 'completed account selected in existing connection picker');
-      check(captured.length === beforeAuth + 1 && !captured.some(request => request.path === '/providers/save'), 'OAuth completion does not auto-save provider');
+      const afterLogin = captured.slice(beforeAuth);
+      check(!afterLogin.some(request => request.path === '/providers/save'), 'OAuth completion does not auto-save provider');
+      check(afterLogin.filter(request => request.path === '/connections/login/start').length === 1, 'OAuth completion starts exactly one login');
+      check(afterLogin.every(request => ['/connections/login/start', '/models/import/preview'].includes(request.path)), 'OAuth completion only previews this account models');
       step = label + ': explicit existing provider save';
       await page.locator('#providerEditor button[onclick="saveProvider(this)"]').click();
       await page.locator('#diffModal').waitFor({ state: 'visible' });
