@@ -68,6 +68,10 @@
 .diagram-card svg [stroke="#7c5cff"], .arch-diagram svg [stroke="#7c5cff"] { stroke: var(--accent); }
 .diagram-card svg [fill="#7c5cff"], .arch-diagram svg [fill="#7c5cff"] { fill: var(--accent); }
 .diagram-card svg [fill="rgba(124,92,255,0.10)"], .arch-diagram svg [fill="rgba(124,92,255,0.10)"] { fill: color-mix(in srgb, var(--accent) 7%, transparent); }
+.diagram-card svg [fill="rgba(124,92,255,0.08)"], .arch-diagram svg [fill="rgba(124,92,255,0.08)"] { fill: color-mix(in srgb, var(--accent) 5%, transparent); }
+/* Rows that assumed a dark panel were invisible on the light surface. */
+.diagram-card svg [fill="rgba(255,255,255,0.04)"], .arch-diagram svg [fill="rgba(255,255,255,0.04)"],
+.diagram-card svg [fill="rgba(255,255,255,0.05)"], .arch-diagram svg [fill="rgba(255,255,255,0.05)"] { fill: color-mix(in srgb, var(--text) 5%, transparent); }
 .diagram-card svg [stroke="#22c55e"], .arch-diagram svg [stroke="#22c55e"] { stroke: var(--success); }
 .diagram-card svg [fill="#22c55e"], .arch-diagram svg [fill="#22c55e"] { fill: var(--success); }
 .diagram-card svg [fill="rgba(34,197,94,0.10)"], .arch-diagram svg [fill="rgba(34,197,94,0.10)"] { fill: color-mix(in srgb, var(--success) 7%, transparent); }
