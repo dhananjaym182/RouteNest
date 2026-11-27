@@ -255,16 +255,16 @@
 }
 .cta-band::after {
   content: ""; position: absolute; inset: auto -10% -80% 40%; height: 340px; pointer-events: none;
-  background: radial-gradient(50% 60% at 50% 40%, rgba(124, 207, 175, 0.16), transparent 74%);
-}
+  background: radial-gradient(50% 60% at 50% 40%, rgba(157, 153, 255, 0.18), transparent 74%);
+}◾◾◾
 .cta-inner { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px; }
-.cta-inner h2 { color: #ffffff; margin-bottom: 10px; letter-spacing: -0.03em; }
-.cta-inner p { max-width: 56ch; color: rgba(226, 231, 222, 0.78); }
-.cta-band .btn-primary { background: #f4f5ef; border-color: #f4f5ef; color: #10150f; }
-.cta-band .btn-primary:hover { background: #ffffff; border-color: #ffffff; color: #10150f; }
+.cta-inner h2 { color: #F9FAFB; margin-bottom: 10px; letter-spacing: -0.03em; }
+.cta-inner p { max-width: 56ch; color: rgba(208, 213, 221, 0.78); }
+.cta-band .btn-primary { background: var(--solid); border-color: var(--solid); color: var(--solid-text); }
+.cta-band .btn-primary:hover { background: var(--solid-hover); border-color: var(--solid-hover); color: var(--solid-text); }
 .cta-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .cta-band .btn:not(.btn-primary) {
-  background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.26); color: #f4f6ff;
+  background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.26); color: #F9FAFB;
 }
 .cta-band .btn:not(.btn-primary):hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.45); }
 
