@@ -36,32 +36,106 @@
   /* ---------- Mobile navigation ---------- */
   var navToggle = $('[data-nav-toggle]');
   var nav = $('#site-nav');
+  var navPanel = null;
+
   function closeNav(returnFocus) {
     if (!nav || !nav.classList.contains('open')) return;
     nav.classList.remove('open');
     if (navToggle) navToggle.setAttribute('aria-expanded', 'false');
+    if (navPanel) navPanel.inert = false;
+    navPanel = null;
     if (returnFocus && navToggle) navToggle.focus();
   }
+
+  function openNav() {
+    if (!nav || !navToggle) return;
+    nav.classList.add('open');
+    navToggle.setAttribute('aria-expanded', 'true');
+    var first = nav.querySelector('a');
+    if (!navPanel) navPanel = nav;
+    navPanel.inert = true;
+    if (first) {
+      // Defer focus so the active-element change happens after the open state is visible.
+      window.requestAnimationFrame(function () { first.focus(); });
+    }
+  }
+
+  function isMediaMobile() {
+    return window.matchMedia('(max-width: 900px)').matches;
+  }
+
+  function canShowMenu() {
+    return isMediaMobile() && nav.classList.contains('open');
+  }
+
+  function applyMediaState() {
+    if (!isMediaMobile()) {
+      nav.classList.remove('open');
+      if (navToggle) navToggle.setAttribute('aria-expanded', 'false');
+      if (navToggle) navToggle.style.display = '';
+    } else {
+      if (navToggle) navToggle.style.display = '';
+    }
+  }
+
   if (navToggle && nav) {
+    applyMediaState();
+    window.matchMedia('(max-width: 900px)').addEventListener('change', applyMediaState);
+
     navToggle.addEventListener('click', function () {
-      var open = !nav.classList.contains('open');
-      nav.classList.toggle('open', open);
-      navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) {
-        var first = nav.querySelector('a');
-        if (first) first.focus();
+      if (nav.classList.contains('open')) {
+        closeNav(true);
+      } else {
+        openNav();
       }
     });
     nav.addEventListener('click', function (e) {
-      if (e.target.closest('a')) closeNav(false);
+      var link = e.target.closest('a');
+      if (!link) return;
+      closeNav(false);
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeNav(true);
+      if (e.key === 'Escape' && canShowMenu()) {
+        closeNav(true);
+      }
     });
     document.addEventListener('click', function (e) {
-      if (nav.classList.contains('open') && !nav.contains(e.target) && !navToggle.contains(e.target)) closeNav(false);
+      if (canShowMenu() && !nav.contains(e.target) && !navToggle.contains(e.target)) {
+        closeNav(false);
+      }
     });
+    if (nav.classList.contains('open')) {
+      navToggle.setAttribute('aria-expanded', 'true');
+    }
   }
+
+  /* ---------- Mobile nav scrim ---------- */
+  var scrim = $('.scrim');
+
+  function showScrim(show) {
+    if (!scrim) return;
+    scrim.classList.toggle('is-open', !!show);
+  }
+
+  // Wire the scrim to the mobile menu state so the page dims whenever the
+  // hamburger menu is open.
+  var origCloseNav = closeNav;
+  closeNav = function (returnFocus) {
+    var wasOpen = !!nav && nav.classList.contains('open');
+    origCloseNav(returnFocus);
+    if (wasOpen) showScrim(false);
+  };
+  var origOpenNav = openNav;
+  openNav = function () {
+    origOpenNav();
+    if (nav && nav.classList.contains('open') && canShowMenu()) showScrim(true);
+  };
+
+  // The hamburger menu is only visible on small screens. On desktop the CSS
+  // hides it, but we also keep our internal state in sync so app-level listeners
+  // never act on a stale open menu.
+  applyMediaState();
+  window.matchMedia('(max-width: 900px)').addEventListener('change', applyMediaState);
 
   /* ---------- Back to top ---------- */
   var backTop = $('#back-top');

@@ -74,10 +74,29 @@
       </div>
     </div>
 
-    <div class="callout warning mt-3">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      <p>These archives contain standalone executables, not installers. Windows artifacts are unsigned; macOS artifacts are not Developer ID-signed or notarized. There is no Intel macOS artifact, separate CLI asset or published container image.</p>
-    </div>
+    <section class="section" id="releases">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow"><span class="dot"></span>Releases</span>
+          <h2>Verified desktop releases</h2>
+          <p class="lede">Prebuilt desktop archives are published as GitHub releases for this preview. The CLI, server and Docker image are built from source and are not yet published as standalone artifacts.</p>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <p>Download the verified desktop archive for your platform, unlock the app and create the administrator password during setup.</p>
+            <a class="card-link" href="/releases">Desktop releases <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="card">
+            <p>Build one statically linked Go binary from source. It serves the API and the embedded admin console, listening on <code>127.0.0.1:3457</code> by default.</p>
+            <a class="card-link" href="/run-as-binary">Install and run from source <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="card">
+            <p>The sample compose file keeps the backend on host loopback for a local TLS reverse proxy, and mounts <code>./data</code> so recreating the container keeps state.</p>
+            <a class="card-link" href="/docker">Docker setup <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+      </div>
+    </section>
 
     <section class="section tight" aria-labelledby="desktop-title">
       <div class="section-head">
@@ -180,10 +199,9 @@ done</code></pre>
         <p>Full Windows PowerShell, macOS and attestation commands are in <a href="https://github.com/dhananjaym182/RouteNest/blob/main/RELEASE_NOTES.md" rel="noopener noreferrer" target="_blank">RELEASE_NOTES.md</a>. Checksums verify packaged bytes; attestations verify provenance, not code safety or OS signing.</p>
       </div>
     </section>
+
   </div>
 </main>
-
-<footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
       <div class="footer-brand">
