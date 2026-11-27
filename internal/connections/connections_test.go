@@ -414,6 +414,11 @@ func TestConnectionBearerRefreshesQoderDeviceTokenOnceConcurrently(t *testing.T)
 			ExpiresAt: time.Now().Add(time.Minute).UnixMilli(), Status: "active",
 		})
 		spec := deviceFlowSpec{Mode: "qoder", RefreshURL: srv.URL}
+		// Snapshot under the lock: concurrent callers refresh and rewrite the
+		// stored entry, so reading the struct directly would race with them.
+		ConnectionsMu.Lock()
+		base := *stored
+		ConnectionsMu.Unlock()
 		const callers = 8
 		results := make(chan string, callers)
 		var wait sync.WaitGroup
@@ -421,7 +426,7 @@ func TestConnectionBearerRefreshesQoderDeviceTokenOnceConcurrently(t *testing.T)
 			wait.Add(1)
 			go func() {
 				defer wait.Done()
-				copy := *stored
+				copy := base
 				results <- ConnectionBearer(&copy, spec)
 			}()
 		}
