@@ -497,9 +497,31 @@
       });
   }
 
-  /* ---------- Release-aware downloads ---------- */
-  var downloadSlots = $all('[data-release-asset]');
-  if (downloadSlots.length) {
+  /* ---------- Release metadata hydration ---------- */
+  function releaseDateText(value) {
+    if (!value) return '';
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(d);
+    } catch (e) { return d.toISOString().slice(0, 10); }
+  }
+  function releaseLinkUrl(value) {
+    if (typeof value !== 'string') return '';
+    try {
+      var parsed = new URL(value, window.location.origin);
+      if (parsed.protocol === 'https:' && parsed.hostname === 'github.com') return parsed.href;
+    } catch (e) { /* ignore */ }
+    return '';
+  }
+  function releaseAssetLabel(suffix) {
+    if (/\.tar\.gz$/.test(suffix)) return 'Download .tar.gz';
+    if (/\.zip$/.test(suffix)) return 'Download .zip';
+    if (/\.(deb|rpm)$/.test(suffix)) return 'Download package';
+    return 'Download binary';
+  }
+  var releaseBindings = $all('[data-release-version], [data-release-status], [data-release-date], [data-release-url], [data-release-doc], [data-release-asset], [data-release-filename]');
+  if (releaseBindings.length) {
     fetch(BASE + 'assets/data/releases.json', { cache: 'no-store' })
       .then(function (res) { if (!res.ok) throw new Error('unavailable'); return res.json(); })
       .then(function (data) {
@@ -510,26 +532,31 @@
         for (var i = 0; i < releases.length; i++) {
           if (releases[i].prerelease !== true) { latest = releases[i]; break; }
         }
+        if (!latest && releases.length) latest = releases[0];
         if (!latest) return;
         var version = latest.tag.replace(/^v/, '');
-        var versionEl = $('[data-release-version]');
-        if (versionEl) versionEl.textContent = latest.tag;
-        var dateEl = $('[data-release-date]');
-        if (dateEl) {
-          var d = new Date(latest.date || '');
-          var formatted = isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(d);
-          dateEl.textContent = (latest.prerelease ? 'Prerelease' : 'Stable release') + (formatted ? ' · ' + formatted : '');
-        }
-        var releaseLink = $('[data-release-url]');
-        var releaseUrl = '';
-        try {
-          var parsedRelease = new URL(latest.url, window.location.origin);
-          if (parsedRelease.protocol === 'https:' && parsedRelease.hostname === 'github.com') releaseUrl = parsedRelease.href;
-        } catch (e) { /* keep the static release link */ }
-        if (releaseLink && releaseUrl) releaseLink.href = releaseUrl;
+        var releaseUrl = releaseLinkUrl(latest.url) || 'https://github.com/dhananjaym182/RouteNest/releases/tag/' + encodeURIComponent(latest.tag);
+        var date = releaseDateText(latest.date);
+
+        $all('[data-release-version]').forEach(function (el) { el.textContent = latest.tag; });
+        $all('[data-release-status]').forEach(function (el) { el.textContent = latest.prerelease ? 'Prerelease' : 'Stable'; });
+        if (date) $all('[data-release-date]').forEach(function (el) { el.textContent = date; });
+        $all('[data-release-url]').forEach(function (el) { el.href = releaseUrl; });
+        $all('[data-release-doc]').forEach(function (el) {
+          var file = el.getAttribute('data-release-doc');
+          if (!file) return;
+          var encodedPath = file.split('/').map(encodeURIComponent).join('/');
+          el.href = 'https://github.com/dhananjaym182/RouteNest/blob/' + encodeURIComponent(latest.tag) + '/' + encodedPath;
+        });
+        $all('[data-release-filename]').forEach(function (el) {
+          var suffix = el.getAttribute('data-release-filename');
+          if (suffix) el.textContent = 'routenest_' + version + '_' + suffix;
+        });
+
         var assets = Array.isArray(latest.assets) ? latest.assets : [];
-        downloadSlots.forEach(function (slot) {
+        $all('[data-release-asset]').forEach(function (slot) {
           var suffix = slot.getAttribute('data-release-asset') || '';
+          if (!suffix) return;
           var name = 'routenest_' + version + '_' + suffix;
           var status = slot.querySelector('[data-asset-status]');
           var link = slot.querySelector('[data-asset-link]');
@@ -540,16 +567,25 @@
             }
             if (link) {
               link.href = 'https://github.com/dhananjaym182/RouteNest/releases/download/' + encodeURIComponent(latest.tag) + '/' + encodeURIComponent(name);
-              link.textContent = suffix.indexOf('.deb') >= 0 || suffix.indexOf('.rpm') >= 0 ? 'Download package' : 'Download binary';
+              link.textContent = releaseAssetLabel(suffix);
               link.target = '_blank';
               link.rel = 'noopener noreferrer';
             }
-          } else if (status) {
-            status.textContent = 'Not in ' + latest.tag;
+          } else {
+            if (status) {
+              status.textContent = 'Not in ' + latest.tag;
+              status.className = 'status-note planned';
+            }
+            if (link) {
+              link.href = releaseUrl;
+              link.textContent = 'View release';
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+            }
           }
         });
       })
-      .catch(function () { /* keep the static status and source-build links */ });
+      .catch(function () { /* keep the static release links and asset names */ });
   }
 
   /* ---------- Curated development updates ---------- */

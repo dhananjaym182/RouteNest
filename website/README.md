@@ -56,12 +56,28 @@ GitHub documentation paths, JSON data shapes and sitemap entries. It exits non-z
 
 ## Release updates
 
-`assets/data/releases.json` is the fallback shown when the GitHub Releases API is
-unavailable. The Pages workflow runs `scripts/fetch-releases.mjs` before deployment; it
-performs one bounded, read-only request to the GitHub Releases API and overwrites the
-file with published (non-draft) releases. If the request fails or there are no releases,
-the existing fallback is kept. Release note text is rendered as plain text through DOM
-APIs, never as raw HTML.
+`assets/data/releases.json` is the single source for the current stable version, date,
+release URL, versioned documentation links and published asset names. The Pages workflow
+runs `scripts/fetch-releases.mjs` before deployment; it performs one bounded, read-only
+request to the GitHub Releases API and overwrites the file with published (non-draft)
+releases. If the request fails or there are no releases, the existing fallback is kept.
+Release note text is rendered as plain text through DOM APIs, never as raw HTML.
+
+Do not hard-code a release version, date or asset filename in HTML. Use the hydration
+hooks in `assets/js/site.js`:
+
+| Hook | Fills |
+| --- | --- |
+| `data-release-version` | Tag with the `v` prefix, such as `v0.3.0` |
+| `data-release-status` | `Stable` or `Prerelease` |
+| `data-release-date` | Formatted publish date |
+| `data-release-url` | Release page URL |
+| `data-release-doc="path.md"` | `blob/<tag>/path.md` documentation URL |
+| `data-release-filename="suffix"` | `routenest_<version>_suffix` |
+| `data-release-asset="suffix"` | Card asset status and direct download link |
+
+Keep a version-neutral fallback in markup so the page still reads correctly if the
+metadata request fails. A new release then updates every page after the next Pages build.
 
 `assets/data/updates.json` holds curated development announcements. Keep it separate
 from releases and only include verified project information.

@@ -181,7 +181,7 @@
           <div class="feature-panel">
             <dt>Problem it solves</dt><dd>Diffs, search results, file reads and build logs consume context and cost on every turn, even when most of the text is unchanged boilerplate.</dd>
             <dt>How RouteNest handles it</dt><dd>An optional in-process compressor recognizes <code>git diff</code>, <code>git status</code>, <code>git log</code>, <code>grep</code>, <code>find</code>, <code>ls</code>, <code>tree</code>, line-numbered file reads and build output. It only changes tool messages, leaves error results byte-for-byte, refuses to grow or empty output, and never blocks a request. Each request log records the engine, bytes before and after, estimated tokens saved and the filters used. Clients can opt out with <code>X-RouteNest-Context-Saver: off</code>.</dd>
-            <dt>Configuration workflow</dt><dd>Open <strong>模型管理 → 路由策略 → 运行调优 → 上下文节省</strong>, set <strong>启用 = 开启</strong>, keep <strong>压缩引擎 = 内置（推荐）</strong> and save. An optional external Headroom engine can be selected for heavier JSON, AST and model-based compression.</dd>
+            <dt>Configuration workflow</dt><dd>Open <strong>Model Management → Routing Policy → Runtime Tuning → Context savings</strong>, set <strong>Enable = On</strong>, keep <strong>Compression engine = Built-in (recommended)</strong> and select <strong>Save Tuning</strong>. An optional external Headroom engine can be selected for heavier JSON, AST and model-based compression.</dd>
             <dt>Limitations</dt><dd class="limitation">Only recognized formats compress; arbitrary prose is left alone. Token savings are estimated from byte size, not provider-reported usage. Compression can alter model behavior, so it is off by default and can be bypassed per request.</dd>
           </div>
         </dl>
@@ -238,7 +238,7 @@
           <div class="feature-panel">
             <dt>Problem it solves</dt><dd>You want to run locally without Node.js, <code>node_modules</code> or an external database.</dd>
             <dt>How RouteNest handles it</dt><dd>A statically linked binary built with <code>CGO_ENABLED=0</code>, an embedded admin console, plain-file state, a headless build with no GTK/WebKit dependency, hardened systemd packaging, and a sample Docker compose file that keeps the backend on host loopback.</dd>
-            <dt>Configuration workflow</dt><dd>Download a verified desktop archive, run the headless binary with <code>auth setup</code>, install a <code>.deb</code>/<code>.rpm</code>, or build from source. v0.3.0 publishes desktop archives, headless Linux binaries and Debian/RPM packages.</dd>
+            <dt>Configuration workflow</dt><dd>Download a verified desktop archive, run the headless binary with <code>auth setup</code>, install a <code>.deb</code>/<code>.rpm</code>, or build from source. The current stable release publishes desktop archives, headless Linux binaries and Debian/RPM packages.</dd>
             <dt>Limitations</dt><dd class="limitation">Windows artifacts are unsigned; macOS is not notarized; there is no Intel macOS artifact or published container image. Linux desktop needs GTK 3 and WebKitGTK 4.0; the headless build does not. Initialization flags never reset an established install.</dd>
           </div>
         </dl>

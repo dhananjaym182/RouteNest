@@ -64,14 +64,41 @@
     </div>
   </div>
 
-  <div class="container">
+  <div class="container docs-index-layout">
+    <aside class="docs-side docs-index-side" aria-label="Documentation navigation">
+      <h2>On this page</h2>
+      <nav id="docs-nav" class="docs-nav" aria-label="Documentation sections">
+        <a href="#quick-start">Quick start</a>
+        <a href="#install">Install and run</a>
+        <a href="#operate">Configure and operate</a>
+        <a href="#security">Security and administration</a>
+        <a href="#reference">Release history and project</a>
+        <a href="#versioned">Version-specific docs</a>
+      </nav>
+      <div class="docs-side-block">
+        <h2>Start here</h2>
+        <ol class="docs-side-steps">
+          <li>Pick a desktop, headless or package install.</li>
+          <li>Complete one-time administrator setup.</li>
+          <li>Connect a provider and approve a model.</li>
+          <li>Create a client key and call <code>/v1</code>.</li>
+        </ol>
+        <div class="docs-side-links">
+          <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md" rel="noopener noreferrer" target="_blank">Installation guide (.md) <span aria-hidden="true">→</span></a>
+          <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md" rel="noopener noreferrer" target="_blank">Configuration guide (.md) <span aria-hidden="true">→</span></a>
+          <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/admin-security.md" rel="noopener noreferrer" target="_blank">Security guide (.md) <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="docs-side-note">This page keeps only the short path. The linked Markdown files are the authoritative instructions.</p>
+      </div>
+    </aside>
+    <div class="docs-index-content">
     <section class="doc-intro" id="quick-start">
       <div>
         <span class="mono-label">Quick start</span>
         <h2 class="mt-1">Choose how you want to run it</h2>
-        <p class="lede mt-1">v0.3.0 publishes desktop builds, headless Linux binaries and Debian/RPM packages. Build from source at any time with Go 1.26 or newer.</p>
+        <p class="lede mt-1">The current stable release publishes desktop builds, headless Linux binaries and Debian/RPM packages. Build from source at any time with Go 1.26 or newer.</p>
         <div class="chips mt-2">
-          <span class="tag success">Stable v0.3.0</span>
+          <span class="tag success"><span data-release-status>Stable</span> <span data-release-version>Latest</span></span>
           <span class="tag">Go 1.26</span>
           <span class="tag">Loopback by default</span>
         </div>
@@ -223,7 +250,7 @@
           <span class="doc-kind">Release · notes</span>
           <h3>Release notes</h3>
           <p>Current download names, runtime requirements, verification commands, upgrade caveats and validation scope.</p>
-          <div class="doc-labels"><span>v0.3.0</span><span>downloads</span></div>
+          <div class="doc-labels"><span data-release-version>Latest</span><span>downloads</span></div>
           <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/RELEASE_NOTES.md" rel="noopener noreferrer" target="_blank">Open release notes <span aria-hidden="true">→</span></a>
         </article>
         <article class="doc-card">
@@ -250,13 +277,14 @@
       </div>
       <div class="callout">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-        <p>The index above tracks <code>main</code>. For v0.3.0, read the <a href="https://github.com/dhananjaym182/RouteNest/blob/v0.3.0/RELEASE_NOTES.md" rel="noopener noreferrer" target="_blank">tagged release notes</a>, <a href="https://github.com/dhananjaym182/RouteNest/blob/v0.3.0/README.md" rel="noopener noreferrer" target="_blank">README</a> and <a href="https://github.com/dhananjaym182/RouteNest/blob/v0.3.0/docs/admin-security.md" rel="noopener noreferrer" target="_blank">security guide</a>. Older tags use the same <code>/blob/&lt;tag&gt;/</code> pattern.</p>
+        <p>The index above tracks <code>main</code>. For <span data-release-version>the current release</span>, read the <a href="https://github.com/dhananjaym182/RouteNest/blob/main/RELEASE_NOTES.md" data-release-doc="RELEASE_NOTES.md" rel="noopener noreferrer" target="_blank">tagged release notes</a>, <a href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md" data-release-doc="README.md" rel="noopener noreferrer" target="_blank">README</a> and <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/admin-security.md" data-release-doc="docs/admin-security.md" rel="noopener noreferrer" target="_blank">security guide</a>. Older tags use the same <code>/blob/&lt;tag&gt;/</code> pattern.</p>
       </div>
       <div class="download-callout mt-3">
         <p>Use the desktop or headless Linux release, install a Debian/RPM package, or build from source. The download page reflects the actual assets in each release.</p>
         <a class="btn btn-sm" href="/RouteNest/download/">Go to downloads</a>
       </div>
     </section>
+    </div>
   </div>
 </main>
 

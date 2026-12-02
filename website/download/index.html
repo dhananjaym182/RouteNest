@@ -68,11 +68,11 @@
     <div class="download-banner">
       <div>
         <span class="tag success">Stable</span>
-        <div class="release-version mt-1" data-release-version>v0.3.0</div>
-        <p class="small muted"><span data-release-date>Stable release · 2 December 2026</span> · desktop artifacts remain unsigned.</p>
+        <div class="release-version mt-1" data-release-version>Latest release</div>
+        <p class="small muted">Stable release · <span data-release-date>release date</span> · desktop artifacts remain unsigned.</p>
       </div>
       <div class="cta-actions">
-        <a class="btn btn-primary" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.3.0" rel="noopener noreferrer" target="_blank" data-release-url>Open release page</a>
+        <a class="btn btn-primary" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" target="_blank" data-release-url>Open release page</a>
         <a class="btn" href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">All releases</a>
       </div>
     </div>
@@ -84,47 +84,47 @@
         <p class="lede">Archives carry the executable, <code>LICENSE</code> and <code>THIRD_PARTY_NOTICES.md</code> together. Archives do not include a README, changelog or installation guide; use this page and the tagged installation guide instead.</p>
       </div>
       <div class="download-grid">
-        <article class="download-card">
+        <article class="download-card" data-release-asset="windows_amd64.zip">
           <div class="os">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.2 4.5v7.1H3zM11.3 4.3 21 3v8.6h-9.7zM3 12.7h7.2v7.1L3 18.8zM11.3 12.7H21V21l-9.7-1.3z"/></svg>
             <h3>Windows x64</h3>
           </div>
           <p class="small muted">Desktop app with native setup and OS-protected device trust.</p>
-          <p class="artifact">routenest_0.3.0_windows_amd64.zip</p>
+          <p class="artifact" data-release-filename="windows_amd64.zip">routenest_&lt;version&gt;_windows_amd64.zip</p>
           <ul>
             <li>Microsoft Edge WebView2 Runtime</li>
             <li>Unsigned; SmartScreen may warn</li>
             <li>No installer</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.3.0/routenest_0.3.0_windows_amd64.zip" rel="noopener noreferrer">Download .zip</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" data-asset-link>Download .zip</a>
         </article>
-        <article class="download-card">
+        <article class="download-card" data-release-asset="darwin_arm64.tar.gz">
           <div class="os">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.9-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.2.9-1.3 1.2-2.5 1.2-2.6-.1 0-2.2-.9-2.2-3.4zM14 5.6c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2-.5 2.7-1.3z"/></svg>
             <h3>macOS Apple Silicon</h3>
           </div>
           <p class="small muted">Native app using system WKWebView.</p>
-          <p class="artifact">routenest_0.3.0_darwin_arm64.tar.gz</p>
+          <p class="artifact" data-release-filename="darwin_arm64.tar.gz">routenest_&lt;version&gt;_darwin_arm64.tar.gz</p>
           <ul>
             <li>macOS with WKWebView; built on macOS 15</li>
             <li>No Intel macOS artifact</li>
             <li>Not notarized; Gatekeeper may warn</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.3.0/routenest_0.3.0_darwin_arm64.tar.gz" rel="noopener noreferrer">Download .tar.gz</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" data-asset-link>Download .tar.gz</a>
         </article>
-        <article class="download-card">
+        <article class="download-card" data-release-asset="linux_amd64.tar.gz">
           <div class="os">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10M8 8l2 2-2 2M12 12h3"/></svg>
             <h3>Linux x64 desktop</h3>
           </div>
           <p class="small muted">Desktop app for glibc-based distributions.</p>
-          <p class="artifact">routenest_0.3.0_linux_amd64.tar.gz</p>
+          <p class="artifact" data-release-filename="linux_amd64.tar.gz">routenest_&lt;version&gt;_linux_amd64.tar.gz</p>
           <ul>
             <li>GTK 3 and <strong>WebKitGTK 4.0</strong></li>
             <li>Built on Ubuntu 22.04</li>
             <li>WebKitGTK 4.1 alone is insufficient</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.3.0/routenest_0.3.0_linux_amd64.tar.gz" rel="noopener noreferrer">Download .tar.gz</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" data-asset-link>Download .tar.gz</a>
         </article>
       </div>
       <p class="asset-note">Platform names identify the target systems only. They are not endorsements. Prefer the <a href="/RouteNest/docs/#install">installation guide</a> over any instructions found in third-party mirrors.</p>
@@ -143,14 +143,14 @@
             <h3>Linux amd64</h3>
           </div>
           <p class="small muted">Static headless binary for x86-64 servers and WSL.</p>
-          <p class="artifact">routenest_&lt;version&gt;_headless_linux_amd64</p>
+          <p class="artifact" data-release-filename="headless_linux_amd64">routenest_&lt;version&gt;_headless_linux_amd64</p>
           <ul>
             <li>No extraction or installer</li>
             <li>Loopback by default</li>
             <li>First-run <code>auth setup</code> required</li>
           </ul>
           <div class="asset-note"><span class="status-note live" data-asset-status>Published</span></div>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.3.0/routenest_0.3.0_headless_linux_amd64" rel="noopener noreferrer" data-asset-link>Download binary</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" data-asset-link>Download binary</a>
         </article>
         <article class="download-card" data-release-asset="headless_linux_arm64">
           <div class="os">
@@ -158,14 +158,14 @@
             <h3>Linux arm64</h3>
           </div>
           <p class="small muted">Static headless binary for ARM64 servers and newer WSL hosts.</p>
-          <p class="artifact">routenest_&lt;version&gt;_headless_linux_arm64</p>
+          <p class="artifact" data-release-filename="headless_linux_arm64">routenest_&lt;version&gt;_headless_linux_arm64</p>
           <ul>
             <li>No extraction or installer</li>
             <li>Loopback by default</li>
             <li>Cross-compiled and statically linked</li>
           </ul>
           <div class="asset-note"><span class="status-note live" data-asset-status>Published</span></div>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.3.0/routenest_0.3.0_headless_linux_arm64" rel="noopener noreferrer" data-asset-link>Download binary</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" data-asset-link>Download binary</a>
         </article>
       </div>
       <div class="download-callout">
@@ -184,20 +184,20 @@
         <article class="download-card" data-release-asset="headless_linux_amd64.deb">
           <div class="os"><h3>Debian / Ubuntu · amd64</h3><span class="status-note live" data-asset-status>Published</span></div>
           <p class="small muted">Installs <code>/usr/bin/routenest</code>, the systemd unit and documentation. Creates <code>/var/lib/routenest</code>.</p>
-          <p class="artifact">routenest_&lt;version&gt;_headless_linux_amd64.deb</p>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.3.0/routenest_0.3.0_headless_linux_amd64.deb" rel="noopener noreferrer" data-asset-link>Download package</a>
+          <p class="artifact" data-release-filename="headless_linux_amd64.deb">routenest_&lt;version&gt;_headless_linux_amd64.deb</p>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" data-asset-link>Download package</a>
         </article>
         <article class="download-card" data-release-asset="headless_linux_arm64.deb">
           <div class="os"><h3>Debian / Ubuntu · arm64</h3><span class="status-note live" data-asset-status>Published</span></div>
           <p class="small muted">Same package layout for 64-bit ARM servers.</p>
-          <p class="artifact">routenest_&lt;version&gt;_headless_linux_arm64.deb</p>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.3.0/routenest_0.3.0_headless_linux_arm64.deb" rel="noopener noreferrer" data-asset-link>Download package</a>
+          <p class="artifact" data-release-filename="headless_linux_arm64.deb">routenest_&lt;version&gt;_headless_linux_arm64.deb</p>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" data-asset-link>Download package</a>
         </article>
         <article class="download-card" data-release-asset="headless_linux_amd64.rpm">
           <div class="os"><h3>Fedora / RHEL · x86_64</h3><span class="status-note live" data-asset-status>Published</span></div>
           <p class="small muted">Installs the same binary and unit with RPM scriptlets. No SysV init script.</p>
-          <p class="artifact">routenest_&lt;version&gt;_headless_linux_amd64.rpm</p>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.3.0/routenest_0.3.0_headless_linux_amd64.rpm" rel="noopener noreferrer" data-asset-link>Download package</a>
+          <p class="artifact" data-release-filename="headless_linux_amd64.rpm">routenest_&lt;version&gt;_headless_linux_amd64.rpm</p>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/latest" rel="noopener noreferrer" data-asset-link>Download package</a>
         </article>
         <article class="download-card">
           <div class="os"><h3>Fedora / RHEL · aarch64</h3><span class="status-note planned">Build from source</span></div>
@@ -251,7 +251,7 @@ docker compose logs -f</code></pre>
           <span class="code-label">Linux checksums (desktop example)</span>
           <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
         </div>
-        <pre><code>base=routenest_0.3.0_linux_amd64
+        <pre><code>base=<span data-release-filename="linux_amd64">routenest_&lt;version&gt;_linux_amd64</span>
 for file in "$base.tar.gz" "$base.spdx.json"; do
   awk -v file="$file" '$2 == file { print; n++ } END { if (n != 1) exit 1 }' SHA256SUMS | sha256sum --check -
 done</code></pre>
