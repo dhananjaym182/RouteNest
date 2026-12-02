@@ -2,7 +2,10 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/url"
 	"os"
+	"strings"
 
 	"routenest/internal/domain"
 	"routenest/internal/platform"
@@ -82,15 +85,110 @@ type Proxy struct {
 	// ProviderModelPrefixes binds compact client model namespaces to stable
 	// provider IDs. Deleted provider bindings remain reserved to prevent reuse.
 	ProviderModelPrefixes map[string]string `json:"providerModelPrefixes,omitempty"`
+
+	// ContextSaver optionally compresses tool output before dispatch through a
+	// local Headroom proxy. Disabled by default; every failure is fail-open.
+	ContextSaver ContextSaver `json:"contextSaver,omitempty"`
+}
+
+// ContextSaver is the optional outbound context-compression policy.
+type ContextSaver struct {
+	Enabled bool `json:"enabled"`
+	// Engine is "native" (in-process deterministic filters, no extra process)
+	// or "headroom" (external local HTTP compressor). Empty means native.
+	Engine string `json:"engine,omitempty"`
+	// URL is the local or LAN Headroom proxy base. Only used by the headroom
+	// engine. A full .../v1/compress URL is also accepted.
+	URL       string `json:"url,omitempty"`
+	TimeoutMs int    `json:"timeoutMs,omitempty"`
+	// MinBytes skips tiny message payloads where compression is not worthwhile.
+	MinBytes int `json:"minBytes,omitempty"`
+	// CompressUserMessages asks the compressor to compress user turns too. Off
+	// by default: user intent should reach the model verbatim.
+	CompressUserMessages bool `json:"compressUserMessages,omitempty"`
+}
+
+// ContextSaver engines.
+const (
+	ContextSaverEngineNative   = "native"
+	ContextSaverEngineHeadroom = "headroom"
+)
+
+const (
+	defaultContextSaverTimeoutMs = 3000
+	maxContextSaverTimeoutMs     = 30000
+	defaultContextSaverMinBytes  = 500
+)
+
+// ContextSaverBypassParam is the transient params key set by ingress handlers
+// when the client opts out for one request. It is never sent upstream.
+const ContextSaverBypassParam = "__context_saver_off"
+
+// BypassRequested consumes the per-request opt-out marker.
+func (c *ContextSaver) BypassRequested(params map[string]any) bool {
+	if params == nil {
+		return false
+	}
+	v, ok := params[ContextSaverBypassParam]
+	if !ok {
+		return false
+	}
+	delete(params, ContextSaverBypassParam)
+	off, _ := v.(bool)
+	return off
+}
+
+// Normalize restores context-saver defaults and clamps limits.
+func (c *ContextSaver) Normalize() {
+	c.URL = strings.TrimSpace(c.URL)
+	switch c.Engine {
+	case ContextSaverEngineNative, ContextSaverEngineHeadroom:
+	default:
+		c.Engine = ContextSaverEngineNative
+	}
+	if c.TimeoutMs <= 0 {
+		c.TimeoutMs = defaultContextSaverTimeoutMs
+	}
+	if c.TimeoutMs > maxContextSaverTimeoutMs {
+		c.TimeoutMs = maxContextSaverTimeoutMs
+	}
+	if c.MinBytes <= 0 {
+		c.MinBytes = defaultContextSaverMinBytes
+	}
+	if c.MinBytes > 10<<20 {
+		c.MinBytes = 10 << 20
+	}
+}
+
+// Validate rejects unsafe or unusable proxy targets. The URL is
+// administrator-configured, so loopback/private hosts are expected; embedded
+// credentials and non-HTTP schemes are not.
+func (c *ContextSaver) Validate() error {
+	if !c.Enabled || c.Engine == ContextSaverEngineNative {
+		return nil
+	}
+	raw := strings.TrimSpace(c.URL)
+	if raw == "" {
+		return fmt.Errorf("contextSaver.url is required when context saver is enabled")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("contextSaver.url must be an http(s) URL")
+	}
+	if u.User != nil {
+		return fmt.Errorf("contextSaver.url must not embed credentials")
+	}
+	return nil
 }
 
 // DefaultProxy returns the built-in proxy configuration.
 func DefaultProxy() *Proxy {
 	return &Proxy{
-		Strategy:              "round_robin",
-		DispatchMode:          DispatchModeShadow,
-		RuntimeState:          DefaultRuntimeStatePolicy(),
-		MaxRequestBodyBytes:   10 << 20, // 10 MB
+		Strategy:            "round_robin",
+		DispatchMode:        DispatchModeShadow,
+		RuntimeState:        DefaultRuntimeStatePolicy(),
+		ContextSaver:        ContextSaver{Engine: ContextSaverEngineNative},
+		MaxRequestBodyBytes: 10 << 20, // 10 MB
 		Headers: map[string]string{
 			"User-Agent":         "Cline/3.0.47",
 			"HTTP-Referer":       "https://cline.bot",
@@ -138,6 +236,7 @@ func (c *Proxy) Normalize() {
 	c.Retry.Normalize()
 	c.Stream.Normalize()
 	c.SessionAffinity.Normalize()
+	c.ContextSaver.Normalize()
 	c.NormalizeModelPolicies()
 }
 

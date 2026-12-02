@@ -333,6 +333,11 @@
           <h3>Usage and request monitoring</h3>
           <p>Request logs record latency, tokens, TPS, upstream and attempts. Usage &amp; Quotas exposes limits and cooldowns; Provider Health shows availability.</p>
         </article>
+        <article class="card">
+          <span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6H4zM14 4h6v6h-6z"/><path d="M14 10l6 6M10 14L4 4"/></svg></span>
+          <h3>Context savings, in-process</h3>
+          <p>An opt-in Go compressor trims re-sent tool output (git, grep, find, ls, tree, file reads, build logs) with no sidecar. Request Logs show bytes and tokens saved per request.</p>
+        </article>
       </div>
     </div>
   </section>
@@ -366,15 +371,15 @@
       <div class="card-grid">
         <article class="card">
           <p>Download the verified desktop archive for your platform, unlock the app and create the administrator password during setup.</p>
-          <a class="card-link" href="/releases">Desktop releases <span aria-hidden="true">→</span></a>
+          <a class="card-link" href="/RouteNest/download/">Desktop releases <span aria-hidden="true">→</span></a>
         </article>
         <article class="card">
           <p>Build one statically linked Go binary from source. It serves the API and the embedded admin console, listening on <code>127.0.0.1:3457</code> by default.</p>
-          <a class="card-link" href="/run-as-binary">Install and run from source <span aria-hidden="true">→</span></a>
+          <a class="card-link" href="/RouteNest/docs/#installation">Install and run from source <span aria-hidden="true">→</span></a>
         </article>
         <article class="card">
           <p>The sample compose file keeps the backend on host loopback for a local TLS reverse proxy, and mounts <code>./data</code> so recreating the container keeps state.</p>
-          <a class="card-link" href="/docker">Docker setup <span aria-hidden="true">→</span></a>
+          <a class="card-link" href="/RouteNest/docs/#installation">Docker setup <span aria-hidden="true">→</span></a>
         </article>
       </div>
     </div>
@@ -389,8 +394,8 @@
             <p>Read the quick start, download a verified release, or explore the feature and documentation guides before you rely on it for real traffic.</p>
           </div>
           <div class="cta-actions">
-            <a class="btn btn-primary" href="/releases">Verified downloads</a>
-            <a class="btn btn-ghost" href="/docs">Documentation</a>
+            <a class="btn btn-primary" href="/RouteNest/download/">Verified downloads</a>
+            <a class="btn btn-ghost" href="/RouteNest/docs/">Documentation</a>
             <a class="btn" href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">View on GitHub</a>
           </div>
         </div>

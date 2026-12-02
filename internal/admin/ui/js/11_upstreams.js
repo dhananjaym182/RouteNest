@@ -56,6 +56,7 @@ async function loadOcConfigSnapshot() {
     _('ocCompactBuffer').value = cp.buffer != null ? cp.buffer : 20000;
     _('ocCompactKeepTokens').value = cp.keepTokens != null ? cp.keepTokens : 8000;
     _('ocCompactMaxSummary').value = cp.maxSummary != null ? cp.maxSummary : 4096;
+    _('ocCompactSummaryModel').value = cp.summaryModel || '';
     _('ocProxyStrategy').value = c.proxyStrategy || 'round_robin';
     _('ocProxies').value = (c.proxies || []).join('\n');
     _ocProxyBaseline = _('ocProxies').value;
@@ -121,6 +122,7 @@ async function saveOcConfig(btn) {
       buffer: numOr('ocCompactBuffer', 20000),
       keepTokens: numOr('ocCompactKeepTokens', 8000),
       maxSummary: numOr('ocCompactMaxSummary', 4096),
+      summaryModel: _('ocCompactSummaryModel').value.trim(),
     },
   };
   // GET masks proxy credentials. Omit unchanged proxy lists so unrelated

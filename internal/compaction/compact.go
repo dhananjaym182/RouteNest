@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"routenest/internal/config"
 	"routenest/internal/domain"
 	"routenest/internal/models"
 	"routenest/internal/routing"
@@ -197,6 +198,9 @@ type selectResult struct {
 	head   []string // 待摘要的历史部分
 	recent []string // 原样保留的尾部
 	split  int      // 原始消息的切分索引
+	// recentStart is the index of the first message represented in recent. When
+	// the budget split cuts a message in half it points at that message.
+	recentStart int
 }
 
 // selectRecent 从尾部往前累计 token 预算；放不下的消息拆成前缀进 head、后缀进 recent。
@@ -236,11 +240,56 @@ func selectRecent(serialized []string, keepTokens int) *selectResult {
 		head = append(head, splitPrefix)
 	}
 	recent := make([]string, 0, len(serialized)-split+1)
+	recentStart := split
 	if splitSuffix != "" {
 		recent = append(recent, splitSuffix)
+		recentStart = split - 1
 	}
 	recent = append(recent, serialized[split:]...)
-	return &selectResult{head: head, recent: recent, split: split}
+	return &selectResult{head: head, recent: recent, split: split, recentStart: recentStart}
+}
+
+// selectRecentMessages serializes messages and keeps a tail within keepTokens.
+// The retained tail is widened to a whole tool-use block when the budget
+// boundary would otherwise orphan tool results (a `tool` message whose
+// assistant `tool_calls` message was summarized away), which upstreams reject.
+func selectRecentMessages(messages []any, keepTokens int) *selectResult {
+	serialized := make([]string, 0, len(messages))
+	for _, msg := range messages {
+		// Keep one entry per message so budget indices stay aligned with messages.
+		if mm, ok := msg.(map[string]any); ok {
+			serialized = append(serialized, serializeMsg(mm))
+		} else {
+			serialized = append(serialized, "")
+		}
+	}
+	sel := selectRecent(serialized, keepTokens)
+	if sel == nil {
+		return nil
+	}
+	start := sel.recentStart
+	if start < 0 || start >= len(messages) {
+		return sel
+	}
+	for start > 0 && messageRole(messages[start]) == "tool" {
+		start--
+	}
+	if start == sel.recentStart {
+		return sel
+	}
+	sel.head = append([]string(nil), serialized[:start]...)
+	sel.recent = append([]string(nil), serialized[start:]...)
+	sel.split = start
+	sel.recentStart = start
+	return sel
+}
+
+func messageRole(msg any) string {
+	mm, ok := msg.(map[string]any)
+	if !ok {
+		return ""
+	}
+	return strField(mm, "role")
 }
 
 // buildSummaryPrompt 组装摘要提示词（有旧摘要时增量更新）。
@@ -301,7 +350,16 @@ func summaryModelCandidates(preferred string) []string {
 		seen[m] = true
 		out = append(out, m)
 	}
-	if !zenDown {
+	if entries := comboSummaryModels(preferred); len(entries) > 0 {
+		// A combo name is not an upstream model: summarize with its entries. A
+		// zen entry is skipped while zen is in its failover window.
+		for _, m := range entries {
+			if zm, ok := zen.ResolveInfo(m); ok && zen.IsFreeModel(zm) && zenDown {
+				continue
+			}
+			add(m)
+		}
+	} else if !zenDown {
 		add(preferred)
 	}
 	add("free")
@@ -314,6 +372,37 @@ func summaryModelCandidates(preferred string) []string {
 		}
 	}
 	return out
+}
+
+// comboSummaryModels expands a combo name into its enabled entry models, in
+// order. The summary model may be the combo the client asked for (Anthropic
+// context management receives the raw request model), and a combo name cannot
+// be served by any upstream.
+func comboSummaryModels(name string) []string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil
+	}
+	cfg := config.Live()
+	if cfg == nil {
+		return nil
+	}
+	for _, combo := range cfg.Combos {
+		if combo.ID != name && combo.Name != name {
+			continue
+		}
+		out := make([]string, 0, len(combo.Entries))
+		for _, entry := range combo.Entries {
+			if entry.Disabled {
+				continue
+			}
+			if ref := strings.TrimSpace(routing.ComboEntryModelReference(entry)); ref != "" {
+				out = append(out, ref)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 // callSummaryModel routes one summary request: zen free models go through
@@ -558,14 +647,7 @@ func MaybeCompact(params map[string]any, zm domain.Model, sessionID string) Comp
 		return CompactOutcome{}
 	}
 
-	serialized := make([]string, 0, len(messages))
-	for _, msg := range messages {
-		if mm, ok := msg.(map[string]any); ok {
-			serialized = append(serialized, serializeMsg(mm))
-		}
-	}
-
-	sel := selectRecent(serialized, keep)
+	sel := selectRecentMessages(messages, keep)
 	if sel == nil || sel.split <= 0 {
 		return CompactOutcome{}
 	}
@@ -792,7 +874,18 @@ func FallbackTruncate(params map[string]any, zm domain.Model) CompactOutcome {
 		"content": fmt.Sprintf(
 			"[context compaction] Conversation history exceeded the estimated model limit (~%d tokens); older messages were truncated to continue the session.", ctxBudget),
 	})
+	// A backward token scan can stop in the middle of a tool-use block, leaving
+	// a `tool` result without its assistant tool_calls. Drop those leading
+	// orphans; upstreams reject a tool message that does not follow its call.
+	bodyStarted := false
 	for _, k := range kept {
+		role := messageRole(k.msg)
+		if role != "system" && !bodyStarted {
+			if role == "tool" {
+				continue
+			}
+			bodyStarted = true
+		}
 		out = append(out, k.msg)
 	}
 	params["messages"] = out

@@ -2,6 +2,7 @@ package compaction
 
 import (
 	"encoding/json"
+	"routenest/internal/domain"
 	"routenest/internal/zen"
 	"strings"
 	"testing"
@@ -157,6 +158,89 @@ func TestSerializeMsgRoles(t *testing.T) {
 	s = serializeMsg(asst)
 	if !strings.Contains(s, `[Assistant]: doing it`) || !strings.Contains(s, "[Assistant tool call]: edit_file") {
 		t.Errorf("assistant serialize: %q", s)
+	}
+}
+
+// TestSelectRecentMessagesKeepsToolBlockIntact ensures a budget boundary that
+// lands inside a tool-use block widens the retained tail instead of leaving a
+// `tool` result whose assistant tool_calls message was summarized away.
+func TestSelectRecentMessagesKeepsToolBlockIntact(t *testing.T) {
+	messages := []any{
+		map[string]any{"role": "system", "content": "sys"},
+		map[string]any{"role": "user", "content": "start"},
+		map[string]any{
+			"role":    "assistant",
+			"content": "",
+			"tool_calls": []any{map[string]any{
+				"id": "c1", "type": "function",
+				"function": map[string]any{"name": "read_file", "arguments": `{"path":"a.go"}`},
+			}},
+		},
+		map[string]any{"role": "tool", "tool_call_id": "c1", "content": strings.Repeat("x", 1000)},
+	}
+
+	sel := selectRecentMessages(messages, 100)
+	if sel == nil {
+		t.Fatal("expected a selection")
+	}
+	if sel.split != 2 {
+		t.Fatalf("split=%d want 2 (retain assistant tool_calls + tool result)", sel.split)
+	}
+	if messageRole(messages[sel.split]) != "assistant" {
+		t.Fatalf("retained tail starts with %q, want assistant", messageRole(messages[sel.split]))
+	}
+	if !strings.Contains(sel.recent[0], "[Assistant tool call]: read_file") {
+		t.Fatalf("retained tail lost the tool call: %q", sel.recent[0])
+	}
+}
+
+// TestFallbackTruncateDropsOrphanToolResults ensures backward truncation never
+// keeps a `tool` message without its preceding assistant tool_calls.
+func TestFallbackTruncateDropsOrphanToolResults(t *testing.T) {
+	params := map[string]any{"messages": []any{
+		map[string]any{"role": "system", "content": "sys"},
+		map[string]any{
+			"role":    "assistant",
+			"content": "",
+			"tool_calls": []any{map[string]any{
+				"id": "c1", "type": "function",
+				"function": map[string]any{"name": "read_file", "arguments": strings.Repeat("a", 2000)},
+			}},
+		},
+		map[string]any{"role": "tool", "tool_call_id": "c1", "content": strings.Repeat("x", 300)},
+		map[string]any{"role": "user", "content": "continue"},
+	}}
+	out := FallbackTruncate(params, domain.Model{ID: "test", Context: 1000, Output: 100})
+	if !out.Changed {
+		t.Fatal("expected truncation")
+	}
+	msgs, _ := params["messages"].([]any)
+	bodyStarted := false
+	for _, raw := range msgs {
+		role := messageRole(raw)
+		if role == "system" {
+			continue
+		}
+		if !bodyStarted {
+			if role == "tool" {
+				t.Fatalf("truncated history starts with an orphan tool result: %v", msgs)
+			}
+			bodyStarted = true
+		}
+	}
+}
+
+func TestClampCompactTriggerUsesModelWindow(t *testing.T) {
+	// Claude Code's trigger assumes a 200k window; the model only has 128k and
+	// 20k must stay reserved, so compaction must fire by 108k.
+	if got := clampCompactTrigger(200000, 20000, 128000); got != 108000 {
+		t.Fatalf("clamped trigger=%d want 108000", got)
+	}
+	if got := clampCompactTrigger(90000, 20000, 128000); got != 90000 {
+		t.Fatalf("lower client trigger should win, got %d", got)
+	}
+	if got := clampCompactTrigger(200000, 20000, 0); got != 200000 {
+		t.Fatalf("unknown context should leave trigger unchanged, got %d", got)
 	}
 }
 

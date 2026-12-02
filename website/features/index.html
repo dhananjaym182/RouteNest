@@ -157,6 +157,25 @@
       </div>
     </section>
 
+    <section class="feature-section" id="context-savings">
+      <div class="feature-head">
+        <div>
+          <div class="feature-kicker">Context savings</div>
+          <h2>Compress re-sent tool output without a second process</h2>
+          <p class="lede">Long agent sessions resend the same tool output every turn. RouteNest can trim recognizable output in the gateway itself, record the saving, and stay fail-open.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#context-savings">Enable context savings</a></div>
+        </div>
+        <dl class="feature-panels">
+          <div class="feature-panel">
+            <dt>Problem it solves</dt><dd>Diffs, search results, file reads and build logs consume context and cost on every turn, even when most of the text is unchanged boilerplate.</dd>
+            <dt>How RouteNest handles it</dt><dd>An optional in-process compressor recognizes <code>git diff</code>, <code>git status</code>, <code>git log</code>, <code>grep</code>, <code>find</code>, <code>ls</code>, <code>tree</code>, line-numbered file reads and build output. It only changes tool messages, leaves error results byte-for-byte, refuses to grow or empty output, and never blocks a request. Each request log records the engine, bytes before and after, estimated tokens saved and the filters used. Clients can opt out with <code>X-RouteNest-Context-Saver: off</code>.</dd>
+            <dt>Configuration workflow</dt><dd>Open <strong>模型管理 → 路由策略 → 运行调优 → 上下文节省</strong>, set <strong>启用 = 开启</strong>, keep <strong>压缩引擎 = 内置（推荐）</strong> and save. An optional external Headroom engine can be selected for heavier JSON, AST and model-based compression.</dd>
+            <dt>Limitations</dt><dd class="limitation">Only recognized formats compress; arbitrary prose is left alone. Token savings are estimated from byte size, not provider-reported usage. Compression can alter model behavior, so it is off by default and can be bypassed per request.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
     <section class="feature-section" id="security">
       <div class="feature-head">
         <div>

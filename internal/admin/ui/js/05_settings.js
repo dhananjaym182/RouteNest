@@ -419,6 +419,14 @@ function collectTuningPayload() {
     maxRequestBodyBytes: tuningNum('tunMaxBodyMB') * 1048576,
     passthroughHeaders: _('tunPassthrough').value === 'true',
     nonstreamKeepaliveSeconds: tuningNum('tunNonstreamKeepalive'),
+    contextSaver: {
+      enabled: _('tunCtxSaverEnabled') ? _('tunCtxSaverEnabled').value === 'true' : false,
+      engine: (_('tunCtxSaverEngine') && _('tunCtxSaverEngine').value) || 'native',
+      url: ((_('tunCtxSaverURL') && _('tunCtxSaverURL').value) || '').trim(),
+      timeoutMs: tuningNum('tunCtxSaverTimeout'),
+      minBytes: tuningNum('tunCtxSaverMinBytes'),
+      compressUserMessages: _('tunCtxSaverUser') ? _('tunCtxSaverUser').value === 'true' : false,
+    },
     modelAliases: readAliasRows(),
     excludedModels: (_('tunExcluded').value || '').split(',').map(s => s.trim()).filter(Boolean),
     requestErrorRules: readErrorRuleRows(),
@@ -452,6 +460,12 @@ const TUN_FIELD_LABELS = {
   'maxRequestBodyBytes': '请求体上限(MB)',
   'passthroughHeaders': '透传上游响应头',
   'nonstreamKeepaliveSeconds': '非流式占位心跳(秒)',
+  'contextSaver.enabled': '上下文节省',
+  'contextSaver.engine': '压缩引擎',
+  'contextSaver.url': 'Headroom 地址',
+  'contextSaver.timeoutMs': '压缩超时(毫秒)',
+  'contextSaver.minBytes': '最小压缩字节',
+  'contextSaver.compressUserMessages': '压缩用户消息',
   modelAliases: '模型别名',
   excludedModels: '排除模型',
   requestErrorRules: '错误规则',
@@ -486,6 +500,13 @@ async function saveTuning(btn) {
   finally { if (btn) { btn.disabled = false; btn.innerHTML = orig; } }
 }
 
+// 上下文节省：内置引擎不需要 Headroom 地址/超时，切换时只展示相关字段。
+function syncCtxSaverFields() {
+  const external = ((_('tunCtxSaverEngine') && _('tunCtxSaverEngine').value) || 'native') === 'headroom';
+  const headroom = _('tunCtxSaverHeadroomFields'); if (headroom) headroom.hidden = !external;
+  const hint = _('tunCtxSaverNativeHint'); if (hint) hint.hidden = external;
+}
+
 // 用 GET /config 的策略字段回填调优表单；0/缺省显示为占位符（=内置默认）
 function populateTuningFields(c) {
   const num = (id, v) => { const el = _(id); if (el) el.value = v ? String(v) : ''; };
@@ -506,6 +527,14 @@ function populateTuningFields(c) {
   num('tunAffinityTTL', a.ttlSeconds);
   if (_('tunMaxBodyMB')) _('tunMaxBodyMB').value = c.maxRequestBodyBytes ? String(Math.round(c.maxRequestBodyBytes / 1048576)) : '';
   if (_('tunPassthrough')) _('tunPassthrough').value = String(!!c.passthroughHeaders);
+  const cs = c.contextSaver || {};
+  if (_('tunCtxSaverEnabled')) _('tunCtxSaverEnabled').value = String(!!cs.enabled);
+  if (_('tunCtxSaverEngine')) _('tunCtxSaverEngine').value = cs.engine || 'native';
+  if (_('tunCtxSaverURL')) _('tunCtxSaverURL').value = cs.url || '';
+  num('tunCtxSaverTimeout', cs.timeoutMs);
+  num('tunCtxSaverMinBytes', cs.minBytes);
+  if (_('tunCtxSaverUser')) _('tunCtxSaverUser').value = String(!!cs.compressUserMessages);
+  syncCtxSaverFields();
   const aliasBox = _('tunAliasesEditor');
   if (aliasBox) {
     aliasBox.innerHTML = '';

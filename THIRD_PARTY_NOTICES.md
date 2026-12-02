@@ -45,6 +45,22 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## RTK tool-output filters
+
+`internal/contextsaving/native.go` reimplements, in Go, the deterministic
+command-output filters published by RTK (`rtk-ai/rtk`): git diff/status/log,
+grep, find, ls, tree, read-numbered, and build output. Only the format-recognised,
+size-reducing behavior was reproduced; generic deduplication and blind
+truncation were not included.
+
+- Source: https://github.com/rtk-ai/rtk
+- License: Apache-2.0 (the `rtk` CLI and command filters; the separate pipeline
+  engine and proxy daemon are BUSL-1.1 and are not used)
+- Copyright 2026 RTK AI Labs
+
+The Apache License, Version 2.0 text is available at
+https://www.apache.org/licenses/LICENSE-2.0.
+
 ## Provider and tool logos
 
 The 38 images in [`docs/assets/providers/`](docs/assets/providers/) were copied unmodified from the `public/providers/` directory of [9Router](https://github.com/decolua/9router) and are used only in the README to illustrate supported providers and clients.

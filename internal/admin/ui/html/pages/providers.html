@@ -169,6 +169,7 @@
         <div class="field"><label for="ocCompactBuffer">压缩缓冲 Token</label><input type="number" id="ocCompactBuffer" min="0" onchange="saveOcConfig()"></div>
         <div class="field"><label for="ocCompactKeepTokens">尾部保留 Token</label><input type="number" id="ocCompactKeepTokens" min="0" onchange="saveOcConfig()"></div>
         <div class="field"><label for="ocCompactMaxSummary">摘要最大 Token</label><input type="number" id="ocCompactMaxSummary" min="0" onchange="saveOcConfig()"></div>
+        <div class="field"><label for="ocCompactSummaryModel">摘要模型（留空自动选择）</label><input type="text" id="ocCompactSummaryModel" placeholder="例如 cline-free/nemotron-3.5-super-vl" onchange="saveOcConfig()"></div>
       </div>
       <div class="form-actions mt-14">
         <button class="btn btn-primary" onclick="saveOcConfig(this)">保存 OpenCode Zen 配置</button>

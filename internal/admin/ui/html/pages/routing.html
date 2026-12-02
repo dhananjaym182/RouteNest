@@ -85,43 +85,86 @@
 
   <div class="page-subpage" data-subpage="tuning" style="display:none" data-route-write>
   <div class="section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>运行调优</span></div>
-    <div class="section-desc">回退轮次、流式心跳/引导缓冲、会话亲和与请求体上限等运行期开关；留空或 0 表示沿用内置默认。保存后即刻生效（写入运行配置并持久化）。</div>
+    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>回退与冷却</span></div>
+    <div class="section-desc">上游失败后的重试预算、账号轮换上限与冷却窗口。留空或 0 使用内置默认。</div>
     <div class="section-body">
-      <div class="form-group-label">回退与冷却</div>
       <div class="form-row">
-        <div class="field"><label for="tunRetryRounds">最大回退轮次（0=单轮）</label><input type="number" id="tunRetryRounds" min="0" max="100" placeholder="0"></div>
-        <div class="field"><label for="tunRetryCreds">每轮账号上限（0=不限）</label><input type="number" id="tunRetryCreds" min="0" max="10000" placeholder="0"></div>
-        <div class="field"><label for="tunRetryInterval">轮间隔上限(秒)</label><input type="number" id="tunRetryInterval" min="0" max="600" placeholder="0"></div>
-        <div class="field"><label for="tunRetryCooldown">瞬时错误冷却(秒，-1=关闭)</label><input type="number" id="tunRetryCooldown" min="-1" max="3600" placeholder="0"></div>
-        <div class="field"><label for="tunRetryFailover">故障转移模型上限（0=内置3）</label><input type="number" id="tunRetryFailover" min="0" max="100" placeholder="0"></div>
+        <div class="field"><label for="tunRetryRounds">最大回退轮次</label><input type="number" id="tunRetryRounds" min="0" max="100" placeholder="0 = 单轮"></div>
+        <div class="field"><label for="tunRetryCreds">每轮账号上限</label><input type="number" id="tunRetryCreds" min="0" max="10000" placeholder="0 = 不限"></div>
+        <div class="field"><label for="tunRetryInterval">轮间最大等待（秒）</label><input type="number" id="tunRetryInterval" min="0" max="600" placeholder="0 = 不等待"></div>
       </div>
-      <div class="form-group-label">流式与心跳</div>
       <div class="form-row">
-        <div class="field"><label for="tunKeepalive">SSE 心跳间隔(秒，0=15，-1=关闭)</label><input type="number" id="tunKeepalive" min="-1" max="3600" placeholder="0"></div>
-        <div class="field"><label for="tunBootstrapRetries">首包前重试次数（0=1）</label><input type="number" id="tunBootstrapRetries" min="0" max="5" placeholder="0"></div>
-        <div class="field"><label for="tunFirstContentTimeout">首内容超时(秒，0=关闭)</label><input type="number" id="tunFirstContentTimeout" min="0" max="600" placeholder="0"></div>
-        <div class="field"><label for="tunNonstreamKeepalive">非流式占位心跳(秒，0=关闭)</label><input type="number" id="tunNonstreamKeepalive" min="0" max="300" placeholder="0"></div>
+        <div class="field"><label for="tunRetryCooldown">瞬时错误冷却（秒）</label><input type="number" id="tunRetryCooldown" min="-1" max="3600" placeholder="0 = 默认；-1 = 关闭"></div>
+        <div class="field"><label for="tunRetryFailover">故障转移模型上限</label><input type="number" id="tunRetryFailover" min="0" max="100" placeholder="0 = 内置 3"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg><span>流式与会话</span></div>
+    <div class="section-desc">首包前重试、SSE 心跳、静默期占位与账号亲和。修改后对新请求生效。</div>
+    <div class="section-body">
+      <div class="form-row">
+        <div class="field"><label for="tunKeepalive">SSE 心跳间隔（秒）</label><input type="number" id="tunKeepalive" min="-1" max="3600" placeholder="0 = 15；-1 = 关闭"></div>
+        <div class="field"><label for="tunBootstrapRetries">首包前重试次数</label><input type="number" id="tunBootstrapRetries" min="0" max="5" placeholder="0 = 1"></div>
+        <div class="field"><label for="tunFirstContentTimeout">首内容超时（秒）</label><input type="number" id="tunFirstContentTimeout" min="0" max="600" placeholder="0 = 关闭"></div>
+        <div class="field"><label for="tunNonstreamKeepalive">非流式占位心跳（秒）</label><input type="number" id="tunNonstreamKeepalive" min="0" max="300" placeholder="0 = 关闭"></div>
       </div>
       <div class="form-row">
         <div class="field"><label for="tunSuppressKeepalive">首 token 前抑制心跳</label>
           <select id="tunSuppressKeepalive"><option value="false">关闭（静默期发心跳）</option><option value="true">开启（严格引导缓冲）</option></select>
         </div>
-        <div class="field"><label for="tunAffinityEnabled">会话亲和（同一对话绑定账号）</label>
-          <select id="tunAffinityEnabled"><option value="false">关闭</option><option value="true">开启</option></select>
+        <div class="field"><label for="tunAffinityEnabled">会话亲和</label>
+          <select id="tunAffinityEnabled"><option value="false">关闭</option><option value="true">开启（同一对话绑定账号）</option></select>
         </div>
-        <div class="field"><label for="tunAffinityTTL">亲和绑定 TTL(秒)</label><input type="number" id="tunAffinityTTL" min="60" max="604800" placeholder="3600"></div>
+        <div class="field"><label for="tunAffinityTTL">亲和绑定 TTL（秒）</label><input type="number" id="tunAffinityTTL" min="60" max="604800" placeholder="3600"></div>
       </div>
-      <div class="form-group-label">请求体与响应头</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg><span>请求体与响应头</span></div>
+    <div class="section-desc">入站请求大小上限与安全响应头透传。</div>
+    <div class="section-body">
       <div class="form-row">
-        <div class="field"><label for="tunMaxBodyMB">请求体上限(MB，0=不限)</label><input type="number" id="tunMaxBodyMB" min="0" max="4096" placeholder="0"></div>
-        <div class="field"><label for="tunPassthrough">透传上游响应头（安全白名单外剔除）</label>
-          <select id="tunPassthrough"><option value="false">关闭</option><option value="true">开启</option></select>
+        <div class="field"><label for="tunMaxBodyMB">请求体上限（MB）</label><input type="number" id="tunMaxBodyMB" min="0" max="4096" placeholder="0 = 不限"></div>
+        <div class="field"><label for="tunPassthrough">透传上游响应头</label>
+          <select id="tunPassthrough"><option value="false">关闭</option><option value="true">开启（安全白名单外剔除）</option></select>
         </div>
       </div>
-      <div class="form-group-label">模型别名 / 排除 / 错误规则</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6H4zM14 4h6v6h-6z"/><path d="M14 10l6 6M10 14L4 4"/></svg><span>上下文节省</span></div>
+    <div class="section-desc">在请求发出前压缩工具输出，并在请求日志记录节省。内置引擎无需额外进程。</div>
+    <div class="section-body">
+      <div class="form-row">
+        <div class="field"><label for="tunCtxSaverEnabled">启用</label>
+          <select id="tunCtxSaverEnabled"><option value="false">关闭</option><option value="true">开启</option></select>
+        </div>
+        <div class="field"><label for="tunCtxSaverEngine">压缩引擎</label>
+          <select id="tunCtxSaverEngine" onchange="syncCtxSaverFields()"><option value="native">内置（推荐）</option><option value="headroom">Headroom（外部服务）</option></select>
+        </div>
+        <div class="field"><label for="tunCtxSaverMinBytes">最小压缩字节</label><input type="number" id="tunCtxSaverMinBytes" min="0" max="10485760" placeholder="500"></div>
+        <div class="field"><label for="tunCtxSaverUser">压缩用户消息</label>
+          <select id="tunCtxSaverUser"><option value="false">关闭（推荐）</option><option value="true">开启</option></select>
+        </div>
+      </div>
+      <div id="tunCtxSaverNativeHint" class="field-hint">内置过滤器：git diff / status / log · grep · find · ls · tree · read-numbered · 构建输出。只压缩工具输出，错误结果原样保留。</div>
+      <div id="tunCtxSaverHeadroomFields" class="form-row" hidden>
+        <div class="field"><label for="tunCtxSaverURL">Headroom 地址</label><input type="text" id="tunCtxSaverURL" placeholder="http://127.0.0.1:8787"></div>
+        <div class="field"><label for="tunCtxSaverTimeout">请求超时（毫秒）</label><input type="number" id="tunCtxSaverTimeout" min="100" max="30000" placeholder="3000"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg><span>模型策略</span></div>
+    <div class="section-desc">别名重写、错误规则与全局排除。非法规则会整次拒绝保存，不会部分生效。</div>
+    <div class="section-body">
       <div class="field">
-        <label>模型别名（请求名 -> 实际模型，可选限定 Provider）</label>
+        <label>模型别名（请求名 → 实际模型，可选限定 Provider）</label>
         <div id="tunAliasesEditor" class="structured-editor"></div>
         <div class="se-foot"><button type="button" class="btn btn-sm" onclick="addAliasRow()">+ 添加别名</button><span id="aliasDupWarn" class="se-warn" hidden></span></div>
       </div>
@@ -131,7 +174,7 @@
         <div class="se-foot"><button type="button" class="btn btn-sm" onclick="addErrorRuleRow()">+ 添加规则</button></div>
       </div>
       <div class="field">
-        <label for="tunExcluded">排除模型（逗号分隔，支持 * 通配；对全部来源生效）</label>
+        <label for="tunExcluded">排除模型（逗号分隔，支持 * 通配，对全部来源生效）</label>
         <input type="text" id="tunExcluded" placeholder="gpt-4-*, *-preview" class="mono-plain" oninput="updateExcludedMatchCounts()">
         <div class="se-foot">
           <button type="button" class="btn btn-sm" onclick="toggleExcludedPicker()" id="excludedPickerBtn">选择模型</button>
@@ -143,15 +186,19 @@
         </div>
       </div>
       <datalist id="modelIdList"></datalist>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-body">
       <div class="form-actions">
         <button class="btn btn-primary" onclick="saveTuning(this)">保存调优参数</button>
-        <span class="hint-sm">非法别名/规则会整次拒绝并提示，不会部分生效</span>
+        <span class="hint-sm">留空或 0 表示沿用内置默认；保存后即刻生效并持久化。</span>
         <span id="tunSaveResult" class="ml-8" aria-live="polite"></span>
       </div>
     </div>
   </div>
   </div>
-
 
   <div class="page-subpage" data-subpage="inspect" style="display:none">
   <div class="section route-inspector" id="routeInspectorSection">

@@ -65,19 +65,19 @@ type RequestLog struct {
 	ConnectionID    string `json:"connectionId,omitempty"`
 	ConnectionEmail string `json:"connectionEmail,omitempty"`
 	// Model is the effective model; RequestedModel keeps the original combo ID.
-	Model          string  `json:"model"`
-	Stream         bool    `json:"stream"`
-	InputTokens    int64   `json:"inputTokens"`
-	OutputTokens   int64   `json:"outputTokens"`
-	CachedTokens   int64   `json:"cachedTokens"`
-	TotalTokens    int64   `json:"totalTokens"`
-	UsageAvailable bool    `json:"usageAvailable"`
-	DurationMs     int64   `json:"durationMs"`
-	TTFTMs         int64   `json:"ttftMs"`
-	OutputTPS      float64 `json:"outputTokensPerSecond"`
-	Completed        bool             `json:"completed"`
-	Error            string           `json:"error,omitempty"`
-	SemanticOutcome  SemanticOutcome  `json:"semanticOutcome,omitempty"`
+	Model           string          `json:"model"`
+	Stream          bool            `json:"stream"`
+	InputTokens     int64           `json:"inputTokens"`
+	OutputTokens    int64           `json:"outputTokens"`
+	CachedTokens    int64           `json:"cachedTokens"`
+	TotalTokens     int64           `json:"totalTokens"`
+	UsageAvailable  bool            `json:"usageAvailable"`
+	DurationMs      int64           `json:"durationMs"`
+	TTFTMs          int64           `json:"ttftMs"`
+	OutputTPS       float64         `json:"outputTokensPerSecond"`
+	Completed       bool            `json:"completed"`
+	Error           string          `json:"error,omitempty"`
+	SemanticOutcome SemanticOutcome `json:"semanticOutcome,omitempty"`
 	// Combo attribution fields.
 	RequestedModel    string                `json:"requestedModel,omitempty"`
 	ComboID           string                `json:"comboId,omitempty"`
@@ -89,4 +89,19 @@ type RequestLog struct {
 	// ToolNames maps shortened Cline tool names back to originals. It is
 	// intentionally excluded from JSON, matching the former unexported field.
 	ToolNames map[string]string `json:"-"`
+	// ContextSaver records the optional outbound compression outcome so savings
+	// are attributable per request, model and provider.
+	ContextSaver *ContextSaverReceipt `json:"contextSaver,omitempty"`
+}
+
+// ContextSaverReceipt is the persisted form of one compression attempt.
+type ContextSaverReceipt struct {
+	Engine               string   `json:"engine,omitempty"`
+	BytesBefore          int64    `json:"bytesBefore,omitempty"`
+	BytesAfter           int64    `json:"bytesAfter,omitempty"`
+	EstimatedTokensSaved int64    `json:"estimatedTokensSaved,omitempty"`
+	MessagesCompressed   int      `json:"messagesCompressed,omitempty"`
+	Filters              []string `json:"filters,omitempty"`
+	Skipped              string   `json:"skipped,omitempty"`
+	Error                string   `json:"error,omitempty"`
 }

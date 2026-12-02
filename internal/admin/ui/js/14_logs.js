@@ -489,6 +489,20 @@ function openLogDetail(idx) {
   ];
   html += logDetailSection(t('用量'), logDetailGrid(usageRows));
 
+  // 4b) 上下文节省：仅当请求实际触发压缩或失败时记录。
+  if (l.contextSaver) {
+    const cs = l.contextSaver;
+    const rows = [];
+    if (cs.engine) rows.push([t('引擎'), cs.engine]);
+    if (cs.bytesBefore) rows.push([t('字节'), String(cs.bytesBefore) + ' → ' + String(cs.bytesAfter || 0)]);
+    if (cs.estimatedTokensSaved) rows.push([t('预计节省 Token'), formatTokenCount(cs.estimatedTokensSaved)]);
+    if (cs.messagesCompressed) rows.push([t('压缩消息数'), String(cs.messagesCompressed)]);
+    if (Array.isArray(cs.filters) && cs.filters.length) rows.push([t('过滤器'), cs.filters.join(', ')]);
+    if (cs.skipped) rows.push([t('跳过'), cs.skipped]);
+    if (cs.error) rows.push([t('错误'), cs.error]);
+    if (rows.length) html += logDetailSection(t('上下文节省'), logDetailGrid(rows));
+  }
+
   // 5) 原始 JSON：保持既有 pre 块与复制 JSON 按钮。
   html += logDetailSection(t('原始 JSON'), '<pre class="log-detail-json">' + esc(JSON.stringify(l, null, 2)) + '</pre>');
 

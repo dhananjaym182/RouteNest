@@ -35,7 +35,7 @@ RouteNest is a self-hosted AI gateway written in Go. Point your coding agents an
 
 ## Contents
 
-[First public preview](#first-public-preview) · [Why RouteNest](#why-routenest) · [Highlights](#highlights) · [Light on resources](#light-on-resources) · [Works with](#works-with) · [Supported providers](#supported-providers) · [Quick start](#quick-start) · [Connect a client](#connect-a-client) · [How routing works](#how-routing-works) · [Admin console](#admin-console) · [Security](#security) · [Accounts and upstreams](#accounts-and-upstreams) · [Provider coverage](#provider-coverage) · [Model discovery](#model-discovery) · [Egress proxies](#egress-proxies) · [Data and upgrades](#data-and-upgrades) · [Build from source](#build-from-source) · [CI validation](#ci-validation) · [Project layout](#project-layout) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license-and-notices)
+[First public preview](#first-public-preview) · [Why RouteNest](#why-routenest) · [Highlights](#highlights) · [Light on resources](#light-on-resources) · [Works with](#works-with) · [Supported providers](#supported-providers) · [Quick start](#quick-start) · [Connect a client](#connect-a-client) · [How routing works](#how-routing-works) · [Context savings](#context-savings) · [Admin console](#admin-console) · [Security](#security) · [Accounts and upstreams](#accounts-and-upstreams) · [Provider coverage](#provider-coverage) · [Model discovery](#model-discovery) · [Egress proxies](#egress-proxies) · [Data and upgrades](#data-and-upgrades) · [Build from source](#build-from-source) · [CI validation](#ci-validation) · [Project layout](#project-layout) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license-and-notices)
 
 ## Why RouteNest
 
@@ -49,6 +49,7 @@ AI coding tools want one stable endpoint, while the services behind them rate-li
 | You can't tell which model is really free | Models are classified free or paid from visible signals, such as zero pricing, an upstream free flag or a `-free` ID, and each classification shows its evidence. |
 | Provider model lists change without notice | Syncs queue new models for your approval and flag delisted ones, and removing a model also cleans up the combos and routes that referenced it. |
 | A long Claude Code session hits the context limit | RouteNest honours the `context_management` edits Claude Code sends and summarises older turns on the server. |
+| Large tool output burns the context window | Optional context savings compresses recognizable tool output in-process, keeps error traces byte-for-byte, and records the saving in Request Logs. |
 | You are not sure why a request went where it did | **Route check** shows the configuration behind a model, and **Request Logs** record every attempt, with latency, tokens and upstream. |
 | You must expose an admin panel | There is no default password. Setup is one-time, access is role-based, and sign-in supports OIDC and SAML. A recovery code is issued at setup. |
 
@@ -72,6 +73,7 @@ AI coding tools want one stable endpoint, while the services behind them rate-li
 - **Routing you can read.** Account pools, ordered combos, a global fallback chain, aliases, optional session affinity, and a read-only Route check.
 - **Free-first, never a cost promise.** An optional free-only mode filters on RouteNest's classification. See [Model discovery](#model-discovery) for what that does and does not guarantee.
 - **Limits you control.** Per-provider daily, per-minute and token limits, with cooldowns visible under **Usage & Quotas**.
+- **Context savings you can audit.** An opt-in, in-process compressor trims re-sent tool output before dispatch and records bytes and estimated tokens saved on every request. No second process is required.
 - **Per-provider networking.** A default egress proxy pool with failover, a separate pool for Zen, and a per-provider override.
 - **A full admin console.** Thirteen pages, English and Chinese, light and dark, with a Quick Start page that builds client examples from your running instance.
 - **Administrator access controls.** One-time setup, role-based access, OIDC and SAML, revocable trusted desktop devices, an audit journal, and a recovery code.
@@ -107,7 +109,7 @@ For context, here is what two similar gateways document that they need, taken fr
 | Direct npm dependencies | none | 30 | 105 |
 | Building from source | `go build` | README suggests a temporary 2 GB swap file before `npm run build` | `npm` build |
 
-Both of those projects offer features RouteNest does not, such as token compression and a much larger provider catalog. RouteNest's aim is a small footprint with a strong security model.
+Both offer a much larger provider catalog, and 9Router ships broader command filters plus optional model-based compression. RouteNest now ships a narrower, deterministic in-process compressor and prioritises a small footprint with a strong security model.
 
 ## Works with
 
@@ -340,6 +342,27 @@ Known limitations:
 **Routing policy.** The global fallback chain, account rotation strategy, default model, model aliases and optional session affinity live under **Routing → Routing Policy**.
 
 **Route check.** **Routing → Route check** shows the configuration behind a model: its candidates, fallback configuration and the most recent stored request. It reads existing configuration and stored records only. It does not predict or guarantee where a future request will go.
+
+## Context savings
+
+Long agent sessions re-send tool output on every turn. RouteNest can compress that output before the request leaves the gateway, using a compressor built into the same Go binary. No sidecar, second port or external service is required.
+
+**Enable it.** Open the admin console, go to **模型管理 → 路由策略 → 运行调优**, find **上下文节省**, set **启用 = 开启**, leave **压缩引擎 = 内置（推荐）**, and click **保存调优参数**. The setting applies immediately and persists. It is off by default.
+
+**What it compresses.** Only tool messages, and only when a filter recognizes the format:
+
+- `git diff`, `git status`, `git log`
+- `grep`, `find`, `ls`, `tree`
+- line-numbered file reads (head and tail retained with an explicit truncation marker)
+- build output (errors, warnings and the summary are kept; progress lines collapse)
+
+Error-looking tool results are left byte-for-byte unchanged. A filtered result must be non-empty and at least 16 bytes smaller; otherwise the original text is kept.
+
+**What you can see.** Request Logs carry a **Context savings** section for every request that compressed, with the engine, bytes before and after, estimated tokens saved, compressed message count and the filter names. The token figure is an estimate from byte size, not a provider count.
+
+**Opt out per request.** Send `X-RouteNest-Context-Saver: off` to skip compression for one request.
+
+**Optional external engine.** Set **压缩引擎 = Headroom** and provide a local Headroom URL if you want its JSON, AST and model-based compressors instead. The built-in engine remains the default and needs nothing extra. The compressor is fail-open: an unreachable external engine leaves the request unchanged.
 
 ## Admin console
 

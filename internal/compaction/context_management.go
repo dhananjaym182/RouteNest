@@ -306,20 +306,7 @@ func runCompaction(ctx context.Context, model string, openAIReq map[string]any, 
 		return "skipped", "", false
 	}
 
-	// Trigger threshold.
-	trigger := cmDefaultCompactTrigger
-	if edit.Trigger != nil && edit.Trigger.Type == "input_tokens" && edit.Trigger.Value > 0 {
-		trigger = edit.Trigger.Value
-	}
-
-	est := estimateRequestTokens(openAIReq)
-	if est < trigger {
-		return "not_triggered", "", false
-	}
-
 	// Context window + buffer.
-	context := 200000
-	buffer := 20000
 	keep := 8000
 	maxSum := defaultSummaryOut
 	if cfg.Compaction.KeepTokens > 0 {
@@ -328,21 +315,38 @@ func runCompaction(ctx context.Context, model string, openAIReq map[string]any, 
 	if cfg.Compaction.MaxSummary > 0 {
 		maxSum = cfg.Compaction.MaxSummary
 	}
-	if cfg.Compaction.Buffer > 0 {
-		buffer = cfg.Compaction.Buffer
+	buffer := cfg.Compaction.Buffer
+	if buffer <= 0 {
+		buffer = 20000
 	}
+	zm := modelForCM(model)
+	context := EffectiveCompactContext(zm)
 
-	// model context window if known? zm not available here for CM path; use default.
-	// Try to honor zm via zen.ResolveInfo? keep simple: default 200k.
+	// Trigger threshold. The client's trigger is a hint: a request cannot be
+	// compacted after it has already exceeded the model's real window, so clamp
+	// the threshold to context - buffer. Claude Code derives its trigger from
+	// the model window it assumes (often 200k), which never fired for the
+	// smaller free/provider windows this proxy serves and let the request reach
+	// the upstream un-compacted.
+	trigger := cmDefaultCompactTrigger
+	if edit.Trigger != nil && edit.Trigger.Type == "input_tokens" && edit.Trigger.Value > 0 {
+		trigger = edit.Trigger.Value
+	}
+	trigger = clampCompactTrigger(trigger, buffer, context)
+
+	est := estimateRequestTokens(openAIReq)
+	if est < trigger {
+		return "not_triggered", "", false
+	}
 
 	// Prior compaction block / summary detection.
 	previousSummary := findExistingSummary(messages, len(messages))
 	// Also detect Anthropic compaction block in raw req messages (converted already to system summary).
 
-	sel := selectRecent(toSerialized(messages), keep)
+	sel := selectRecentMessages(messages, keep)
 	if sel == nil || sel.split <= 0 {
 		// nothing to compact (too few messages) -> fallback truncate
-		outcome := FallbackTruncate(openAIReq, modelForCM(model))
+		outcome := FallbackTruncate(openAIReq, zm)
 		if outcome.Changed {
 			return "truncated", "", edit.PauseAfterCompact
 		}
@@ -376,7 +380,7 @@ func runCompaction(ctx context.Context, model string, openAIReq map[string]any, 
 	summary, err := generateSummary(summaryModel, prompt, maxSum)
 	if err != nil {
 		log.Printf("  cm: summary generation failed (%v), falling back to truncation", err)
-		outcome := FallbackTruncate(openAIReq, modelForCM(model))
+		outcome := FallbackTruncate(openAIReq, zm)
 		if outcome.Changed {
 			return "truncated", "", edit.PauseAfterCompact
 		}
@@ -384,14 +388,24 @@ func runCompaction(ctx context.Context, model string, openAIReq map[string]any, 
 	}
 	summary = strings.TrimSpace(summary)
 	if summary == "" {
-		outcome := FallbackTruncate(openAIReq, modelForCM(model))
+		outcome := FallbackTruncate(openAIReq, zm)
 		if outcome.Changed {
 			return "truncated", "", edit.PauseAfterCompact
 		}
 		return "skipped", "", false
 	}
+	if edit.Instructions != nil {
+		if instructions := strings.TrimSpace(*edit.Instructions); instructions != "" {
+			summary = instructions + "\n\n" + summary
+		}
+	}
 
 	// Build compacted messages: system msgs + summary system + recent tail.
+	// The upstream speaks OpenAI Chat Completions, so the summary must be a
+	// system message. An Anthropic `compaction` content block here is rejected
+	// by OpenAI-shaped upstreams (this used to make post-compaction requests
+	// fail with a 400). The client-facing compaction block is emitted on the
+	// response side by ApplyCMToResponse / the stream, not sent upstream.
 	var newMsgs []any
 	for _, msg := range messages {
 		if mm, ok := msg.(map[string]any); ok && strField(mm, "role") == "system" {
@@ -399,41 +413,27 @@ func runCompaction(ctx context.Context, model string, openAIReq map[string]any, 
 		}
 	}
 	newMsgs = append(newMsgs, map[string]any{
-		"role":    "assistant",
-		"content": []any{map[string]any{"type": "compaction", "content": summary}},
+		"role":    "system",
+		"content": "[Conversation Summary]\n" + summary,
 	})
-	// keep recent tail
 	newMsgs = append(newMsgs, messages[sel.split:]...)
 
 	openAIReq["messages"] = newMsgs
 	paused = edit.PauseAfterCompact
-	// instructions: if provided, could prepend; keep simple - store in summary? We'll prepend to summary text.
-	if edit.Instructions != nil && strings.TrimSpace(*edit.Instructions) != "" {
-		summary = *edit.Instructions + "\n\n" + summary
-		// update the compaction block content
-		if len(newMsgs) > 0 {
-			if mm, ok := newMsgs[len(newMsgs)-len(messages[sel.split:])-1].(map[string]any); ok {
-				if c, ok := mm["content"].([]any); ok && len(c) > 0 {
-					if cb, ok := c[0].(map[string]any); ok {
-						cb["content"] = summary
-					}
-				}
-			}
-		}
-	}
-	_ = buffer
-	_ = context
 	return "compacted", summary, paused
 }
 
-func toSerialized(messages []any) []string {
-	out := make([]string, 0, len(messages))
-	for _, msg := range messages {
-		if mm, ok := msg.(map[string]any); ok {
-			out = append(out, serializeMsg(mm))
-		}
+// clampCompactTrigger keeps a client-requested trigger below the real context
+// window minus the reserved buffer. A trigger above the window can never fire
+// before the upstream rejects the request.
+func clampCompactTrigger(trigger, buffer, context int) int {
+	if context <= 0 || buffer < 0 {
+		return trigger
 	}
-	return out
+	if limit := context - buffer; limit > 0 && trigger > limit {
+		return limit
+	}
+	return trigger
 }
 
 func modelForCM(model string) domain.Model {

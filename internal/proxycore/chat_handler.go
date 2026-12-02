@@ -133,6 +133,7 @@ func newChatCompletionsHandler() http.HandlerFunc {
 		}
 
 		sessionID := compaction.RequestSessionID(params, r.Header)
+		applyContextSaverBypass(r, params)
 		call, err := startUnifiedDispatch(r.Context(), params, isStream, "chat", sessionID, &reqLog)
 			if err != nil {
 				log.Printf("  api error: %v", err)

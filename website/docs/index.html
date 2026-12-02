@@ -71,6 +71,7 @@
         <a href="#providers">Connecting providers</a>
         <a href="#models">Configuring models</a>
         <a href="#routing">Routing policies</a>
+        <a href="#context-savings">Context savings</a>
         <a href="#client-config">Client configuration</a>
         <a href="#security">Administrator security</a>
         <a href="#troubleshooting">Troubleshooting</a>
@@ -218,6 +219,18 @@ docker compose down</code></pre>
         <p>A combo is a named, ordered list of models. Its order is authoritative: unhealthy entries are skipped, not reordered. The editor tracks unsaved changes, validates before saving and previews what changed. Emergency fallback to the global free chain is opt-in and labelled in the console.</p>
         <h3>Aliases, affinity and Route check</h3>
         <p>The global fallback chain, rotation strategy, default model, aliases and optional session affinity live under <strong>Routing → Routing Policy</strong>. <strong>Route check</strong> shows the configuration behind a model: candidates, fallback configuration and the most recent stored request. It reads existing records only and does not predict where a future request will go.</p>
+      </section>
+
+      <section id="context-savings">
+        <h2>Context savings</h2>
+        <p>RouteNest can compress known tool output before a request leaves the gateway, using a compressor built into the same binary. No second process, port or external service is required. It is off by default.</p>
+        <h3>Enable it</h3>
+        <p>Open <strong>模型管理 → 路由策略 → 运行调优</strong>, find <strong>上下文节省</strong>, set <strong>启用 = 开启</strong>, leave <strong>压缩引擎 = 内置（推荐）</strong> and click <strong>保存调优参数</strong>. The setting applies immediately and persists.</p>
+        <h3>What it does</h3>
+        <p>Only tool messages are compressed, and only when a filter recognizes the format: <code>git diff</code>, <code>git status</code>, <code>git log</code>, <code>grep</code>, <code>find</code>, <code>ls</code>, <code>tree</code>, line-numbered file reads, and build output. Error-looking results are preserved byte-for-byte. A filtered result must be non-empty and at least 16 bytes smaller, otherwise the original is kept.</p>
+        <h3>Verify and bypass</h3>
+        <p>Request Logs include a <strong>Context savings</strong> section with the engine, bytes before and after, estimated tokens saved, compressed message count and filter names. The token figure is an estimate from byte size, not a provider count. Send <code>X-RouteNest-Context-Saver: off</code> to skip compression for one request.</p>
+        <p>If you prefer heavier JSON, AST and model-based compression, select the optional <strong>Headroom</strong> engine and provide a local Headroom URL. The compressor is fail-open: an unreachable engine leaves the request unchanged.</p>
       </section>
 
       <section id="client-config">

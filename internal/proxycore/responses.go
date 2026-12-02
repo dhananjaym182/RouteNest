@@ -277,6 +277,7 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	chatModel, _ := chat["model"].(string)
 
 	sessionID := compaction.RequestSessionID(chat, r.Header)
+	applyContextSaverBypass(r, chat)
 	call, err := startUnifiedDispatch(r.Context(), chat, isStream, "responses", sessionID, &reqLog)
 	if err != nil {
 		log.Printf("  responses api error: %v", err)

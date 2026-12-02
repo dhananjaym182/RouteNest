@@ -357,3 +357,25 @@ func TestConfigUpdateRejectsInvalidJSON(t *testing.T) {
 		t.Fatalf("error = %q", resp.Error)
 	}
 }
+
+func TestConfigUpdateValidatesContextSaver(t *testing.T) {
+	h, f := newConfigHandler()
+
+	rec := httptest.NewRecorder()
+	h.Update(rec, httptest.NewRequest(http.MethodPost, "/admin/api/config", strings.NewReader(`{"contextSaver":{"enabled":true,"engine":"headroom","url":"ftp://bad"}}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid URL status = %d, want 400 (%s)", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	h.Update(rec, httptest.NewRequest(http.MethodPost, "/admin/api/config", strings.NewReader(`{"contextSaver":{"enabled":true,"url":"http://127.0.0.1:8787","minBytes":1024}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (%s)", rec.Code, rec.Body.String())
+	}
+	if !f.cfg.ContextSaver.Enabled || f.cfg.ContextSaver.URL != "http://127.0.0.1:8787" {
+		t.Fatalf("context saver = %+v", f.cfg.ContextSaver)
+	}
+	if f.cfg.ContextSaver.MinBytes != 1024 || f.cfg.ContextSaver.TimeoutMs != 3000 || f.cfg.ContextSaver.Engine != "native" {
+		t.Fatalf("normalized context saver = %+v", f.cfg.ContextSaver)
+	}
+}

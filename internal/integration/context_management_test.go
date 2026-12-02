@@ -199,6 +199,72 @@ func TestContextManagementCompactionNonPaused(t *testing.T) {
 	}
 }
 
+// TestContextManagementCompactionUpstreamIsOpenAIShaped guards the regression
+// where the polyfill inserted an Anthropic `compaction` content block into the
+// OpenAI-shaped upstream request, which real upstreams reject, so the request
+// that follows a successful compaction returned 400.
+func TestContextManagementCompactionUpstreamIsOpenAIShaped(t *testing.T) {
+	baseURL := protocolTestServer(t)
+	cmInstallPool(t)
+	cmSetZenCompact(t)
+
+	var bodies []string
+	rt := freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
+		b, _ := io.ReadAll(req.Body)
+		req.Body = io.NopCloser(strings.NewReader(string(b)))
+		bodies = append(bodies, string(b))
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"id":"x","object":"chat.completion","model":"free","choices":[{"index":0,"message":{"role":"assistant","content":"SUMMARY-OK"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":1}}`)),
+			Request:    req,
+		}, nil
+	})
+	oldTransport := egress.Client.Transport
+	egress.Client.Transport = rt
+	zen.TransportMu.Lock()
+	oldZenClient := zen.HTTPClient
+	zen.HTTPClient = &http.Client{Transport: rt}
+	zen.TransportMu.Unlock()
+	t.Cleanup(func() {
+		egress.Client.Transport = oldTransport
+		zen.TransportMu.Lock()
+		zen.HTTPClient = oldZenClient
+		zen.TransportMu.Unlock()
+	})
+
+	payload := `{"model":"free","max_tokens":64,"stream":false,"messages":[{"role":"user","content":"hello world this is a long message to trigger compaction"},{"role":"assistant","content":"ok noted"}],"context_management":{"edits":[{"type":"compact_20260112","trigger":{"type":"input_tokens","value":1}}]}}`
+	req, _ := http.NewRequest(http.MethodPost, baseURL+"/v1/messages", strings.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-api-key", "test")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("status=%d body=%s", resp.StatusCode, string(b))
+	}
+	respBody, _ := io.ReadAll(resp.Body)
+
+	summaryForwarded := false
+	for _, b := range bodies {
+		if strings.Contains(b, `"type":"compaction"`) || strings.Contains(b, `"type": "compaction"`) {
+			t.Fatalf("upstream request contains an Anthropic compaction block: %s", b)
+		}
+		if strings.Contains(b, "[Conversation Summary]") {
+			summaryForwarded = true
+		}
+	}
+	if !summaryForwarded {
+		t.Fatalf("compacted upstream request does not carry the summary as a system message: %v", bodies)
+	}
+	if !strings.Contains(string(respBody), "compaction") {
+		t.Fatalf("client response missing compaction block: %s", respBody)
+	}
+}
+
 func TestContextManagementClearToolUses(t *testing.T) {
 	baseURL := protocolTestServer(t)
 	cmInstallPool(t)

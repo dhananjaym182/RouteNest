@@ -183,6 +183,7 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sessionID := compaction.RequestSessionID(map[string]any{"session_id": r.Header.Get("x-opencode-session")}, nil)
+	applyContextSaverBypass(r, openAIReq)
 	call, err := startUnifiedDispatch(r.Context(), openAIReq, req.Stream, "anthropic", sessionID, &reqLog)
 	if err != nil {
 		status, errorType := anthropicDispatchError(req.Model, err)

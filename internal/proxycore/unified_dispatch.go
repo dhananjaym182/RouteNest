@@ -9,6 +9,7 @@ import (
 	"routenest/internal/combos"
 	"routenest/internal/compaction"
 	"routenest/internal/config"
+	"routenest/internal/contextsaving"
 	"routenest/internal/dispatch"
 	"routenest/internal/domain"
 	"routenest/internal/providers"
@@ -208,6 +209,37 @@ func shadowCompare(diagnostics routing.PlanDiagnostics, result dispatch.Result) 
 func startUnifiedDispatch(ctx context.Context, params map[string]any, stream bool, protocol, sessionID string, reqLog *domain.RequestLog) (*unifiedDispatchCall, error) {
 	model, _ := params["model"].(string)
 	cfg := liveConfig()
+	// Compress re-sent tool output before compaction estimates the request, so
+	// both the compaction budget and the upstream body see the smaller payload.
+	// Headroom keys tokenizers on the model; a combo name is not a model, so use
+	// the combo's narrowest real entry when one exists.
+	headroomModel := model
+	if combo, ok := combos.FindCombo(model); ok {
+		if resolved := combos.CompactionModel(combo); resolved.ID != "" {
+			headroomModel = resolved.ID
+		}
+	}
+	receipt := contextsaving.CompressParams(ctx, cfg.ContextSaver, headroomModel, params)
+	if reqLog != nil {
+		if receipt.Applied || receipt.Error != "" {
+			reqLog.ContextSaver = &domain.ContextSaverReceipt{
+				Engine:               receipt.Engine,
+				BytesBefore:          receipt.BytesBefore,
+				BytesAfter:           receipt.BytesAfter,
+				EstimatedTokensSaved: receipt.EstimatedTokensSaved,
+				MessagesCompressed:   receipt.MessagesCompressed,
+				Filters:              receipt.Filters,
+				Skipped:              receipt.Skipped,
+				Error:                receipt.Error,
+			}
+		}
+	}
+	if receipt.Applied {
+		log.Printf("  %s context saver: saved %d bytes (~%d tokens) via %s (%d messages)",
+			protocol, receipt.BytesBefore-receipt.BytesAfter, receipt.EstimatedTokensSaved, receipt.Engine, receipt.MessagesCompressed)
+	} else if receipt.Error != "" {
+		log.Printf("  %s context saver skipped: %s", protocol, receipt.Error)
+	}
 	combo, isCombo, err := prepareUnifiedParams(params, model, sessionID, protocol, cfg.DispatchMode)
 	if err != nil {
 		return nil, err
@@ -276,7 +308,13 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 			call.apply(call.result)
 			return nil, err
 		}
-		out := compaction.FallbackTruncate(params, compaction.ModelForCompaction(model))
+		// Budget from the model that will actually serve the retry: a combo name
+		// has no metadata, and the combo's narrowest entry is the real ceiling.
+		zm := compaction.ModelForCompaction(model)
+		if isCombo {
+			zm = combos.CompactionModel(combo)
+		}
+		out := compaction.FallbackTruncate(params, zm)
 		if !out.Changed {
 			return nil, err
 		}

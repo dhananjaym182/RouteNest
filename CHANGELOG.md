@@ -4,6 +4,20 @@ Notable user-facing changes are grouped by release, newest first. Beta releases 
 
 ## Unreleased
 
+### Added
+
+- Optional context savings before dispatch: an in-process Go compressor for `git diff`, `git status`, `git log`, `grep`, `find`, `ls`, `tree`, line-numbered file reads and build output. It is off by default, preserves error results, never grows or empties output, and needs no sidecar.
+- Per-request context-savings receipts in Request Logs (engine, bytes before and after, estimated tokens saved, compressed messages, filters) and a `X-RouteNest-Context-Saver: off` bypass.
+- Optional external Headroom engine for deployments that want heavier JSON, AST and model-based compression. The built-in engine remains the default.
+- A dedicated Context savings card and clearer grouped layout on the Runtime Tuning page.
+
+### Fixed
+
+- Automatic context compaction now avoids orphaning tool results at the retained-tail boundary and after truncation.
+- The Anthropic context-management polyfill now sends a system summary instead of an Anthropic-only compaction block to OpenAI-shaped upstreams, clamps the compaction trigger to the real model window, and no longer drops `instructions`.
+- Compaction summary generation resolves combo names to real entry models and records the combo's narrowest context for truncation budgets.
+- The OpenCode settings UI now exposes and preserves the summary model instead of clearing it on every save.
+
 ## [0.1.0-beta.1] - 2026-11-14
 
 **RouteNest v0.1.0-beta.1 - First public preview.** This is the first public prerelease for evaluation; APIs and state formats may change during the beta.

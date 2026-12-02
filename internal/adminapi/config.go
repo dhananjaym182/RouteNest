@@ -116,6 +116,7 @@ func (h *Config) Get(w http.ResponseWriter, r *http.Request) {
 		"maxRequestBodyBytes":       cfg.MaxRequestBodyBytes,
 		"passthroughHeaders":        cfg.PassthroughHeaders,
 		"nonstreamKeepaliveSeconds": cfg.NonstreamKeepaliveSeconds,
+		"contextSaver":              cfg.ContextSaver,
 	}
 	if h.Build != nil {
 		if b := h.Build(); len(b) > 0 {
@@ -190,6 +191,7 @@ func (h *Config) Update(w http.ResponseWriter, r *http.Request) {
 		MaxRequestBodyBytes *int64                        `json:"maxRequestBodyBytes"`
 		PassthroughHeaders  *bool                         `json:"passthroughHeaders"`
 		NonstreamKeepalive  *int                          `json:"nonstreamKeepaliveSeconds"`
+		ContextSaver        *configpkg.ContextSaver       `json:"contextSaver"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: h.msg(r, "invalid_json")})
@@ -352,6 +354,16 @@ func (h *Config) Update(w http.ResponseWriter, r *http.Request) {
 		cfg.NonstreamKeepaliveSeconds = v
 		changed = true
 	}
+	if req.ContextSaver != nil {
+		p := *req.ContextSaver
+		p.Normalize()
+		if err := p.Validate(); err != nil {
+			httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: err.Error()})
+			return
+		}
+		cfg.ContextSaver = p
+		changed = true
+	}
 
 	if req.DefaultModel != "" {
 		found := false
@@ -400,6 +412,7 @@ func (h *Config) Update(w http.ResponseWriter, r *http.Request) {
 		"maxRequestBodyBytes":       cfg.MaxRequestBodyBytes,
 		"passthroughHeaders":        cfg.PassthroughHeaders,
 		"nonstreamKeepaliveSeconds": cfg.NonstreamKeepaliveSeconds,
+		"contextSaver":              cfg.ContextSaver,
 	}
 	httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Data: data})
 }

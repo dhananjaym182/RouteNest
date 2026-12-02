@@ -2,6 +2,11 @@
   "note": "Curated development announcements. Only verified project information belongs here; published releases live in releases.json.",
   "entries": [
     {
+      "date": "2026-12-02",
+      "title": "In-process context savings",
+      "body": "Added an opt-in context compressor built into the gateway binary. It recognizes git, grep, find, ls, tree, line-numbered file reads and build output, records bytes and estimated tokens saved on each request, supports a per-request bypass header, and optionally delegates to a local Headroom service. Also hardened automatic context compaction for combo and Anthropic context-management paths."
+    },
+    {
       "date": "2026-11-26",
       "title": "Independent product website",
       "body": "Added a standalone static product site and an automatic GitHub Pages deployment workflow. The site covers features, installation and setup documentation, downloads, and release history sourced from published GitHub Releases."
