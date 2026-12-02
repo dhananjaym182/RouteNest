@@ -24,7 +24,11 @@ type Options struct {
 	// must target a controlling TTY or a pre-server native dialog, never a log/HTTP.
 	BootstrapPassword string
 	DeliverBootstrap  func(string) error
-	Legacy            *LegacyCredential
+	// ReusePendingBootstrap allows a headless server to start after a local
+	// setup command already generated and delivered a one-time secret. It never
+	// applies to an initialized installation or to a fresh, undelivered state.
+	ReusePendingBootstrap bool
+	Legacy                *LegacyCredential
 	// MarkLegacyMigrated writes an unmatchable sentinel only AFTER durable rotation.
 	MarkLegacyMigrated func() error
 }
@@ -81,6 +85,12 @@ func NewService(repo Repository, opts Options) (*Service, error) {
 				return nil, fmt.Errorf("legacy downgrade sentinel persistence failed: %w", e)
 			}
 		}
+		return s, nil
+	}
+	// A local setup command may have already generated and delivered a one-time
+	// bootstrap secret. Reuse that pending verifier so a headless service can
+	// start without a TTY or an environment-provided password.
+	if state.BootstrapPHC != "" && opts.BootstrapPassword == "" && opts.ReusePendingBootstrap {
 		return s, nil
 	}
 	if opts.Legacy != nil {

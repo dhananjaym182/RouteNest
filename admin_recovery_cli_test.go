@@ -100,7 +100,7 @@ func TestAuthRootHelpDoesNotMutateState(t *testing.T) {
 		if err := command.Parse([]string{argument}); !errors.Is(err, flag.ErrHelp) {
 			t.Fatal(err)
 		}
-		if !strings.Contains(output.String(), "auth <status|recover|help>") || !strings.Contains(output.String(), "not a password-reset mechanism") {
+		if !strings.Contains(output.String(), "auth <setup|status|recover|help>") || !strings.Contains(output.String(), "not a password-reset mechanism") {
 			t.Fatalf("root help omitted authentication guidance: %q", output.String())
 		}
 		assertAdminAuthHelpDiscoverability(t, output.String())

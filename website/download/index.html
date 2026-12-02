@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Download — RouteNest</title>
-<meta name="description" content="Download verified RouteNest desktop archives for Windows x64, macOS Apple Silicon and Linux x64, or build the CLI/server and Docker deployment from source.">
+<meta name="description" content="Download verified RouteNest desktop builds, headless Linux binaries, Debian and RPM packages, or build the static gateway from source.">
 <link rel="canonical" href="https://dhananjaym182.github.io/RouteNest/download/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="RouteNest">
 <meta property="og:title" content="Download — RouteNest">
-<meta property="og:description" content="Verified desktop archives and source-build instructions for the RouteNest AI gateway.">
+<meta property="og:description" content="Desktop archives, headless Linux binaries, packages and source-build options for the RouteNest AI gateway.">
 <meta property="og:url" content="https://dhananjaym182.github.io/RouteNest/download/">
 <meta property="og:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0b100e">
+<meta name="twitter:title" content="Download — RouteNest">
+<meta name="twitter:description" content="Verified desktop, headless Linux and source-build options for RouteNest.">
+<meta name="twitter:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
+<meta name="theme-color" content="#0B0A12">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <link rel="icon" type="image/svg+xml" href="/RouteNest/assets/images/logo.svg">
 <link rel="apple-touch-icon" href="/RouteNest/assets/images/icon-512.png">
@@ -56,8 +59,8 @@
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/RouteNest/">Home</a><span aria-hidden="true">/</span><span>Download</span></nav>
       <span class="eyebrow"><span class="dot"></span>Downloads</span>
-      <h1>Install RouteNest</h1>
-      <p class="lede">Prebuilt desktop archives for the first production release, plus source-build instructions for the CLI/server and Docker. Verify every download before you run it.</p>
+      <h1>Choose your install path</h1>
+      <p class="lede">Desktop builds are available now. Headless Linux binaries and packages are built for the next tagged release. Every link below points at an actual published file; if an artifact is not in the release, the page says so instead of showing a broken download.</p>
     </div>
   </div>
 
@@ -65,44 +68,20 @@
     <div class="download-banner">
       <div>
         <span class="tag success">Stable</span>
-        <div class="release-version mt-1">v0.2.0</div>
-        <p class="small muted">First production release · published 2 Dec 2026 · desktop artifacts remain unsigned</p>
+        <div class="release-version mt-1" data-release-version>v0.2.0</div>
+        <p class="small muted"><span data-release-date>First production release · 2 December 2026</span> · desktop artifacts remain unsigned; the next release adds headless Linux artifacts.</p>
       </div>
       <div class="cta-actions">
-        <a class="btn btn-primary" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank">Open release page</a>
+        <a class="btn btn-primary" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank" data-release-url>Open release page</a>
         <a class="btn" href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">All releases</a>
       </div>
     </div>
 
-    <section class="section" id="releases">
-      <div class="container">
-        <div class="section-head">
-          <span class="eyebrow"><span class="dot"></span>Releases</span>
-          <h2>Verified desktop releases</h2>
-          <p class="lede">Prebuilt desktop archives are published as GitHub releases. The CLI, server and Docker image are built from source and are not yet published as standalone artifacts.</p>
-        </div>
-        <div class="card-grid">
-          <article class="card">
-            <p>Download the verified desktop archive for your platform, unlock the app and create the administrator password during setup.</p>
-            <a class="card-link" href="/RouteNest/download/">Desktop releases <span aria-hidden="true">→</span></a>
-          </article>
-          <article class="card">
-            <p>Build one statically linked Go binary from source. It serves the API and the embedded admin console, listening on <code>127.0.0.1:3457</code> by default.</p>
-            <a class="card-link" href="/RouteNest/docs/#installation">Install and run from source <span aria-hidden="true">→</span></a>
-          </article>
-          <article class="card">
-            <p>The sample compose file keeps the backend on host loopback for a local TLS reverse proxy, and mounts <code>./data</code> so recreating the container keeps state.</p>
-            <a class="card-link" href="/RouteNest/docs/#installation">Docker setup <span aria-hidden="true">→</span></a>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section tight" aria-labelledby="desktop-title">
+    <section class="download-section" id="desktop" aria-labelledby="desktop-title">
       <div class="section-head">
-        <span class="eyebrow"><span class="dot"></span>Desktop</span>
-        <h2 id="desktop-title">Desktop archives</h2>
-        <p class="lede">Download the archive, its matching SPDX SBOM and <code>SHA256SUMS</code> from the same release. Go and Node.js are not required to run these artifacts.</p>
+        <span class="eyebrow"><span class="dot"></span>Desktop applications</span>
+        <h2 id="desktop-title">Windows · macOS · Linux desktop</h2>
+        <p class="lede">Archives carry the executable, <code>LICENSE</code> and <code>THIRD_PARTY_NOTICES.md</code> together. The immutable v0.2.0 archives still include a README; starting with the next release, that file is removed and this page plus the tagged installation guide become the instructions.</p>
       </div>
       <div class="download-grid">
         <article class="download-card">
@@ -110,14 +89,14 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.2 4.5v7.1H3zM11.3 4.3 21 3v8.6h-9.7zM3 12.7h7.2v7.1L3 18.8zM11.3 12.7H21V21l-9.7-1.3z"/></svg>
             <h3>Windows x64</h3>
           </div>
-          <p class="small muted">Desktop app with native setup and OS-protected trust.</p>
+          <p class="small muted">Desktop app with native setup and OS-protected device trust.</p>
           <p class="artifact">routenest_0.2.0_windows_amd64.zip</p>
           <ul>
             <li>Microsoft Edge WebView2 Runtime</li>
             <li>Unsigned; SmartScreen may warn</li>
             <li>No installer</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.2.0/routenest_0.2.0_windows_amd64.zip" rel="noopener noreferrer">Download .zip</a>
         </article>
         <article class="download-card">
           <div class="os">
@@ -128,15 +107,15 @@
           <p class="artifact">routenest_0.2.0_darwin_arm64.tar.gz</p>
           <ul>
             <li>macOS with WKWebView; built on macOS 15</li>
-            <li>No Intel artifact</li>
+            <li>No Intel macOS artifact</li>
             <li>Not notarized; Gatekeeper may warn</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.2.0/routenest_0.2.0_darwin_arm64.tar.gz" rel="noopener noreferrer">Download .tar.gz</a>
         </article>
         <article class="download-card">
           <div class="os">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10M8 8l2 2-2 2M12 12h3"/></svg>
-            <h3>Linux x64</h3>
+            <h3>Linux x64 desktop</h3>
           </div>
           <p class="small muted">Desktop app for glibc-based distributions.</p>
           <p class="artifact">routenest_0.2.0_linux_amd64.tar.gz</p>
@@ -145,17 +124,99 @@
             <li>Built on Ubuntu 22.04</li>
             <li>WebKitGTK 4.1 alone is insufficient</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/download/v0.2.0/routenest_0.2.0_linux_amd64.tar.gz" rel="noopener noreferrer">Download .tar.gz</a>
         </article>
       </div>
-      <p class="small muted mt-2">Logos and platform names identify the target systems only; they are not endorsements.</p>
+      <p class="asset-note">Platform names identify the target systems only. They are not endorsements. Prefer the <a href="/RouteNest/docs/#install">installation guide</a> over any instructions found in third-party mirrors.</p>
     </section>
 
-    <section class="section tight" aria-labelledby="source-title">
+    <section class="download-section" id="headless" aria-labelledby="headless-title">
       <div class="section-head">
-        <span class="eyebrow"><span class="dot"></span>Source build</span>
-        <h2 id="source-title">CLI / server and Docker</h2>
-        <p class="lede">Build a single static binary with Go 1.26.11 or newer, or run the sample compose file. Both serve the API and the embedded admin console.</p>
+        <span class="eyebrow"><span class="dot"></span>Headless / server</span>
+        <h2 id="headless-title">Linux amd64 · Linux arm64</h2>
+        <p class="lede">A single executable with the embedded console. No GTK, WebKit, Wails, Node.js or graphical session. Run it over SSH or in WSL.</p>
+      </div>
+      <div class="download-grid">
+        <article class="download-card" data-release-asset="headless_linux_amd64">
+          <div class="os">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10M8 8l2 2-2 2M12 12h3"/></svg>
+            <h3>Linux amd64</h3>
+          </div>
+          <p class="small muted">Static headless binary for x86-64 servers and WSL.</p>
+          <p class="artifact">routenest_&lt;version&gt;_headless_linux_amd64</p>
+          <ul>
+            <li>No extraction or installer</li>
+            <li>Loopback by default</li>
+            <li>First-run <code>auth setup</code> required</li>
+          </ul>
+          <div class="asset-note"><span class="status-note planned" data-asset-status>Not in v0.2.0</span></div>
+          <a class="btn btn-sm" href="/RouteNest/docs/#headless" data-asset-link>Build from source</a>
+        </article>
+        <article class="download-card" data-release-asset="headless_linux_arm64">
+          <div class="os">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10M8 8l2 2-2 2M12 12h3"/></svg>
+            <h3>Linux arm64</h3>
+          </div>
+          <p class="small muted">Static headless binary for ARM64 servers and newer WSL hosts.</p>
+          <p class="artifact">routenest_&lt;version&gt;_headless_linux_arm64</p>
+          <ul>
+            <li>No extraction or installer</li>
+            <li>Loopback by default</li>
+            <li>Cross-compiled and statically linked</li>
+          </ul>
+          <div class="asset-note"><span class="status-note planned" data-asset-status>Not in v0.2.0</span></div>
+          <a class="btn btn-sm" href="/RouteNest/docs/#headless" data-asset-link>Build from source</a>
+        </article>
+      </div>
+      <div class="download-callout">
+        <p>Until the next tagged release publishes the binary, build it with Go 1.26 and run the documented local setup.</p>
+        <a class="btn btn-sm" href="/RouteNest/docs/#headless">Headless installation</a>
+      </div>
+    </section>
+
+    <section class="download-section" id="packages" aria-labelledby="packages-title">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>Linux packages</span>
+        <h2 id="packages-title">Debian / Ubuntu · Fedora / RHEL</h2>
+        <p class="lede">Debian/Ubuntu packages are published for amd64 and arm64. The RPM is published for x86_64. Both install a restricted service account, a private data directory and a hardened systemd unit, and preserve user state across upgrades and ordinary removal.</p>
+      </div>
+      <div class="download-alt">
+        <article class="download-card" data-release-asset="headless_linux_amd64.deb">
+          <div class="os"><h3>Debian / Ubuntu · amd64</h3><span class="status-note planned" data-asset-status>Not in v0.2.0</span></div>
+          <p class="small muted">Installs <code>/usr/bin/routenest</code>, the systemd unit and documentation. Creates <code>/var/lib/routenest</code>.</p>
+          <p class="artifact">routenest_&lt;version&gt;_headless_linux_amd64.deb</p>
+          <a class="btn btn-sm" href="/RouteNest/docs/#packages" data-asset-link>Package guide</a>
+        </article>
+        <article class="download-card" data-release-asset="headless_linux_arm64.deb">
+          <div class="os"><h3>Debian / Ubuntu · arm64</h3><span class="status-note planned" data-asset-status>Not in v0.2.0</span></div>
+          <p class="small muted">Same package layout for 64-bit ARM servers.</p>
+          <p class="artifact">routenest_&lt;version&gt;_headless_linux_arm64.deb</p>
+          <a class="btn btn-sm" href="/RouteNest/docs/#packages" data-asset-link>Package guide</a>
+        </article>
+        <article class="download-card" data-release-asset="headless_linux_amd64.rpm">
+          <div class="os"><h3>Fedora / RHEL · x86_64</h3><span class="status-note planned" data-asset-status>Not in v0.2.0</span></div>
+          <p class="small muted">Installs the same binary and unit with RPM scriptlets. No SysV init script.</p>
+          <p class="artifact">routenest_&lt;version&gt;_headless_linux_amd64.rpm</p>
+          <a class="btn btn-sm" href="/RouteNest/docs/#packages" data-asset-link>Package guide</a>
+        </article>
+        <article class="download-card">
+          <div class="os"><h3>Fedora / RHEL · aarch64</h3><span class="status-note planned">Build from source</span></div>
+          <p class="small muted">This release publishes the arm64 raw binary and <code>.deb</code>. An aarch64 RPM is not published; build the headless binary from source if you need one.</p>
+          <p class="artifact">GOARCH=arm64 CGO_ENABLED=0 go build</p>
+          <a class="btn btn-sm" href="/RouteNest/docs/#headless">Headless build guide</a>
+        </article>
+      </div>
+      <div class="callout mt-3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <p>Package installation does not invent an administrator password. Run <code>routenest auth setup</code> as the service user in a local terminal, then restart the service and open the console through an SSH tunnel.</p>
+      </div>
+    </section>
+
+    <section class="download-section" id="other" aria-labelledby="other-title">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>Other methods</span>
+        <h2 id="other-title">Docker · build from source</h2>
+        <p class="lede">No container image is published; the sample compose file builds from source. The Go build is a single static binary with no Node.js runtime.</p>
       </div>
       <div class="stack">
         <div class="code">
@@ -163,7 +224,8 @@
             <span class="code-label">Static binary</span>
             <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
           </div>
-          <pre><code>CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o routenest .
+          <pre><code>CGO_ENABLED=0 go build -trimpath \
+  -ldflags="-s -w" -o routenest .
 ./routenest</code></pre>
         </div>
         <div class="code">
@@ -175,18 +237,18 @@
 docker compose logs -f</code></pre>
         </div>
       </div>
-      <p class="small muted mt-2">No container image is published; the compose file builds from source. Read the <a href="/RouteNest/docs/#installation">installation guide</a> before exposing a non-loopback listener.</p>
+      <p class="asset-note">Docker administration must stay behind a TLS reverse proxy. Read <a href="/RouteNest/docs/#security">the security guide</a> before exposing a non-loopback listener.</p>
     </section>
 
-    <section class="section tight" aria-labelledby="verify-title">
+    <section class="download-section" id="verify" aria-labelledby="verify-title">
       <div class="section-head">
-        <span class="eyebrow"><span class="dot"></span>Verification</span>
-        <h2 id="verify-title">Verify before extraction</h2>
-        <p class="lede">Use the archive, its SBOM and <code>SHA256SUMS</code> from the same release. Check checksums first, then verify GitHub build attestations.</p>
+        <span class="eyebrow"><span class="dot"></span>Integrity</span>
+        <h2 id="verify-title">Verify before installing</h2>
+        <p class="lede">Checksums verify packaged bytes. GitHub attestations verify provenance. Neither is a code-safety certification or OS signature.</p>
       </div>
       <div class="code">
         <div class="code-head">
-          <span class="code-label">Linux x64 checksums</span>
+          <span class="code-label">Linux checksums (desktop example)</span>
           <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
         </div>
         <pre><code>base=routenest_0.2.0_linux_amd64
@@ -196,12 +258,13 @@ done</code></pre>
       </div>
       <div class="callout mt-2">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-        <p>Full Windows PowerShell, macOS and attestation commands are in <a href="https://github.com/dhananjaym182/RouteNest/blob/main/RELEASE_NOTES.md" rel="noopener noreferrer" target="_blank">RELEASE_NOTES.md</a>. Checksums verify packaged bytes; attestations verify provenance, not code safety or OS signing.</p>
+        <p>Windows PowerShell, macOS <code>shasum</code>, <code>gh release verify</code> and attestation commands are in <a href="https://github.com/dhananjaym182/RouteNest/blob/main/RELEASE_NOTES.md#install-and-verify" rel="noopener noreferrer" target="_blank">the tagged release notes</a>. Stop on a missing checksum, mismatch or failed attestation.</p>
       </div>
     </section>
-
   </div>
 </main>
+
+<footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
       <div class="footer-brand">
@@ -211,13 +274,34 @@ done</code></pre>
         </a>
         <p>Self-hosted AI gateway with free-first routing, ordered fallback and a bilingual admin console. MIT licensed.</p>
       </div>
-      <div class="footer-col"><h3>Product</h3><a href="/RouteNest/features/">Features</a><a href="/RouteNest/#how-it-works">How it works</a><a href="/RouteNest/updates/">Updates</a><a href="/RouteNest/download/">Download</a></div>
-      <div class="footer-col"><h3>Documentation</h3><a href="/RouteNest/docs/#quick-start">Quick start</a><a href="/RouteNest/docs/#installation">Installation</a><a href="/RouteNest/docs/#providers">Providers</a><a href="/RouteNest/docs/#security">Security</a></div>
-      <div class="footer-col"><h3>Project</h3><a href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a><a href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">Releases</a><a href="https://github.com/dhananjaym182/RouteNest/issues" rel="noopener noreferrer" target="_blank">Issues</a><a href="https://github.com/dhananjaym182/RouteNest/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">License</a></div>
+      <div class="footer-col">
+        <h3>Product</h3>
+        <a href="/RouteNest/features/">Features</a>
+        <a href="/RouteNest/#how-it-works">How it works</a>
+        <a href="/RouteNest/updates/">Updates</a>
+        <a href="/RouteNest/download/">Download</a>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="/RouteNest/docs/#quick-start">Quick start</a>
+        <a href="/RouteNest/docs/#install">Installation</a>
+        <a href="/RouteNest/docs/#operate">Operations</a>
+        <a href="/RouteNest/docs/#security">Security</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">Releases</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/issues" rel="noopener noreferrer" target="_blank">Issues</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">License</a>
+      </div>
     </div>
     <div class="footer-bottom">
       <p>© <span data-year>2026</span> RouteNest. MIT licensed. Not affiliated with or endorsed by Cline, OpenCode, Qoder or any listed provider.</p>
-      <div class="footer-links"><a href="/RouteNest/docs/#security">Security</a><a href="https://github.com/dhananjaym182/RouteNest/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer" target="_blank">Third-party notices</a></div>
+      <div class="footer-links">
+        <a href="/RouteNest/docs/#security">Security</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer" target="_blank">Third-party notices</a>
+      </div>
     </div>
   </div>
 </footer>

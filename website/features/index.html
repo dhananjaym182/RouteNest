@@ -13,7 +13,7 @@
 <meta property="og:url" content="https://dhananjaym182.github.io/RouteNest/features/">
 <meta property="og:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0b100e">
+<meta name="theme-color" content="#0B0A12">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <link rel="icon" type="image/svg+xml" href="/RouteNest/assets/images/logo.svg">
 <link rel="apple-touch-icon" href="/RouteNest/assets/images/icon-512.png">
@@ -62,13 +62,25 @@
   </div>
 
   <div class="container">
+    <nav class="feature-index" aria-label="Feature sections">
+      <a href="#gateway"><span>01</span>Gateway</a>
+      <a href="#providers"><span>02</span>Providers</a>
+      <a href="#models-routing"><span>03</span>Models &amp; routing</a>
+      <a href="#free-first"><span>04</span>Free-first</a>
+      <a href="#fallback"><span>05</span>Fallback</a>
+      <a href="#context-savings"><span>06</span>Context</a>
+      <a href="#security"><span>07</span>Security</a>
+      <a href="#monitoring"><span>08</span>Monitoring</a>
+      <a href="#deployment"><span>09</span>Deployment</a>
+    </nav>
+
     <section class="feature-section" id="gateway">
       <div class="feature-head">
         <div>
           <div class="feature-kicker">Gateway and protocols</div>
           <h2>One endpoint for OpenAI and Anthropic clients</h2>
           <p class="lede">Coding agents and SDKs expect different wire formats. RouteNest accepts them on the same port and relays responses in the protocol the caller used.</p>
-          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#client-config">Client configuration</a></div>
+          <div class="feature-links"><a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md">Client configuration</a></div>
         </div>
         <dl class="feature-panels">
           <div class="feature-panel">
@@ -87,7 +99,7 @@
           <div class="feature-kicker">Providers and credentials</div>
           <h2>A large catalog, plus any compatible endpoint</h2>
           <p class="lede">Use a built-in preset, add a custom OpenAI-compatible provider, or connect a local runtime without an API key.</p>
-          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#providers">Provider setup</a></div>
+          <div class="feature-links"><a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md">Provider setup</a></div>
         </div>
         <dl class="feature-panels">
           <div class="feature-panel">
@@ -106,7 +118,7 @@
           <div class="feature-kicker">Models and routing</div>
           <h2>A catalog you approve, not one that mutates silently</h2>
           <p class="lede">Model discovery queues new entries for approval and flags delisted ones. Routing resolves a name to the right source every time.</p>
-          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#routing">Routing policies</a></div>
+          <div class="feature-links"><a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#how-routing-works">Routing policies</a></div>
         </div>
         <dl class="feature-panels">
           <div class="feature-panel">
@@ -125,7 +137,7 @@
           <div class="feature-kicker">Free-first preferences</div>
           <h2>Prefer eligible free routes, with the evidence shown</h2>
           <p class="lede">RouteNest classifies models from visible signals and lets you override the classification per provider.</p>
-          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#models">Model classification</a></div>
+          <div class="feature-links"><a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md">Model classification</a></div>
         </div>
         <dl class="feature-panels">
           <div class="feature-panel">
@@ -144,7 +156,7 @@
           <div class="feature-kicker">Fallback and reliability</div>
           <h2>Move to the next entry without rewriting your client</h2>
           <p class="lede">Account rotation, per-model cooldowns and ordered combos keep a task moving when an upstream is rate-limited or unavailable.</p>
-          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#routing">Fallback configuration</a></div>
+          <div class="feature-links"><a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#how-routing-works">Fallback configuration</a></div>
         </div>
         <dl class="feature-panels">
           <div class="feature-panel">
@@ -163,7 +175,7 @@
           <div class="feature-kicker">Context savings</div>
           <h2>Compress re-sent tool output without a second process</h2>
           <p class="lede">Long agent sessions resend the same tool output every turn. RouteNest can trim recognizable output in the gateway itself, record the saving, and stay fail-open.</p>
-          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/docs/#context-savings">Enable context savings</a></div>
+          <div class="feature-links"><a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#context-savings">Enable context savings</a></div>
         </div>
         <dl class="feature-panels">
           <div class="feature-panel">
@@ -218,16 +230,16 @@
       <div class="feature-head">
         <div>
           <div class="feature-kicker">Deployment</div>
-          <h2>Desktop, static binary or Docker</h2>
-          <p class="lede">One Go binary with embedded UI and file-based state, or a native desktop package for Windows, macOS Apple Silicon and Linux x64.</p>
-          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/download/">Downloads</a><a class="btn btn-sm" href="/RouteNest/docs/#installation">Installation</a></div>
+          <h2>Desktop, headless Linux or Docker</h2>
+          <p class="lede">One Go binary with the embedded console and file-based state. Run the native desktop app, the headless server over SSH, a Debian/RPM package with systemd, or the sample compose file.</p>
+          <div class="feature-links"><a class="btn btn-sm" href="/RouteNest/download/">Downloads</a><a class="btn btn-sm" href="/RouteNest/docs/#install">Installation</a></div>
         </div>
         <dl class="feature-panels">
           <div class="feature-panel">
             <dt>Problem it solves</dt><dd>You want to run locally without Node.js, <code>node_modules</code> or an external database.</dd>
-            <dt>How RouteNest handles it</dt><dd>A statically linked binary built with <code>CGO_ENABLED=0</code>, an embedded admin console, plain-file state, and a sample Docker compose file that keeps the backend on host loopback.</dd>
-            <dt>Configuration workflow</dt><dd>Download a verified desktop archive, run <code>go build -o routenest .</code>, or start the compose file after setting the required first-run variables.</dd>
-            <dt>Limitations</dt><dd class="limitation">Windows artifacts are unsigned; macOS is not notarized; there is no Intel macOS artifact, installer, separate CLI release asset or published container image. Linux desktop needs GTK 3 and WebKitGTK 4.0.</dd>
+            <dt>How RouteNest handles it</dt><dd>A statically linked binary built with <code>CGO_ENABLED=0</code>, an embedded admin console, plain-file state, a headless build with no GTK/WebKit dependency, hardened systemd packaging, and a sample Docker compose file that keeps the backend on host loopback.</dd>
+            <dt>Configuration workflow</dt><dd>Download a verified desktop archive, run the headless binary with <code>auth setup</code>, install a <code>.deb</code>/<code>.rpm</code>, or build from source. v0.2.0 publishes desktop archives; headless artifacts ship in the next tagged release.</dd>
+            <dt>Limitations</dt><dd class="limitation">Windows artifacts are unsigned; macOS is not notarized; there is no Intel macOS artifact or published container image. Linux desktop needs GTK 3 and WebKitGTK 4.0; the headless build does not. Initialization flags never reset an established install.</dd>
           </div>
         </dl>
       </div>
@@ -261,7 +273,7 @@
         <p>Self-hosted AI gateway with free-first routing, ordered fallback and a bilingual admin console. MIT licensed.</p>
       </div>
       <div class="footer-col"><h3>Product</h3><a href="/RouteNest/features/">Features</a><a href="/RouteNest/#how-it-works">How it works</a><a href="/RouteNest/updates/">Updates</a><a href="/RouteNest/download/">Download</a></div>
-      <div class="footer-col"><h3>Documentation</h3><a href="/RouteNest/docs/#quick-start">Quick start</a><a href="/RouteNest/docs/#installation">Installation</a><a href="/RouteNest/docs/#providers">Providers</a><a href="/RouteNest/docs/#security">Security</a></div>
+      <div class="footer-col"><h3>Documentation</h3><a href="/RouteNest/docs/#quick-start">Quick start</a><a href="/RouteNest/docs/#install">Installation</a><a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md" rel="noopener noreferrer" target="_blank">Providers</a><a href="/RouteNest/docs/#security">Security</a></div>
       <div class="footer-col"><h3>Project</h3><a href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a><a href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">Releases</a><a href="https://github.com/dhananjaym182/RouteNest/issues" rel="noopener noreferrer" target="_blank">Issues</a><a href="https://github.com/dhananjaym182/RouteNest/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">License</a></div>
     </div>
     <div class="footer-bottom">

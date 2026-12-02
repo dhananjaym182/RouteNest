@@ -14,6 +14,8 @@ RouteNest is a self-hosted AI gateway written in Go. Point your coding agents an
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](#first-production-release)
 [![Provider definitions](https://img.shields.io/badge/Provider%20definitions-111-brightgreen)](#provider-coverage)
 
+**Website:** [Product site](https://dhananjaym182.github.io/RouteNest/) · [Downloads](https://dhananjaym182.github.io/RouteNest/download/) · [Documentation index](https://dhananjaym182.github.io/RouteNest/docs/)
+
 **中文:** [中文 README](README.zh-CN.md)
 
 </div>
@@ -24,7 +26,8 @@ RouteNest is a self-hosted AI gateway written in Go. Point your coding agents an
 
 **[RouteNest v0.2.0 - First production release](https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0)** is the first stable build of the gateway, CLI and desktop app. It includes the context-savings engine and the auto-compaction fixes described below. APIs and state formats are treated as stable for the 0.2 line; back up existing data before upgrading.
 
-- **Release artifacts:** versioned desktop archives for **Windows x64, macOS Apple Silicon and Linux x64**, three matching SPDX SBOMs and `SHA256SUMS`. Each archive contains one executable, license/notices and release instructions. There is **no Intel macOS artifact**, installer, separate CLI asset or published container image; CLI/server and Docker are source-build options.
+- **Release artifacts (v0.2.0):** versioned desktop archives for **Windows x64, macOS Apple Silicon and Linux x64**, three matching SPDX SBOMs and `SHA256SUMS`. Each archive contains one executable, `LICENSE`, `THIRD_PARTY_NOTICES.md` and (in this immutable release) release instructions as `README.md`.
+- **Next release:** adds headless Linux **amd64 and arm64** executables, Debian/Ubuntu `.deb` packages and an x86_64 Fedora/RHEL `.rpm`, with a hardened systemd unit. Desktop archives drop the bundled README; installation guidance lives in [docs/installation.md](docs/installation.md), the release description and this website. There is still **no Intel macOS artifact** or published container image; Docker remains a source build.
 - **Runtime and signing:** no Go or Node.js is needed to run the downloads. Windows needs WebView2, macOS uses system WKWebView, and Linux needs GTK 3 plus **WebKitGTK 4.0** on a compatible glibc-based desktop; 4.1 alone is insufficient. Windows is **unsigned**; macOS is **not Developer ID-signed or notarized**. See [desktop requirements](#desktop-app-prebuilt).
 - **Verify before extraction:** check the archive and SBOM against `SHA256SUMS`, then verify GitHub build attestations for those files and the manifest, pinned to this repository's Build workflow and release tag. Stop on a mismatch, failure or missing attestation. Provenance and an SBOM are not code-safety certification or OS signing. [Install and verify commands](RELEASE_NOTES.md#install-and-verify).
 - **Capabilities and limits:** streaming OpenAI/Anthropic request handling, a **Responses API subset**, account rotation, ordered fallback, model discovery, limits, egress controls, in-process context savings and a bilingual admin console. Provider presets are templates, **not integration certification**; free-first/free-only labels are not zero-cost guarantees. Use only authorized accounts and follow upstream terms, pricing and entitlements; Cline account access is unofficial.
@@ -193,11 +196,46 @@ Download your archive, matching SPDX SBOM and `SHA256SUMS` from the [v0.2.0 rele
 | macOS Apple Silicon | `routenest_0.2.0_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15. No Intel artifact is published. Running does not need Xcode tools; Intel Macs require a source build. |
 | Linux x64 | `routenest_0.2.0_linux_amd64.tar.gz` | Compatible glibc-based desktop with GTK 3 and WebKitGTK 4.0 runtime libraries; built on Ubuntu 22.04. On Ubuntu 22.04 the packages are `libgtk-3-0` and `libwebkit2gtk-4.0-37`. WebKitGTK 4.1 alone is insufficient. |
 
-Each archive extracts to `routenest_0.2.0_<platform>/`, containing `routenest-desktop.exe` on Windows or `routenest-desktop` on macOS/Linux, plus `LICENSE`, `THIRD_PARTY_NOTICES.md` and release instructions as `README.md`. Matching SBOMs are `routenest_0.2.0_windows_amd64.spdx.json`, `routenest_0.2.0_darwin_arm64.spdx.json` and `routenest_0.2.0_linux_amd64.spdx.json`. They inventory the built artifacts, not certify them as vulnerability-free.
+Each archive extracts to `routenest_0.2.0_<platform>/`, containing `routenest-desktop.exe` on Windows or `routenest-desktop` on macOS/Linux, plus `LICENSE` and `THIRD_PARTY_NOTICES.md`. The immutable v0.2.0 archives also contain `README.md`; the next release omits it. Matching SBOMs are `routenest_0.2.0_windows_amd64.spdx.json`, `routenest_0.2.0_darwin_arm64.spdx.json` and `routenest_0.2.0_linux_amd64.spdx.json`. They inventory the built artifacts, not certify them as vulnerability-free.
 
 Go, Node.js and development headers are not required to run these artifacts. Linux automatic desktop sign-in optionally needs an unlocked Secret Service; without it, use password sign-in. Older OS versions and clean-system installation are not broadly certified.
 
 **Unsigned / unnotarized:** Windows has no trusted code signature; macOS has no Developer ID signature or notarization. After verification, SmartScreen may require **More info → Run anyway**, and Gatekeeper may require **Open** or approval under **System Settings → Privacy & Security**. Approve only the verified file; do not disable system-wide protections.
+
+### Headless Linux and WSL (next release)
+
+The portable headless binary is the same Go backend and embedded administrator
+console without GTK, WebKit, Wails, Node.js or a graphical session. The next
+tagged release publishes raw `routenest_<version>_headless_linux_amd64` and
+`linux_arm64` executables plus `.deb` and `.rpm` packages. Until that release
+exists, build it from source:
+
+```bash
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+  -ldflags="-s -w" -o routenest .
+```
+
+Run first-time setup as the data-directory owner in a local terminal, then start
+the gateway without a setup-only environment variable:
+
+```bash
+mkdir -p "$HOME/routenest-data"
+ROUTENEST_DATA_DIR="$HOME/routenest-data" ./routenest auth setup
+ROUTENEST_DATA_DIR="$HOME/routenest-data" ./routenest -host 127.0.0.1 -port 3457
+```
+
+`auth setup` creates the empty client-key store, prints one installation-specific
+bootstrap secret and writes only its verifier. It refuses established, prepared,
+corrupt or uncertain state. Packages use the same command as the service user:
+
+```bash
+sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth setup
+sudo systemctl restart routenest
+```
+
+Then open `http://127.0.0.1:3457/admin/` through an SSH tunnel. See
+[docs/installation.md](docs/installation.md#headless-linux) for packages, systemd,
+WSL, backups, upgrades and removal.
 
 ### Verify the download
 
@@ -249,7 +287,8 @@ The container listens on `0.0.0.0:3457` and the sample compose file publishes it
 | --- | --- |
 | **Desktop app** | A native setup window asks for your new password and shows the recovery code. No one-time key is involved. |
 | **Binary run from a terminal** (Windows, macOS, Linux) | For a confirmed new data directory, start once with `-initialize-empty-account-store`. RouteNest prints a one-time secret in the terminal or console window that started it. Open `/admin/`, enter the secret, choose a permanent password, then save the recovery code shown. Restarting before you finish prints a new secret. |
-| **Docker, a service, or any start without a terminal** | Nothing can print a secret, so set `ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD` (12 to 1024 bytes, generated randomly and delivered privately) before the first start, and `ROUTENEST_INITIALIZE_EMPTY_ACCOUNT_STORE=true` for that first start only. Open `/admin/`, enter the secret, and choose a permanent password. Remove both variables afterwards. |
+| **Headless package or service** | Run `routenest auth setup` once as the data-directory owner in a local terminal. It initializes the empty client-key store and prints one installation-specific bootstrap secret; the console then collects the permanent password and shows the recovery code. Start the service afterwards. |
+| **Docker, or any start without a terminal and without packages** | Set `ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD` (12 to 1024 bytes, generated randomly and delivered privately) before the first start, and `ROUTENEST_INITIALIZE_EMPTY_ACCOUNT_STORE=true` for that first start only. Open `/admin/`, enter the secret, and choose a permanent password. Remove both variables afterwards. |
 
 The sign-in page tells first-run users where to find the key. Neither `-initialize-empty-account-store` nor the bootstrap secret can reset an existing installation.
 
@@ -516,7 +555,7 @@ Durable security-sensitive writes sync the temporary file before replacement and
 ### Before upgrading or rolling back
 
 1. Stop every RouteNest process and securely back up the **entire selected data directory**. Keep `.routenest-accounts.json` and its `.initialized` witness together, and `admin-auth/.routenest-admin-auth.json` and its journal together. Include referenced SSO secrets and separately protect environment-based secrets, the saved recovery code and any working-directory `override.md`.
-2. Download and verify the new archive, SBOM and manifest using `SHA256SUMS` and their GitHub attestations, extract into a separate directory, then replace only the executable. Reuse the same data directory and OS user; do not add first-run initialization flags or bootstrap variables to reset an established install.
+2. Download and verify the new artifact, SBOM and manifest using `SHA256SUMS` and their GitHub attestations. For desktop, extract into a separate directory and replace only the executable. For packages, install with `apt`/`dnf`; `/var/lib/routenest` is preserved. Reuse the same data directory and OS user; do not add first-run initialization flags or bootstrap variables to reset an established install.
 3. Restart, sign in, check readiness and send a small request through each provider you rely on. If storage is missing, corrupt or partially restored, stop and restore a valid backup rather than deleting identity files or bypassing initialization guards.
 4. Older binaries can reject newer administrator metadata. Roll back with the old executable **and a complete compatible backup**, never a mixed snapshot/journal or hand-edited identity state. Desktop-trust credentials live in the OS vault, not the directory backup; moving user, machine or directory may require password sign-in and explicit re-enrollment. Treat restored sessions/keys as sensitive and revoke or rotate them if a backup may have leaked.
 
@@ -524,7 +563,7 @@ Durable security-sensitive writes sync the temporary file before replacement and
 
 ## Build from source
 
-The CLI binary requires Go 1.26.11 or newer. Building the desktop app also requires the target OS toolchain and native WebView dependencies; see [desktop build instructions](desktop/README.md#building-for-each-platform).
+The CLI/headless binary requires Go 1.26.11 or newer. Building the desktop app also requires the target OS toolchain and native WebView dependencies; see [desktop build instructions](desktop/README.md#building-for-each-platform).
 
 ### Binary
 
@@ -553,7 +592,7 @@ The [Test workflow](.github/workflows/test.yml) is configured to run:
 - Authenticated Chromium navigation, provider-setup and security journeys, plus a separate desktop setup/login **bridge simulation** on Linux.
 - A source-built Docker persistence smoke test on Linux.
 
-The [Build workflow](.github/workflows/build.yml) depends on the test workflow, validates release-tag metadata, compiles production-tag desktop tests without executing them, builds natively on Windows x64, macOS 15 arm64 and Ubuntu 22.04 x64, and runs each executable's **windowless `/ready` self-check**. It then packages versioned archives with license/notices and instructions, generates SPDX SBOMs, validates the exact asset inventory and `SHA256SUMS`, and generates tag-bound build/SBOM attestations before creating a reviewable release draft. A self-check starts the embedded gateway; it does not open a window or exercise an OS credential store. A draft is not publication or proof of release immutability.
+The [Build workflow](.github/workflows/build.yml) depends on the test workflow, validates release-tag metadata, compiles production-tag desktop tests without executing them, builds natively on Windows x64, macOS 15 arm64 and Ubuntu 22.04 x64, cross-builds headless Linux amd64/arm64 with `CGO_ENABLED=0`, and runs the available executable **windowless `/ready` self-checks**. It packages desktop archives with license/notices (no README), builds Debian and RPM headless packages, generates SPDX SBOMs, validates the exact asset inventory and `SHA256SUMS`, and generates tag-bound build/SBOM attestations before creating a reviewable release draft. A self-check starts the embedded gateway; it does not open a window or exercise an OS credential store. A draft is not publication or proof of release immutability.
 
 Read the tagged workflow run for actual pass/fail results. Automated tests, browser runs, simulations, checksums and provenance are **not** full packaged-WebView, real-vault, clean-install/reopen, signed-upgrade, OS-version or live-provider certification. Publication of these docs is not a runtime pass report.
 
@@ -575,7 +614,8 @@ internal/adminauth/, adminsso/, desktopauth/   administrator identity, OIDC/SAML
 internal/admin/            admin API plus the embedded UI in internal/admin/ui/
 internal/accounts/, connections/, credentials/, requestlog/, store/   persistent state
 desktop/                   Wails shell and build scripts
-scripts/                   operational scripts (Docker smoke test, updater)
+scripts/                   operational scripts (Docker smoke test, updater, Linux packaging)
+packaging/                 systemd unit, Debian/RPM scriptlets and sample environment
 docs/                      design notes, security guide and assets
 ```
 
@@ -585,6 +625,8 @@ The Go module path is `routenest`. The repository root keeps the CLI and desktop
 
 | Document | What it covers |
 | --- | --- |
+| [docs/installation.md](docs/installation.md) | Desktop, headless Linux, Debian/RPM, WSL, systemd, first administrator setup, upgrades and removal |
+| [docs/api-configuration.md](docs/api-configuration.md) | Client keys, providers, model approval, routing policy and client examples |
 | [docs/admin-security.md](docs/admin-security.md) | Roles, OIDC and SAML, trusted devices, recovery, Docker and reverse-proxy settings |
 | [RELEASE_NOTES.md](RELEASE_NOTES.md) | Release caveats, download, verification and installation commands |
 | [CHANGELOG.md](CHANGELOG.md) | User-facing changes by release |

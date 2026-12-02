@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+
+# Ordinary removal and purge preserve /var/lib/routenest. Identity, provider
+# credentials and client keys are user state; deleting them on package removal
+# would be destructive. Remove the directory manually after a backup if desired.
+if [ "$1" = "purge" ]; then
+    rm -f /etc/routenest/routenest.env
+    rmdir /etc/routenest 2>/dev/null || true
+fi
+
+exit 0

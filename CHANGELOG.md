@@ -2,6 +2,21 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.3.0] - Unreleased
+
+### Added
+
+- Official headless Linux builds for `amd64` and `arm64`: raw static executables plus Debian/Ubuntu `.deb` packages and an x86_64 Fedora/RHEL `.rpm`. They run without GTK, WebKit, Wails, Node.js or a graphical session.
+- A hardened systemd unit with a restricted `routenest` service account, private `/var/lib/routenest` state, loopback-only listening and data-preserving install/upgrade/removal behavior.
+- `routenest auth setup` for confirmed-fresh headless installations. It initializes the empty client-key store, prints one installation-specific bootstrap secret to a local terminal, and writes only its verifier. It refuses established, prepared, corrupt or uncertain state.
+- Release-aware download metadata on the website: headless and package entries activate only when the matching asset exists in the latest stable release.
+
+### Changed
+
+- Desktop archives now contain only the executable, `LICENSE` and `THIRD_PARTY_NOTICES.md`; the bundled README, changelog and installation instructions are removed.
+- The release workflow cross-builds headless Linux targets, produces Debian and RPM packages, normalizes their SPDX SBOMs, and retains exact asset inventory validation, checksums and attestations.
+- The website documentation page is now an index of authoritative repository guides rather than duplicate copies of their content.
+
 ## [0.2.0] - 2026-12-02
 
 ### Added
@@ -62,5 +77,6 @@ Notable user-facing changes are grouped by release, newest first. Beta releases 
 
 See [release notes](RELEASE_NOTES.md) for installation and verification commands and [data and upgrades](README.md#data-and-upgrades) for backup details.
 
+[0.3.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0
 [0.1.0-beta.1]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1

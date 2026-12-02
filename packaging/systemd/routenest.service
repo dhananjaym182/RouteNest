@@ -1,0 +1,52 @@
+[Unit]
+Description=RouteNest AI gateway
+Documentation=https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md
+After=network-online.target
+Wants=network-online.target
+# A fresh package stays inactive until `routenest auth setup` initializes the
+# client-key store. Upgrades already have the file and start normally.
+ConditionPathExists=/var/lib/routenest/.routenest-accounts.json
+
+[Service]
+Type=simple
+User=routenest
+Group=routenest
+StateDirectory=routenest
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/routenest
+Environment=ROUTENEST_DATA_DIR=/var/lib/routenest
+EnvironmentFile=-/etc/routenest/routenest.env
+ExecStart=/usr/bin/routenest -host 127.0.0.1 -port 3457
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+KillSignal=SIGTERM
+UMask=0077
+LimitNOFILE=65536
+
+# Hardening. Administration is loopback-only by default; terminate TLS in a
+# local reverse proxy and enable trusted-proxy mode only with explicit CIDRs.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/routenest
+
+[Install]
+WantedBy=multi-user.target

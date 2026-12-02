@@ -2,23 +2,23 @@
 
 The Wails v2 desktop app embeds the gateway, admin console and native setup window in one executable. It uses the operating system's WebView; the WebView runtime is not bundled.
 
-## First public preview
+## First production release
 
-**[RouteNest v0.1.0-beta.1 - First public preview](https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1)** is a prerelease for evaluation, not a stable or production-certified release. APIs, state formats and upstream integrations may change. Back up existing data before trying it.
+**[RouteNest v0.2.0 - First production release](https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0)** is the first stable desktop build. APIs and state formats are treated as stable for the 0.2 line. Back up existing data before upgrading.
 
-The preview publishes versioned desktop archives, three matching SPDX SBOMs and `SHA256SUMS`, not an installer, an Intel macOS artifact, a separate CLI executable or a container image. See [release notes](../RELEASE_NOTES.md) for download/install commands and [the changelog](../CHANGELOG.md) for capabilities and limitations.
+The desktop line publishes versioned archives, matching SPDX SBOMs and `SHA256SUMS`; it does not publish an installer, an Intel macOS artifact or a container image. Headless Linux executables and `.deb`/`.rpm` packages are separate artifacts in the next release. See [installation](../docs/installation.md), [release notes](../RELEASE_NOTES.md) and [the changelog](../CHANGELOG.md).
 
 ## Supported platforms and runtime requirements
 
 | Platform | Release asset | Runtime requirements |
 | --- | --- | --- |
-| Windows x64 | `routenest_0.1.0-beta.1_windows_amd64.zip` | Microsoft Edge WebView2 Runtime. Windows 11 includes it; updated Windows 10 usually has it. Install Microsoft's Evergreen Runtime if it is missing. |
-| macOS Apple Silicon | `routenest_0.1.0-beta.1_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15. No Xcode tools are needed to run it. No Intel macOS artifact is published. |
-| Linux x64 | `routenest_0.1.0-beta.1_linux_amd64.tar.gz` | Compatible glibc-based desktop with GTK 3 and WebKitGTK **4.0**; built on Ubuntu 22.04. WebKitGTK 4.1 alone cannot run this artifact. |
+| Windows x64 | `routenest_0.2.0_windows_amd64.zip` | Microsoft Edge WebView2 Runtime. Windows 11 includes it; updated Windows 10 usually has it. Install Microsoft's Evergreen Runtime if it is missing. |
+| macOS Apple Silicon | `routenest_0.2.0_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15. No Xcode tools are needed to run it. No Intel macOS artifact is published. |
+| Linux x64 | `routenest_0.2.0_linux_amd64.tar.gz` | Compatible glibc-based desktop with GTK 3 and WebKitGTK **4.0**; built on Ubuntu 22.04. WebKitGTK 4.1 alone cannot run this artifact. |
 
-Each archive extracts to a folder of the same base name containing `routenest-desktop.exe` (Windows) or `routenest-desktop` (macOS/Linux), `LICENSE`, `THIRD_PARTY_NOTICES.md` and release instructions as `README.md`. Separate SBOMs are `routenest_0.1.0-beta.1_windows_amd64.spdx.json`, `routenest_0.1.0-beta.1_darwin_arm64.spdx.json` and `routenest_0.1.0-beta.1_linux_amd64.spdx.json`. An SBOM inventories the built artifact; it is not vulnerability-free certification.
+Each archive extracts to a folder of the same base name containing `routenest-desktop.exe` (Windows) or `routenest-desktop` (macOS/Linux), `LICENSE` and `THIRD_PARTY_NOTICES.md`. The immutable v0.2.0 archive also contains `README.md`; the next release omits it. Use [installation](../docs/installation.md) for current instructions. Separate SBOMs use the release version and target, for example `routenest_0.2.0_windows_amd64.spdx.json`. An SBOM inventories the built artifact; it is not vulnerability-free certification.
 
-No Go, Node.js or development headers are needed to run a download. Linux desktop trust optionally requires an unlocked Secret Service in the login session; unavailable protected storage falls back to password sign-in. The app needs a graphical desktop; use the source-built CLI/server for headless deployments. Older OS versions and clean-system installation are not broadly certified.
+No Go, Node.js or development headers are needed to run a download. Linux desktop trust optionally requires an unlocked Secret Service in the login session; unavailable protected storage falls back to password sign-in. The app needs a graphical desktop; use the headless Linux executable or package for SSH, WSL and server deployments. Older OS versions and clean-system installation are not broadly certified.
 
 On Ubuntu 22.04, the runtime packages are:
 
@@ -35,12 +35,12 @@ Download only from the official tagged release. Before extraction, check the arc
 ```bash
 (
 set -euo pipefail
-base=routenest_0.1.0-beta.1_linux_amd64
+base=routenest_0.2.0_linux_amd64
 for file in "$base.tar.gz" "$base.spdx.json"; do
     awk -v file="$file" '$2 == file { print; n++ } END { if (n != 1) exit 1 }' SHA256SUMS | sha256sum --check -
 done
 for file in "$base.tar.gz" "$base.spdx.json" SHA256SUMS; do
-    gh attestation verify "$file" --repo dhananjaym182/RouteNest --signer-workflow dhananjaym182/RouteNest/.github/workflows/build.yml --source-ref refs/tags/v0.1.0-beta.1
+    gh attestation verify "$file" --repo dhananjaym182/RouteNest --signer-workflow dhananjaym182/RouteNest/.github/workflows/build.yml --source-ref refs/tags/v0.2.0
 done
 )
 ```
@@ -50,8 +50,8 @@ Both archive and SBOM checksums must report `OK`; all attestations must identify
 For an immutable published release, additionally verify GitHub's signed release/asset binding before extraction or launch:
 
 ```bash
-gh release verify v0.1.0-beta.1 --repo dhananjaym182/RouteNest &&
-gh release verify-asset v0.1.0-beta.1 ./routenest_0.1.0-beta.1_linux_amd64.tar.gz --repo dhananjaym182/RouteNest
+gh release verify v0.2.0 --repo dhananjaym182/RouteNest &&
+gh release verify-asset v0.2.0 ./routenest_0.2.0_linux_amd64.tar.gz --repo dhananjaym182/RouteNest
 ```
 
 Substitute your platform's archive and repeat `verify-asset` for its SBOM and `SHA256SUMS` when checking every asset. Immutable-release verification is separate from Build-workflow provenance and requires an immutable published release; a draft does not prove immutability.
@@ -74,7 +74,7 @@ The gateway binds to `127.0.0.1` by default. A hosted/non-loopback listener requ
 
 Provider credentials, refresh tokens and generated client keys remain **plaintext in the data directory**, protected by filesystem permissions rather than encryption at rest. Desktop OS-vault trust does not encrypt provider secrets or defeat same-user malware. Protect capture logs, data and backups. See [security guidance](../README.md#security).
 
-## Preview limitations
+## Release limitations
 
 - Presets are configuration templates, not certification of all providers, models, authentication flows or account entitlements. Follow upstream terms, pricing and limits. Free-first/free-only routing is not a zero-cost guarantee, and the Cline account integration is unofficial.
 - OpenAI Responses is a chat-completions-backed subset. Full Responses features, non-text cross-protocol translation and normalized structured output are not promised; token counts are local estimates.
@@ -97,7 +97,7 @@ Older binaries may reject newer beta administrator metadata. Downgrade with the 
 
 ## Building for each platform
 
-Source builds require **Go 1.26.11 or newer**. Wails uses native WebView bindings: build on each target OS, and keep compilation separate from runtime validation. `desktop/build.sh` builds the current OS/architecture with `desktop production` tags and embeds version, commit and build date. Set `VERSION=v0.1.0-beta.1` for a local version-labelled build.
+Source builds require **Go 1.26.11 or newer**. Wails uses native WebView bindings: build on each target OS, and keep compilation separate from runtime validation. `desktop/build.sh` builds the current OS/architecture with `desktop production` tags and embeds version, commit and build date. Set `VERSION=v0.2.0` for a local version-labelled build.
 
 ### Windows
 
@@ -126,7 +126,7 @@ xcode-select --install
 CGO_LDFLAGS="${CGO_LDFLAGS:+$CGO_LDFLAGS }-framework UniformTypeIdentifiers" ./desktop/build.sh
 ```
 
-Output: `desktop/build/darwin-arm64/routenest-desktop` on Apple Silicon or `desktop/build/darwin-amd64/routenest-desktop` on Intel. Intel is a source-build option, not a published preview artifact or a CI-certified target. This does not perform Developer ID signing or notarization.
+Output: `desktop/build/darwin-arm64/routenest-desktop` on Apple Silicon or `desktop/build/darwin-amd64/routenest-desktop` on Intel. Intel is a source-build option, not a published artifact or a CI-certified target. This does not perform Developer ID signing or notarization.
 
 ### Linux
 
@@ -152,9 +152,9 @@ This local build needs 4.1 runtime libraries and is not the official 4.0-linked 
 
 Keep build output separate from live state. Never bundle `.routenest-*`, `admin-auth/`, `capture-logs/`, legacy `.cline-*` credentials or your data-directory backup into a package.
 
-`desktop/dist.sh` is a Windows-only local ZIP helper, not the published release workflow. It does not sign, attest or notarize the result, and its bundled instructions are not the authoritative preview setup guide; distribute the current security/setup guidance with local packages.
+`desktop/dist.sh` is a Windows-only local ZIP helper, not the published release workflow. It does not sign, attest or notarize the result, and its bundled instructions are not the authoritative setup guide; distribute the current security/setup guidance with local packages.
 
-`desktop/sign-self.ps1` is an optional local self-signing helper. A self-signed certificate is not a trusted publisher identity and does not eliminate SmartScreen warnings; signing also changes the file digest, so it no longer matches official checksums or attestations. Do not import an unfamiliar root certificate or bypass system-wide protections. macOS Developer ID signing and notarization are not performed by the preview workflow.
+`desktop/sign-self.ps1` is an optional local self-signing helper. A self-signed certificate is not a trusted publisher identity and does not eliminate SmartScreen warnings; signing also changes the file digest, so it no longer matches official checksums or attestations. Do not import an unfamiliar root certificate or bypass system-wide protections. macOS Developer ID signing and notarization are not performed by the release workflow.
 
 ## Debug builds and self-checks
 
@@ -176,14 +176,14 @@ The artifact filename differs by platform. `-initialize-empty-account-store` is 
 
 The [Test workflow](../.github/workflows/test.yml) covers module verification, Go tests/vet/race on Linux and Windows, desktop-tag authentication tests, dedicated Windows persistence tests, JavaScript/localization contracts, authenticated Chromium journeys, a desktop bridge simulation and a Docker persistence smoke test.
 
-The [Build workflow](../.github/workflows/build.yml) depends on those tests, validates release metadata, compiles production-tag desktop tests without executing them, builds natively on Windows x64, macOS 15 arm64 and Ubuntu 22.04 x64, and runs windowless readiness self-checks. It packages versioned archives with license/notices and instructions, generates SPDX SBOMs, validates the exact asset inventory and `SHA256SUMS`, and generates tag-bound build/SBOM attestations before creating a reviewable prerelease draft. Read the tagged run for actual results, not historical reports; a draft is not publication or proof of immutability.
+The [Build workflow](../.github/workflows/build.yml) depends on those tests, validates release metadata, compiles production-tag desktop tests without executing them, builds natively on Windows x64, macOS 15 arm64 and Ubuntu 22.04 x64, and runs windowless readiness self-checks. It packages desktop archives with license/notices (no bundled README), cross-builds headless Linux executables and builds Debian/RPM packages, generates SPDX SBOMs, validates the exact asset inventory and `SHA256SUMS`, and generates tag-bound build/SBOM attestations before creating a reviewable prerelease draft. Read the tagged run for actual results, not historical reports; a draft is not publication or proof of immutability.
 
 Simulations, native builds, checksums and provenance do not certify packaged Wails/WebView IPC, real Windows Credential Manager/macOS Keychain/Linux Secret Service behavior, installation/reopen, signed upgrades, all OS versions or every live provider.
 
 ## Technical notes
 
 - `go build .` builds the CLI/server, not the desktop. Native desktop builds use both `desktop` and `production`; Linux 4.1 builds also need `webkit2_41`.
-- The built-in update check follows stable releases only; obtain beta previews explicitly from their tagged release page.
+- The built-in update check follows stable releases only; obtain prereleases explicitly from their tagged release page.
 - `CLINE_PROXY_PORT` or `-port` overrides port `3457`. An occupied gateway port is rejected, not killed or treated as this installation.
 - Native setup and the console stay on the embedded Wails origin with no extra binding origins. Private Go API transport reuses administrator sessions, server-side roles and session-bound CSRF; ordinary localhost browsers cannot redeem native session handoffs.
 - Trusted-device secrets use the OS credential-store adapter with no plaintext fallback. Password login remains available when the vault is unavailable, locked or corrupt.

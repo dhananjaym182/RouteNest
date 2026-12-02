@@ -33,6 +33,9 @@ type SecurityOptions struct {
 	EnableHSTS        bool
 	BootstrapPassword string
 	DeliverBootstrap  func(string) error
+	// ReusePendingBootstrap lets a headless service start after the local
+	// `routenest auth setup` command delivered a one-time secret.
+	ReusePendingBootstrap bool
 }
 
 type adminSecurityRuntime struct {
@@ -107,10 +110,11 @@ func openAdminSecurity(opts SecurityOptions) (*adminSecurityRuntime, error) {
 		deliver = deliverBootstrapToTTY
 	}
 	service, err := adminauth.NewService(repo, adminauth.Options{
-		BootstrapPassword:  bootstrapPassword,
-		DeliverBootstrap:   deliver,
-		Legacy:             legacyAdminCredential(),
-		MarkLegacyMigrated: markLegacyAdminMigrated,
+		BootstrapPassword:     bootstrapPassword,
+		DeliverBootstrap:      deliver,
+		ReusePendingBootstrap: opts.ReusePendingBootstrap,
+		Legacy:                legacyAdminCredential(),
+		MarkLegacyMigrated:    markLegacyAdminMigrated,
 	})
 	if err != nil {
 		_ = repo.Close()

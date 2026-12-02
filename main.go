@@ -84,7 +84,11 @@ func main() {
 		fmt.Println()
 		return
 	}
-	securityOptions, err := admin.SecurityOptionsFromEnvironment(admin.SecurityOptions{ListenHost: *host, ListenPort: *port})
+	securityOptions, err := admin.SecurityOptionsFromEnvironment(admin.SecurityOptions{
+		ListenHost:            *host,
+		ListenPort:            *port,
+		ReusePendingBootstrap: true,
+	})
 	if err != nil {
 		log.Fatalf("Administrator security configuration failed: %v", err)
 	}

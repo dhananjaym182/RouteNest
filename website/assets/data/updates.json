@@ -3,6 +3,11 @@
   "entries": [
     {
       "date": "2026-12-02",
+      "title": "Headless Linux packaging and clean release archives",
+      "body": "Added headless Linux amd64/arm64 builds with Debian and RPM packaging, a hardened systemd unit, and local routenest auth setup for fresh installations. Desktop archives now carry only the executable, license and third-party notices; installation guidance lives in the repository and website."
+    },
+    {
+      "date": "2026-12-02",
       "title": "In-process context savings",
       "body": "Added an opt-in context compressor built into the gateway binary. It recognizes git, grep, find, ls, tree, line-numbered file reads and build output, records bytes and estimated tokens saved on each request, supports a per-request bypass header, and optionally delegates to a local Headroom service. Also hardened automatic context compaction for combo and Anthropic context-management paths."
     },

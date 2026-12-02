@@ -321,6 +321,7 @@ func TestAuthStatusBootstrapAndRecoveryModes(t *testing.T) {
 			recovery := "unavailable before administrator setup"
 			if mode == "bootstrap" {
 				state.BootstrapPHC = adminStatusFixturePHC
+				status = "bootstrap prepared; start RouteNest and use the one-time secret"
 			} else {
 				state = adminStatusFixture(time.Now().UTC())
 				state.RecoveryCodePHC = ""

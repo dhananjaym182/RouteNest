@@ -14,6 +14,7 @@ import (
 )
 
 const adminAuthCommands = `Administrator authentication commands:
+  routenest auth setup   Prepare a confirmed-fresh headless installation and print one secret
   routenest auth status  Show administrator authentication status without changing state
   routenest auth recover  Start owner-controlled offline emergency recovery
   routenest auth recover --help  Show recovery requirements without changing state
@@ -28,9 +29,11 @@ const adminPasswordGuidance = `Administrator password and recovery:
     the controlling terminal in the browser and set the permanent admin password.
     The secret is printed in the terminal or console window that started RouteNest (Windows,
     macOS and Linux); restarting before setup completes prints a new one.
-    Headless first startup (Docker, a service, no terminal) requires
-    ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD supplied privately;
-    this bootstrap secret does not reset an existing password.
+    Headless first startup (a service without a terminal): run
+    routenest auth setup as the data-directory owner in a local terminal,
+    then start the service. The command prints one installation-specific
+    secret; it does not reset an existing password. Docker may instead pass
+    ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD privately for one startup.
     Setup also issues the first recovery code, shown once: save it before continuing.
   Native desktop: go build -tags "desktop production" -o routenest-desktop .
     Open routenest-desktop. Confirmed fresh installations show native password setup,
@@ -69,6 +72,19 @@ Usage:
 
 ` + adminAuthCommands + "\n\n" + adminPasswordGuidance
 
+const adminSetupUsage = `Usage: routenest auth setup
+
+Prepares a confirmed-fresh headless data directory for first use. Run it as the
+data-directory owner in a local controlling terminal; it refuses established,
+prepared, corrupt or uncertain installations. The command creates the empty
+client-key store, prints a one-time administrator bootstrap secret privately,
+and writes only the verifier. Start RouteNest afterwards and finish setup in the
+admin console. It never creates a common password and never reinitializes state.
+
+For Debian/RPM installs, run:
+  sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth setup
+`
+
 const adminStatusUsage = `Usage: routenest auth status
 
 Validates the existing administrator snapshot and audit journal without changing files,
@@ -104,6 +120,15 @@ func runAdminAuthCommand(args []string, stdout io.Writer) (bool, error) {
 		return true, err
 	}
 	switch args[1] {
+	case "setup":
+		if len(args) == 3 && (args[2] == "--help" || args[2] == "-h") {
+			_, err := fmt.Fprint(stdout, adminSetupUsage)
+			return true, err
+		}
+		if len(args) != 2 {
+			return true, fmt.Errorf("usage: routenest auth setup (run as the data-directory owner in a local terminal)")
+		}
+		return true, admin.SetupFreshHeadless(context.Background())
 	case "status":
 		if len(args) == 3 && (args[2] == "--help" || args[2] == "-h") {
 			_, err := fmt.Fprintln(stdout, adminStatusUsage)
@@ -156,6 +181,9 @@ func writeAdminAuthStateStatus(stdout io.Writer, state auth.State, now time.Time
 	recovery := "available after stopping every RouteNest process; requires the data-directory owner and a local terminal"
 	if !state.Initialized {
 		status = "bootstrap required"
+		if state.BootstrapPHC != "" {
+			status = "bootstrap prepared; start RouteNest and use the one-time secret"
+		}
 		recovery = "unavailable before administrator setup"
 	} else if state.RecoveryPHC != "" {
 		status = "offline recovery completion required"
@@ -205,7 +233,7 @@ func enabledLabel(enabled bool) string {
 
 func configureRootHelp(command *flag.FlagSet) {
 	command.Usage = func() {
-		_, _ = fmt.Fprintf(command.Output(), "Usage: routenest [options]\n       routenest auth <status|recover|help>\n\n%s\n\n%s\n\nOptions:\n", adminAuthCommands, adminPasswordGuidance)
+		_, _ = fmt.Fprintf(command.Output(), "Usage: routenest [options]\n       routenest auth <setup|status|recover|help>\n\n%s\n\n%s\n\nOptions:\n", adminAuthCommands, adminPasswordGuidance)
 		command.PrintDefaults()
 	}
 }

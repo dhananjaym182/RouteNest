@@ -1,0 +1,32 @@
+#!/bin/sh
+set -e
+
+if ! getent group routenest >/dev/null 2>&1; then
+    addgroup --system routenest >/dev/null
+fi
+if ! getent passwd routenest >/dev/null 2>&1; then
+    adduser --system --ingroup routenest --home /nonexistent \
+        --no-create-home --shell /usr/sbin/nologin routenest >/dev/null
+fi
+
+install -d -m 0700 -o routenest -g routenest /var/lib/routenest
+install -d -m 0755 /etc/routenest
+
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable routenest.service >/dev/null 2>&1 || true
+    # On a fresh install the unit condition skips this start until `auth setup`.
+    systemctl start routenest.service >/dev/null 2>&1 || true
+fi
+
+cat <<'EOF'
+RouteNest installed. Administration listens on 127.0.0.1:3457.
+For first-time setup, run this as the service user in a local terminal:
+  sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth setup
+Then start the service:
+  sudo systemctl restart routenest
+Open the console through an SSH tunnel:
+  ssh -L 3457:127.0.0.1:3457 user@host
+  http://127.0.0.1:3457/admin/
+Existing data in /var/lib/routenest is preserved across upgrades.
+EOF

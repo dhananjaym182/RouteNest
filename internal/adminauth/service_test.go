@@ -618,3 +618,30 @@ func TestRecordCredentialEventIsRedactedAndDurable(t *testing.T) {
 		t.Fatalf("failed outcome = %+v", got[1])
 	}
 }
+
+func TestReusePendingBootstrapOnlyWhenExplicitlyAllowed(t *testing.T) {
+	r := newMemoryRepo()
+	delivered := ""
+	opts := Options{
+		PasswordParams:        PasswordParams{19 * 1024, 2, 1, 16, 32},
+		DeliverBootstrap:      func(v string) error { delivered = v; return nil },
+		ReusePendingBootstrap: true,
+	}
+	if _, err := NewService(r, opts); err != nil {
+		t.Fatal(err)
+	}
+	first := delivered
+	if first == "" {
+		t.Fatal("secret not delivered")
+	}
+	s, err := NewService(r, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if delivered != first {
+		t.Fatal("explicit reuse rotated the delivered secret")
+	}
+	if _, err := s.CompleteBootstrap(context.Background(), first, "permanent admin password"); err != nil {
+		t.Fatal(err)
+	}
+}

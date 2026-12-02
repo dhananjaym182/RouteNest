@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+if [ -d /run/systemd/system ]; then
+    if [ "$1" = "remove" ]; then
+        systemctl stop routenest.service >/dev/null 2>&1 || true
+        systemctl disable routenest.service >/dev/null 2>&1 || true
+    else
+        # Upgrade: stop the old process; postinst starts the new one.
+        systemctl stop routenest.service >/dev/null 2>&1 || true
+    fi
+fi
+
+exit 0

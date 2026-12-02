@@ -42,7 +42,6 @@
     if (!nav || !nav.classList.contains('open')) return;
     nav.classList.remove('open');
     if (navToggle) navToggle.setAttribute('aria-expanded', 'false');
-    if (navPanel) navPanel.inert = false;
     navPanel = null;
     if (returnFocus && navToggle) navToggle.focus();
   }
@@ -52,8 +51,7 @@
     nav.classList.add('open');
     navToggle.setAttribute('aria-expanded', 'true');
     var first = nav.querySelector('a');
-    if (!navPanel) navPanel = nav;
-    navPanel.inert = true;
+    navPanel = nav;
     if (first) {
       // Defer focus so the active-element change happens after the open state is visible.
       window.requestAnimationFrame(function () { first.focus(); });
@@ -136,6 +134,27 @@
   // never act on a stale open menu.
   applyMediaState();
   window.matchMedia('(max-width: 900px)').addEventListener('change', applyMediaState);
+
+  /* ---------- Header state and scroll reveal ---------- */
+  var siteHeader = $('.site-header');
+  if (siteHeader) {
+    function syncHeader() { siteHeader.classList.toggle('is-scrolled', window.scrollY > 8); }
+    window.addEventListener('scroll', syncHeader, { passive: true });
+    syncHeader();
+  }
+  if ('IntersectionObserver' in window) {
+    var revealObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    $all('.reveal').forEach(function (el) { revealObserver.observe(el); });
+  } else {
+    $all('.reveal').forEach(function (el) { el.classList.add('is-visible'); });
+  }
 
   /* ---------- Back to top ---------- */
   var backTop = $('#back-top');
@@ -386,7 +405,15 @@
       var body = document.createElement('div');
       body.className = 'release-body';
       renderBody(body, release.body);
-      if (body.childNodes.length) card.appendChild(body);
+      if (body.childNodes.length) {
+        var details = document.createElement('details');
+        details.className = 'release-notes';
+        var summary = document.createElement('summary');
+        summary.textContent = 'Release notes';
+        details.appendChild(summary);
+        details.appendChild(body);
+        card.appendChild(details);
+      }
 
       var assets = Array.isArray(release.assets) ? release.assets.filter(function (a) { return typeof a === 'string' && a; }) : [];
       if (assets.length) {
@@ -468,6 +495,61 @@
           meta.textContent = allReleases.length + (allReleases.length === 1 ? ' published release.' : ' published releases.');
         }
       });
+  }
+
+  /* ---------- Release-aware downloads ---------- */
+  var downloadSlots = $all('[data-release-asset]');
+  if (downloadSlots.length) {
+    fetch(BASE + 'assets/data/releases.json', { cache: 'no-store' })
+      .then(function (res) { if (!res.ok) throw new Error('unavailable'); return res.json(); })
+      .then(function (data) {
+        var releases = (data && Array.isArray(data.releases) ? data.releases : [])
+          .filter(function (r) { return r && typeof r.tag === 'string' && r.tag; })
+          .sort(function (a, b) { return new Date(b.date || 0) - new Date(a.date || 0); });
+        var latest = null;
+        for (var i = 0; i < releases.length; i++) {
+          if (releases[i].prerelease !== true) { latest = releases[i]; break; }
+        }
+        if (!latest) return;
+        var version = latest.tag.replace(/^v/, '');
+        var versionEl = $('[data-release-version]');
+        if (versionEl) versionEl.textContent = latest.tag;
+        var dateEl = $('[data-release-date]');
+        if (dateEl) {
+          var d = new Date(latest.date || '');
+          var formatted = isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(d);
+          dateEl.textContent = (latest.prerelease ? 'Prerelease' : 'Stable release') + (formatted ? ' · ' + formatted : '');
+        }
+        var releaseLink = $('[data-release-url]');
+        var releaseUrl = '';
+        try {
+          var parsedRelease = new URL(latest.url, window.location.origin);
+          if (parsedRelease.protocol === 'https:' && parsedRelease.hostname === 'github.com') releaseUrl = parsedRelease.href;
+        } catch (e) { /* keep the static release link */ }
+        if (releaseLink && releaseUrl) releaseLink.href = releaseUrl;
+        var assets = Array.isArray(latest.assets) ? latest.assets : [];
+        downloadSlots.forEach(function (slot) {
+          var suffix = slot.getAttribute('data-release-asset') || '';
+          var name = 'routenest_' + version + '_' + suffix;
+          var status = slot.querySelector('[data-asset-status]');
+          var link = slot.querySelector('[data-asset-link]');
+          if (assets.indexOf(name) !== -1) {
+            if (status) {
+              status.textContent = 'Published';
+              status.className = 'status-note live';
+            }
+            if (link) {
+              link.href = 'https://github.com/dhananjaym182/RouteNest/releases/download/' + encodeURIComponent(latest.tag) + '/' + encodeURIComponent(name);
+              link.textContent = suffix.indexOf('.deb') >= 0 || suffix.indexOf('.rpm') >= 0 ? 'Download package' : 'Download binary';
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+            }
+          } else if (status) {
+            status.textContent = 'Not in ' + latest.tag;
+          }
+        });
+      })
+      .catch(function () { /* keep the static status and source-build links */ });
   }
 
   /* ---------- Curated development updates ---------- */

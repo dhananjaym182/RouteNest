@@ -14,7 +14,7 @@ no Go, Node.js runtime, framework, database or backend API is required to render
 website/
 ├── index.html            Homepage
 ├── features/index.html   Detailed feature guide
-├── docs/index.html       Installation, setup, routing and client documentation
+├── docs/index.html       Index of authoritative GitHub documentation
 ├── updates/index.html    Release history and curated project notes
 ├── download/index.html   Desktop artifacts and source-build instructions
 ├── 404.html              Not-found page (served by GitHub Pages)
@@ -23,7 +23,7 @@ website/
 ├── assets/
 │   ├── css/              base.css, pages.css, docs.css
 │   ├── js/               theme-init.js, site.js
-│   ├── images/           logo.svg, icon-512.png
+│   ├── images/           logo.svg, icon-512.png, verified admin screenshots
 │   └── data/             releases.json, updates.json
 └── scripts/
     ├── fetch-releases.mjs
@@ -52,7 +52,7 @@ node website/scripts/validate-site.mjs
 ```
 
 The validator checks required files, internal links and anchors, base-path usage,
-JSON data shapes and sitemap entries. It exits non-zero on any issue.
+GitHub documentation paths, JSON data shapes and sitemap entries. It exits non-zero on any issue.
 
 ## Release updates
 

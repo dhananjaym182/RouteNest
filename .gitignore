@@ -86,6 +86,8 @@ PLAN-*.md
 !/docs/adr/
 !/docs/adr/*.md
 !/docs/admin-security.md
+!/docs/installation.md
+!/docs/api-configuration.md
 !/docs/desktop-trusted-auth-research.md
 !/docs/desktop-authentication-review.md
 !/docs/extremerouter-adaptation-review.md

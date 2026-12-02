@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documentation — RouteNest</title>
-<meta name="description" content="RouteNest documentation: quick start, installation for desktop, binary and Docker, first-run setup, providers, models, routing, client configuration, security and troubleshooting.">
+<meta name="description" content="RouteNest documentation index: installation for desktop, headless Linux and packages; provider and client configuration; routing, security, release verification and project references.">
 <link rel="canonical" href="https://dhananjaym182.github.io/RouteNest/docs/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="RouteNest">
 <meta property="og:title" content="Documentation — RouteNest">
-<meta property="og:description" content="Install RouteNest, complete first-run setup, connect providers and clients, and configure routing.">
+<meta property="og:description" content="Authoritative RouteNest guides for installation, configuration, routing, security and releases.">
 <meta property="og:url" content="https://dhananjaym182.github.io/RouteNest/docs/">
 <meta property="og:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0b100e">
+<meta name="twitter:title" content="Documentation — RouteNest">
+<meta name="twitter:description" content="Authoritative RouteNest guides for installation, configuration, routing, security and releases.">
+<meta name="twitter:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
+<meta name="theme-color" content="#0B0A12">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <link rel="icon" type="image/svg+xml" href="/RouteNest/assets/images/logo.svg">
 <link rel="apple-touch-icon" href="/RouteNest/assets/images/icon-512.png">
@@ -56,348 +59,204 @@
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/RouteNest/">Home</a><span aria-hidden="true">/</span><span>Documentation</span></nav>
       <span class="eyebrow"><span class="dot"></span>Documentation</span>
-      <h1>Install, configure and verify RouteNest</h1>
-      <p class="lede">These instructions come from the repository’s README, release notes and security guide. Where a platform or artifact is not published, this page says so instead of inventing one.</p>
+      <h1>Guides live in the repository</h1>
+      <p class="lede">This page is an index, not a second copy. Every guide below is the authoritative Markdown file on GitHub, so installation steps and security rules cannot drift between two places.</p>
     </div>
   </div>
 
-  <div class="container docs-layout">
-    <aside class="docs-side">
-      <h2>On this page</h2>
-      <nav id="docs-nav" class="docs-nav" aria-label="Documentation sections">
-        <a href="#quick-start">Quick start</a>
-        <a href="#installation">Installation</a>
-        <a href="#first-run">First-run setup</a>
-        <a href="#providers">Connecting providers</a>
-        <a href="#models">Configuring models</a>
-        <a href="#routing">Routing policies</a>
-        <a href="#context-savings">Context savings</a>
-        <a href="#client-config">Client configuration</a>
-        <a href="#security">Administrator security</a>
-        <a href="#troubleshooting">Troubleshooting</a>
-        <a href="#faq">FAQ</a>
-      </nav>
-    </aside>
-
-    <div class="docs-content">
-      <section id="quick-start">
-        <h2>Quick start</h2>
-        <p>RouteNest is a self-hosted AI gateway. Once it is running and at least one model is enabled, point a client at one base URL and RouteNest chooses the upstream.</p>
-        <ol>
-          <li><strong>Install</strong> the desktop app, build the binary, or start the Docker compose file.</li>
-          <li><strong>Configure</strong> a provider, account or local runtime, and enable a model.</li>
-          <li><strong>Connect a client</strong> using the <code>/v1</code> base URL and a client API key from the console.</li>
-        </ol>
-        <div class="callout">
+  <div class="container">
+    <section class="doc-intro" id="quick-start">
+      <div>
+        <span class="mono-label">Quick start</span>
+        <h2 class="mt-1">Choose how you want to run it</h2>
+        <p class="lede mt-1">Desktop builds are published for v0.2.0. Headless Linux binaries and packages are part of the next release build. Build from source at any time with Go 1.26 or newer.</p>
+        <div class="chips mt-2">
+          <span class="tag success">Stable v0.2.0</span>
+          <span class="tag">Go 1.26</span>
+          <span class="tag">Loopback by default</span>
+        </div>
+        <div class="callout mt-3">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          <p><strong>Before real traffic:</strong> save the recovery code shown at setup, create a client API key, and send a small request through each provider you plan to rely on.</p>
+          <p>Never ship a common temporary password. Fresh installations create a permanent administrator password and show a recovery code once; the recovery code is the supported way back in.</p>
         </div>
+      </div>
+      <div class="doc-quick" id="source">
+        <h2>Source build</h2>
+        <p>One static binary serves the API and the embedded admin console.</p>
         <div class="code">
-          <div class="code-head">
-            <span class="code-label">First request</span>
-            <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>export ROUTENEST_KEY="&lt;key generated in the console&gt;"
-curl http://127.0.0.1:3457/v1/models \
-  -H "Authorization: Bearer $ROUTENEST_KEY"</code></pre>
+          <div class="code-head"><span class="code-label">Build and run</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+          <pre><code>CGO_ENABLED=0 go build -trimpath \
+  -ldflags="-s -w" -o routenest .
+./routenest</code></pre>
         </div>
-      </section>
+        <p class="small muted mt-2">Open <code>http://127.0.0.1:3457/admin/</code>. A confirmed fresh directory needs one-time initialization; see the installation guide.</p>
+        <a class="btn btn-sm mt-2" href="/RouteNest/docs/#install">Installation paths</a>
+      </div>
+    </section>
 
-      <section id="installation">
-        <h2>Installation</h2>
-        <p>Choose the deployment that fits. Prebuilt desktop archives are published for the preview release; the CLI/server and Docker paths are built from source.</p>
+    <section class="doc-cat" id="install">
+      <div class="doc-cat-head">
+        <h2>Install and run</h2>
+        <p>Desktop, headless Linux, packages, WSL and upgrades. Runtime requirements differ by artifact.</p>
+      </div>
+      <div class="doc-grid">
+        <span id="packages" class="sr-only">Package installs</span>
+        <article class="doc-card">
+          <span class="doc-kind">Guide · installation</span>
+          <h3>Installation guide</h3>
+          <p>Desktop archives, headless Linux executables, Debian/RPM packages, systemd, WSL, first administrator setup, checksums and removal.</p>
+          <div class="doc-labels"><span>Linux</span><span>macOS</span><span>Windows</span><span>WSL</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md" rel="noopener noreferrer" target="_blank">Open installation guide <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Guide · desktop</span>
+          <h3>Desktop application</h3>
+          <p>Native setup, OS-protected device trust, window lifecycle, platform requirements, local builds and desktop-specific limitations.</p>
+          <div class="doc-labels"><span>Windows</span><span>macOS</span><span>Linux</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/desktop/README.md" rel="noopener noreferrer" target="_blank">Open desktop guide <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card" id="headless">
+          <span class="doc-kind">Guide · headless</span>
+          <h3>Headless Linux and WSL</h3>
+          <p>Run without GTK, WebKit or a graphical session. Covers SSH tunnels, systemd, package installation and the safe first-run setup command.</p>
+          <div class="doc-labels"><span>SSH</span><span>systemd</span><span>WSL</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#headless-linux" rel="noopener noreferrer" target="_blank">Open headless guide <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Guide · verification</span>
+          <h3>Verify a release</h3>
+          <p>Check the archive, SBOM and <code>SHA256SUMS</code>, then verify GitHub build attestations and immutable release bindings.</p>
+          <div class="doc-labels"><span>SHA-256</span><span>SBOM</span><span>attestation</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/RELEASE_NOTES.md#install-and-verify" rel="noopener noreferrer" target="_blank">Open verification commands <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
 
-        <h3>Desktop app (prebuilt)</h3>
-        <p>Download the archive, its SPDX SBOM and <code>SHA256SUMS</code> from the <a href="/RouteNest/updates/">release page</a>, verify them, then extract and launch. These are archives of standalone executables, not installers.</p>
-        <ul>
-          <li><strong>Windows x64:</strong> requires Microsoft Edge WebView2 Runtime. Windows 11 includes it; updated Windows 10 usually does.</li>
-          <li><strong>macOS Apple Silicon:</strong> uses system WKWebView. No Intel artifact is published.</li>
-          <li><strong>Linux x64:</strong> compatible glibc-based desktop with GTK 3 and <strong>WebKitGTK 4.0</strong>. WebKitGTK 4.1 alone is insufficient.</li>
-        </ul>
+    <section class="doc-cat" id="operate">
+      <div class="doc-cat-head">
+        <h2>Configure and operate</h2>
+        <p>Providers, models, routing policy, client keys, context handling and the admin console.</p>
+      </div>
+      <div class="doc-grid">
+        <article class="doc-card">
+          <span class="doc-kind">Guide · configuration</span>
+          <h3>API and provider configuration</h3>
+          <p>Create client keys, connect providers, approve models, set aliases and combos, and point OpenAI or Anthropic clients at the gateway.</p>
+          <div class="doc-labels"><span>providers</span><span>client keys</span><span>routing</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md" rel="noopener noreferrer" target="_blank">Open configuration guide <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Reference · behavior</span>
+          <h3>How routing works</h3>
+          <p>Logical models, account selection, cooldowns, ordered combos, the global fallback chain and free-first classification.</p>
+          <div class="doc-labels"><span>routing</span><span>fallback</span><span>free-first</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#how-routing-works" rel="noopener noreferrer" target="_blank">Open routing reference <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Reference · context</span>
+          <h3>Context savings</h3>
+          <p>The in-process compressor, supported tool-output formats, request receipts, the bypass header and the optional Headroom engine.</p>
+          <div class="doc-labels"><span>context</span><span>compression</span><span>logs</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#context-savings" rel="noopener noreferrer" target="_blank">Open context savings <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Design · model API</span>
+          <h3>Model and API contracts</h3>
+          <p>Model naming, provider pinning, the supported Responses subset and the administrative API surface.</p>
+          <div class="doc-labels"><span>contracts</span><span>models</span><span>API</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/model-api.md" rel="noopener noreferrer" target="_blank">Open model API notes <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
 
-        <h3>CLI / server binary</h3>
-        <p>Building requires Go 1.26.11 or newer. The result is one statically linked binary with the admin console embedded.</p>
-        <div class="code">
-          <div class="code-head">
-            <span class="code-label">Build and run</span>
-            <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>go build -o routenest .
-./routenest                # 127.0.0.1:3457
-./routenest -port 8080     # custom port
-./routenest -host 0.0.0.0  # requires hosted-admin settings</code></pre>
-        </div>
-        <p>Open <code>http://127.0.0.1:3457/admin/</code> for the admin console. The listen address can also be set with <code>CLINE_PROXY_HOST</code>.</p>
+    <section class="doc-cat" id="security">
+      <div class="doc-cat-head">
+        <h2>Security and administration</h2>
+        <p>Administrator identity, reverse-proxy deployment, recovery, client-key separation and vulnerability reporting.</p>
+      </div>
+      <div class="doc-grid">
+        <article class="doc-card">
+          <span class="doc-kind">Guide · security</span>
+          <h3>Administrator security</h3>
+          <p>Canonical URL, trusted proxies, HSTS, OIDC/SAML, roles, sessions, recovery codes, trusted desktop devices and the audit journal.</p>
+          <div class="doc-labels"><span>OIDC</span><span>SAML</span><span>recovery</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/admin-security.md" rel="noopener noreferrer" target="_blank">Open security guide <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Policy · disclosure</span>
+          <h3>Security policy</h3>
+          <p>How to report a vulnerability privately, what is in scope, and the project’s security expectations for deployments.</p>
+          <div class="doc-labels"><span>vulnerability</span><span>disclosure</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">Open security policy <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Reference · hardening</span>
+          <h3>Exposure and data handling</h3>
+          <p>Loopback defaults, non-loopback requirements, plaintext provider credentials, filesystem permissions and backup expectations.</p>
+          <div class="doc-labels"><span>hardening</span><span>backups</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#security" rel="noopener noreferrer" target="_blank">Open security notes <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Reference · recovery</span>
+          <h3>Password and recovery commands</h3>
+          <p>Administrator status, one-time setup guidance, offline owner recovery and the rule that initialization flags never reset an established install.</p>
+          <div class="doc-labels"><span>CLI</span><span>recovery</span><span>local authority</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#first-administrator" rel="noopener noreferrer" target="_blank">Open setup and recovery <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
 
-        <h3>Docker</h3>
-        <p>The sample compose file binds the backend port to host loopback and mounts <code>./data</code> so recreating the container keeps state.</p>
-        <div class="code">
-          <div class="code-head">
-            <span class="code-label">Docker compose</span>
-            <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>docker compose up -d
-docker compose logs -f
-docker compose down</code></pre>
-        </div>
-        <p>Set the required administrator variables in <code>.env</code> before the first start. State lives in <code>/app/data</code>, mounted to <code>./data</code>. Do not expose the backend port directly to the internet.</p>
-      </section>
+    <section class="doc-cat" id="reference">
+      <div class="doc-cat-head">
+        <h2>Release history and project</h2>
+        <p>Versioned notes, the changelog, contribution rules and third-party attribution.</p>
+      </div>
+      <div class="doc-grid">
+        <article class="doc-card">
+          <span class="doc-kind">Release · changelog</span>
+          <h3>Changelog</h3>
+          <p>Capabilities, fixes and release-line context, including the in-process context savings and auto-compaction work.</p>
+          <div class="doc-labels"><span>versions</span><span>fixes</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/CHANGELOG.md" rel="noopener noreferrer" target="_blank">Open changelog <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Release · notes</span>
+          <h3>Release notes</h3>
+          <p>Current download names, runtime requirements, verification commands, upgrade caveats and validation scope.</p>
+          <div class="doc-labels"><span>v0.2.0</span><span>downloads</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/RELEASE_NOTES.md" rel="noopener noreferrer" target="_blank">Open release notes <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Project · contributing</span>
+          <h3>Contributing</h3>
+          <p>Development setup, test expectations, localization gates and the review process for changes.</p>
+          <div class="doc-labels"><span>development</span><span>tests</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/CONTRIBUTING.md" rel="noopener noreferrer" target="_blank">Open contributing guide <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="doc-card">
+          <span class="doc-kind">Project · notices</span>
+          <h3>Third-party notices</h3>
+          <p>Licenses and attribution for the provider registry, RTK-derived filters and other bundled material.</p>
+          <div class="doc-labels"><span>licenses</span><span>attribution</span></div>
+          <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer" target="_blank">Open notices <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
 
-      <section id="first-run">
-        <h2>First-run setup</h2>
-        <p><strong>There is no default or temporary password.</strong> How you set the first one depends on how you started RouteNest.</p>
-        <div class="compare mt-2">
-          <div class="compare-row"><div class="problem"><b>Desktop app</b>Native setup window asks for a new password and shows the recovery code. No one-time key is involved.</div><div class="answer"><b>CLI from a terminal</b>For a confirmed new data directory, start once with <code>-initialize-empty-account-store</code>. RouteNest prints a one-time secret in the controlling terminal.</div></div>
-          <div class="compare-row"><div class="problem"><b>Docker, a service, or no terminal</b>Set <code>ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD</code> (12 to 1024 bytes, generated randomly) before the first start.</div><div class="answer"><b>After the secret</b>Open <code>/admin/</code>, enter the secret, choose a permanent password, and save the recovery code shown once.</div></div>
-        </div>
-        <div class="code">
-          <div class="code-head">
-            <span class="code-label">Terminal first start</span>
-            <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>./routenest -initialize-empty-account-store</code></pre>
-        </div>
-        <p>For Docker or any start without a terminal, also set <code>ROUTENEST_INITIALIZE_EMPTY_ACCOUNT_STORE=true</code> for that first start only, then remove both variables. Neither control can reset an existing installation.</p>
-        <div class="callout warning">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <p><strong>Forgot your password?</strong> Use <strong>Forgot password?</strong> on the sign-in page. With a saved recovery code you can reset the main <code>admin</code> password. Without one, other users ask a security administrator, and the owner can run <code>routenest auth recover</code> on the server.</p>
-        </div>
-      </section>
-
-      <section id="providers">
-        <h2>Connecting providers</h2>
-        <p>Open <strong>Providers</strong> in the admin console. You can add a preset, a custom OpenAI-compatible endpoint, or a local runtime, then review its models.</p>
-        <ul>
-          <li><strong>API keys</strong> for most hosted providers.</li>
-          <li><strong>Browser or device login</strong> for some presets, such as GitHub Copilot, Kilo Code, Kimi for Coding, Qwen Chat, CodeBuddy and WorkBuddy.</li>
-          <li><strong>No authentication</strong> for local runtimes such as Ollama, vLLM, LM Studio and llama.cpp.</li>
-          <li><strong>Cline accounts</strong> through the device-authorization flow, refresh-token import, or batch import.</li>
-          <li><strong>OpenCode Zen</strong> as a dedicated free-model integration; paid Zen models are rejected rather than forwarded.</li>
-          <li><strong>Qoder</strong> device-login connections alongside Cline accounts.</li>
-        </ul>
-        <div class="callout">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          <p>The Cline integration is <strong>unofficial</strong> and not supported or endorsed by Cline. Cline’s documentation states free-model usage is limited to its IDE extension and CLI. Review Cline’s terms and free-model documentation before using it.</p>
-        </div>
-        <p>Per-provider egress overrides are configured in the same editor. Priority is provider override, then the default egress pool, then environment proxy, then direct. Loopback and private-network IPs always connect directly.</p>
-      </section>
-      <section id="models">
-        <h2>Configuring models</h2>
-        <p>RouteNest syncs model catalogs and waits for your approval before changing what is routable. Open <strong>Models &amp; Offerings</strong> to review the catalog.</p>
-        <ul>
-          <li><strong>Discovery:</strong> Cline’s recommended-model list is fetched at startup, re-synced hourly, and can sync on demand. <strong>Sync all</strong> also checks every connected provider.</li>
-          <li><strong>Approval:</strong> new models wait in a batch. Models the upstream no longer lists are flagged as delisted.</li>
-          <li><strong>Custom IDs:</strong> add model IDs for endpoints that are not in any catalog.</li>
-          <li><strong>Default model:</strong> when none is configured, RouteNest prefers an active, enabled, non-delisted free Cline model, then the first eligible catalog model.</li>
-          <li><strong>Pinning:</strong> use <code>model@ProviderName</code> when several providers offer the same name. A pinned request fails instead of quietly switching source.</li>
-        </ul>
-        <h3>Free-only handling</h3>
-        <p>Each provider has a <strong>Free-only handling</strong> setting. Only you change it; presets, syncs and imports never do.</p>
-        <div class="table-wrap">
-          <table>
-            <caption class="sr-only">Free-only handling options</caption>
-            <thead><tr><th scope="col">Setting</th><th scope="col">What free-only mode does</th></tr></thead>
-            <tbody>
-              <tr><td>Auto-detect per model</td><td>Each model’s own classification decides. Models judged paid or unknown are skipped.</td></tr>
-              <tr><td>All models are free</td><td>You declare the provider free. Every model is allowed.</td></tr>
-              <tr><td>Mixed free and paid: allow every model</td><td>Free-only mode does not filter this provider. Paid models stay labelled paid but are allowed, so they can cost money.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="callout warning">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <p><strong>Not a zero-cost guarantee.</strong> Filtering relies on RouteNest’s classification, which may be incomplete or stale. A model labelled free does not guarantee the account, route or request is free of charge.</p>
-        </div>
-      </section>
-
-      <section id="routing">
-        <h2>Routing policies</h2>
-        <p>Routing resolves a model to a Cline account pool, an OpenCode Zen upstream, a provider preset or a custom provider, then selects an attempt.</p>
-        <h3>Rotation and cooldowns</h3>
-        <p>Account pools rotate with <code>round_robin</code>, <code>fill</code> or <code>random</code>. Accounts that hit <code>402</code> or <code>429</code> cool down per model and recover automatically. Cooldowns are visible under <strong>Usage &amp; Quotas</strong>.</p>
-        <h3>Combos and fallback</h3>
-        <p>A combo is a named, ordered list of models. Its order is authoritative: unhealthy entries are skipped, not reordered. The editor tracks unsaved changes, validates before saving and previews what changed. Emergency fallback to the global free chain is opt-in and labelled in the console.</p>
-        <h3>Aliases, affinity and Route check</h3>
-        <p>The global fallback chain, rotation strategy, default model, aliases and optional session affinity live under <strong>Routing → Routing Policy</strong>. <strong>Route check</strong> shows the configuration behind a model: candidates, fallback configuration and the most recent stored request. It reads existing records only and does not predict where a future request will go.</p>
-      </section>
-
-      <section id="context-savings">
-        <h2>Context savings</h2>
-        <p>RouteNest can compress known tool output before a request leaves the gateway, using a compressor built into the same binary. No second process, port or external service is required. It is off by default.</p>
-        <h3>Enable it</h3>
-        <p>Open <strong>模型管理 → 路由策略 → 运行调优</strong>, find <strong>上下文节省</strong>, set <strong>启用 = 开启</strong>, leave <strong>压缩引擎 = 内置（推荐）</strong> and click <strong>保存调优参数</strong>. The setting applies immediately and persists.</p>
-        <h3>What it does</h3>
-        <p>Only tool messages are compressed, and only when a filter recognizes the format: <code>git diff</code>, <code>git status</code>, <code>git log</code>, <code>grep</code>, <code>find</code>, <code>ls</code>, <code>tree</code>, line-numbered file reads, and build output. Error-looking results are preserved byte-for-byte. A filtered result must be non-empty and at least 16 bytes smaller, otherwise the original is kept.</p>
-        <h3>Verify and bypass</h3>
-        <p>Request Logs include a <strong>Context savings</strong> section with the engine, bytes before and after, estimated tokens saved, compressed message count and filter names. The token figure is an estimate from byte size, not a provider count. Send <code>X-RouteNest-Context-Saver: off</code> to skip compression for one request.</p>
-        <p>If you prefer heavier JSON, AST and model-based compression, select the optional <strong>Headroom</strong> engine and provide a local Headroom URL. The compressor is fail-open: an unreachable engine leaves the request unchanged.</p>
-      </section>
-
-      <section id="client-config">
-        <h2>Client configuration</h2>
-        <p>Every protocol runs on the same port (default <code>3457</code>). Once at least one client API key exists, keys are accepted as <code>Authorization: Bearer &lt;key&gt;</code> or <code>x-api-key: &lt;key&gt;</code>. Use a model ID returned by <code>/v1/models</code>, or the name of an enabled combo.</p>
-        <div class="code">
-          <div class="code-head">
-            <span class="code-label">OpenAI-compatible (curl)</span>
-            <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>curl http://127.0.0.1:3457/v1/chat/completions \
-  -H "Authorization: Bearer $ROUTENEST_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"&lt;model-or-combo&gt;","messages":[{"role":"user","content":"hi"}]}'</code></pre>
-        </div>
-        <div class="code">
-          <div class="code-head">
-            <span class="code-label">OpenAI Python SDK</span>
-            <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>from openai import OpenAI
-
-client = OpenAI(
-    base_url="http://127.0.0.1:3457/v1",
-    api_key="&lt;key generated in the console&gt;",
-)</code></pre>
-        </div>
-        <div class="code">
-          <div class="code-head">
-            <span class="code-label">Anthropic-compatible (curl)</span>
-            <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>curl http://127.0.0.1:3457/v1/messages \
-  -H "x-api-key: $ROUTENEST_KEY" \
-  -H "anthropic-version: 2023-06-01" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"&lt;model-or-combo&gt;","max_tokens":64,"messages":[{"role":"user","content":"hi"}]}'</code></pre>
-        </div>
-        <div class="code">
-          <div class="code-head">
-            <span class="code-label">Claude Code environment</span>
-            <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>export ANTHROPIC_BASE_URL=http://127.0.0.1:3457
-export ANTHROPIC_AUTH_TOKEN="$ROUTENEST_KEY"</code></pre>
-        </div>
-        <h3>API compatibility</h3>
-        <div class="table-wrap">
-          <table>
-            <caption class="sr-only">Supported request endpoints</caption>
-            <thead><tr><th scope="col">Endpoint</th><th scope="col">Format</th><th scope="col">Notes</th></tr></thead>
-            <tbody>
-              <tr><td><code>POST /v1/chat/completions</code></td><td>OpenAI Chat Completions</td><td>Streaming and non-streaming; tools, reasoning fields and usage where supplied.</td></tr>
-              <tr><td><code>POST /v1/responses</code></td><td>OpenAI Responses subset</td><td>Converted to an upstream chat-completions call.</td></tr>
-              <tr><td><code>POST /v1/messages</code></td><td>Anthropic Messages</td><td>Streaming and non-streaming; tool use, thinking content and usage.</td></tr>
-              <tr><td><code>GET /v1/models</code></td><td>OpenAI model list</td><td>Enabled models and combos.</td></tr>
-              <tr><td><code>GET /health</code>, <code>GET /v1/health</code></td><td>Liveness</td><td>Public; version and active account count.</td></tr>
-              <tr><td><code>GET /ready</code>, <code>GET /v1/ready</code></td><td>Readiness</td><td>Public; 503 when client-authentication storage is unavailable.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>Compatibility is implementation-level. It does not guarantee every field, provider extension or model feature. Non-text content is not translated between protocols, and <code>count_tokens</code> is a local estimate.</p>
-      </section>
-
-      <section id="security">
-        <h2>Administrator security</h2>
-        <p>RouteNest has no universal default password and never permits anonymous administrative operations. A fresh install starts in one-time setup mode.</p>
-        <h3>Roles</h3>
-        <div class="table-wrap">
-          <table>
-            <caption class="sr-only">Administrator roles and permissions</caption>
-            <thead><tr><th scope="col">Role</th><th scope="col">Server permissions</th></tr></thead>
-            <tbody>
-              <tr><td><code>viewer</code></td><td><code>admin.view</code></td></tr>
-              <tr><td><code>provider_admin</code></td><td><code>admin.view</code>, <code>provider.write</code>, <code>dangerous.execute</code></td></tr>
-              <tr><td><code>credential_admin</code></td><td><code>admin.view</code>, <code>credential.write</code>, <code>credential.export</code>, <code>dangerous.execute</code></td></tr>
-              <tr><td><code>security_admin</code></td><td><code>admin.view</code>, <code>security.write</code></td></tr>
-              <tr><td><code>break_glass</code></td><td>All permissions above; valid only for the immutable local emergency administrator</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <h3>Sign-in and recovery</h3>
-        <ul>
-          <li>Local accounts, plus OIDC and SAML. Only enabled and ready providers are offered on the login screen.</li>
-          <li>Permanent passwords need at least 8 characters and at most 1024 UTF-8 bytes. A password change revokes sessions and trusted devices.</li>
-          <li>A single-use recovery code is issued at setup and shown once. Rotate it under <strong>Administrator Security → Recovery Code</strong>.</li>
-          <li>Desktop trust stores a revocable credential in the OS credential store, never the password. Unavailable storage falls back to password sign-in.</li>
-          <li><code>routenest auth help</code>, <code>routenest auth status</code> and <code>routenest auth recover</code> are available in CLI and desktop binaries.</li>
-        </ul>
-        <h3>Hosted administration</h3>
-        <p>A non-loopback listener is rejected unless the settings below are configured. RouteNest does not provide TLS termination; use an HTTPS reverse proxy.</p>
-        <div class="table-wrap">
-          <table>
-            <caption class="sr-only">Hosted administration environment variables</caption>
-            <thead><tr><th scope="col">Variable</th><th scope="col">Requirement and purpose</th></tr></thead>
-            <tbody>
-              <tr><td><code>ROUTENEST_ADMIN_CANONICAL_URL</code></td><td>Required exact public origin, for example <code>https://routenest.example.com</code>.</td></tr>
-              <tr><td><code>ROUTENEST_ADMIN_PROXY_MODE=true</code></td><td>Required. Reject direct administrator access and trust only configured proxy peers.</td></tr>
-              <tr><td><code>ROUTENEST_ADMIN_TRUSTED_PROXY_CIDRS</code></td><td>Required comma-separated CIDRs containing only the actual reverse-proxy peers.</td></tr>
-              <tr><td><code>ROUTENEST_ADMIN_HSTS=true</code></td><td>Optional hardening after the canonical public URL is HTTPS.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="callout warning">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <p><strong>Sensitive data:</strong> provider credentials, refresh tokens and generated client keys are stored in plaintext in the data directory, protected by filesystem permissions rather than encryption at rest. Protect the directory and its backups.</p>
-        </div>
-      </section>
-
-      <section id="troubleshooting">
-        <h2>Troubleshooting</h2>
-        <h3>The admin console does not load</h3>
-        <p>Confirm the process is running and open <code>http://127.0.0.1:3457/admin/</code> exactly, with the trailing slash. <code>/admin</code> redirects, but the console assets use the <code>/admin/</code> path.</p>
-        <h3>The port is already in use</h3>
-        <p>Change the port with <code>./routenest -port 8080</code> or stop the process holding <code>3457</code>. The desktop app reserves its gateway listener before issuing credentials.</p>
-        <h3>Windows blocks the desktop app</h3>
-        <p>Windows artifacts are unsigned. After verifying the archive and its attestations, SmartScreen may require <strong>More info → Run anyway</strong>. Never disable system-wide protections.</p>
-        <h3>Linux desktop app fails to start</h3>
-        <p>Install GTK 3 and <strong>WebKitGTK 4.0</strong> runtime libraries. On Ubuntu 22.04 the packages are <code>libgtk-3-0</code> and <code>libwebkit2gtk-4.0-37</code>. WebKitGTK 4.1 alone is insufficient.</p>
-        <h3>A request returns a model-not-found error</h3>
-        <p>Check <code>GET /v1/models</code> with a valid key. The model must be enabled and not delisted, or the request must name an enabled combo. If several providers share a name, pin one with <code>model@ProviderName</code>.</p>
-        <h3>Requests fail with 402 or 429</h3>
-        <p>These are upstream quota or rate-limit responses. RouteNest cools the account down per model and tries the next eligible entry. Inspect <strong>Request Logs</strong> and <strong>Usage &amp; Quotas</strong>, then add capacity or adjust the fallback chain.</p>
-        <h3>Inference works without a key</h3>
-        <p>For compatibility, a validated and intentionally empty client-key list leaves key-wrapped routes open. Create a client API key to require authentication. Corrupt or uncertain storage fails closed instead.</p>
-        <h3>Data looks missing after a restart</h3>
-        <p>Check <code>ROUTENEST_DATA_DIR</code> (or the platform default) and the Docker volume mount. Do not delete identity files to force a reset; restore a valid backup instead.</p>
-      </section>
-
-      <section id="faq">
-        <h2>FAQ</h2>
-        <div class="faq">
-          <details>
-            <summary>Is RouteNest free?</summary>
-            <div class="faq-body"><p>RouteNest itself is MIT-licensed and free to self-host. “Free-first” is a routing preference: it prefers models RouteNest classifies as free. It is not a guarantee that inference costs nothing, because classification can be wrong and upstream terms, entitlements and pricing still apply.</p></div>
-          </details>
-          <details>
-            <summary>Is the Cline integration official?</summary>
-            <div class="faq-body"><p>No. It is unofficial and not supported or endorsed by Cline. Cline documents free-model usage as limited to its IDE extension and CLI. Use it only with accounts you are authorized to use, and review Cline’s terms.</p></div>
-          </details>
-          <details>
-            <summary>Do I need Node.js or a database?</summary>
-            <div class="faq-body"><p>No. The CLI/server is a single statically linked Go binary with an embedded admin console and file-based state. Desktop downloads need the platform WebView runtime, not Go or Node.js.</p></div>
-          </details>
-          <details>
-            <summary>Does RouteNest translate images or non-text content between protocols?</summary>
-            <div class="faq-body"><p>No. Protocol translation covers text, tool calls and thinking content. Non-text content such as images is not translated between OpenAI and Anthropic shapes.</p></div>
-          </details>
-          <details>
-            <summary>Where is my data stored?</summary>
-            <div class="faq-body"><p>By default in the OS per-user config directory: <code>~/.config/routenest</code> on Linux, <code>~/Library/Application Support/routenest</code> on macOS, and <code>%AppData%\routenest</code> on Windows. Set <code>ROUTENEST_DATA_DIR</code> to use an explicit directory, such as a Docker volume.</p></div>
-          </details>
-          <details>
-            <summary>Can I expose the admin console to the internet?</summary>
-            <div class="faq-body"><p>Only behind an HTTPS reverse proxy with the exact canonical URL, trusted-proxy mode and narrow trusted-proxy CIDRs configured. The default listener is loopback-only. Do not expose the backend port directly.</p></div>
-          </details>
-          <details>
-            <summary>Does it work with Claude Code?</summary>
-            <div class="faq-body"><p>Yes, through the Anthropic Messages endpoint. Set <code>ANTHROPIC_BASE_URL</code> to the gateway and <code>ANTHROPIC_AUTH_TOKEN</code> to a client key. Compatibility is implementation-level, not certification.</p></div>
-          </details>
-          <details>
-            <summary>Is the desktop app code-signed?</summary>
-            <div class="faq-body"><p>No. Windows artifacts are unsigned and macOS artifacts are not Developer ID-signed or notarized. Verify checksums and build attestations, then approve only the verified executable and do not disable system protections.</p></div>
-          </details>
-        </div>
-      </section>
-    </div>
+    <section class="doc-cat" id="versioned">
+      <div class="doc-cat-head">
+        <h2>Version-specific documentation</h2>
+        <p>Installing an older release? Use the documentation that was published with that tag.</p>
+      </div>
+      <div class="callout">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <p>The index above tracks <code>main</code>. For v0.2.0, read the <a href="https://github.com/dhananjaym182/RouteNest/blob/v0.2.0/RELEASE_NOTES.md" rel="noopener noreferrer" target="_blank">tagged release notes</a>, <a href="https://github.com/dhananjaym182/RouteNest/blob/v0.2.0/README.md" rel="noopener noreferrer" target="_blank">README</a> and <a href="https://github.com/dhananjaym182/RouteNest/blob/v0.2.0/docs/admin-security.md" rel="noopener noreferrer" target="_blank">security guide</a>. Older tags use the same <code>/blob/&lt;tag&gt;/</code> pattern.</p>
+      </div>
+      <div class="download-callout mt-3">
+        <p>Build from source, use the desktop release, or wait for the next release to publish headless Linux binaries and packages. The download page reflects the actual assets in each release.</p>
+        <a class="btn btn-sm" href="/RouteNest/download/">Go to downloads</a>
+      </div>
+    </section>
   </div>
 </main>
 
@@ -411,13 +270,34 @@ export ANTHROPIC_AUTH_TOKEN="$ROUTENEST_KEY"</code></pre>
         </a>
         <p>Self-hosted AI gateway with free-first routing, ordered fallback and a bilingual admin console. MIT licensed.</p>
       </div>
-      <div class="footer-col"><h3>Product</h3><a href="/RouteNest/features/">Features</a><a href="/RouteNest/#how-it-works">How it works</a><a href="/RouteNest/updates/">Updates</a><a href="/RouteNest/download/">Download</a></div>
-      <div class="footer-col"><h3>Documentation</h3><a href="/RouteNest/docs/#quick-start">Quick start</a><a href="/RouteNest/docs/#installation">Installation</a><a href="/RouteNest/docs/#providers">Providers</a><a href="/RouteNest/docs/#security">Security</a></div>
-      <div class="footer-col"><h3>Project</h3><a href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a><a href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">Releases</a><a href="https://github.com/dhananjaym182/RouteNest/issues" rel="noopener noreferrer" target="_blank">Issues</a><a href="https://github.com/dhananjaym182/RouteNest/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">License</a></div>
+      <div class="footer-col">
+        <h3>Product</h3>
+        <a href="/RouteNest/features/">Features</a>
+        <a href="/RouteNest/#how-it-works">How it works</a>
+        <a href="/RouteNest/updates/">Updates</a>
+        <a href="/RouteNest/download/">Download</a>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="/RouteNest/docs/#quick-start">Quick start</a>
+        <a href="/RouteNest/docs/#install">Installation</a>
+        <a href="/RouteNest/docs/#operate">Operations</a>
+        <a href="/RouteNest/docs/#security">Security</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank">GitHub</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">Releases</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/issues" rel="noopener noreferrer" target="_blank">Issues</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">License</a>
+      </div>
     </div>
     <div class="footer-bottom">
       <p>© <span data-year>2026</span> RouteNest. MIT licensed. Not affiliated with or endorsed by Cline, OpenCode, Qoder or any listed provider.</p>
-      <div class="footer-links"><a href="/RouteNest/docs/#security">Security</a><a href="https://github.com/dhananjaym182/RouteNest/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer" target="_blank">Third-party notices</a></div>
+      <div class="footer-links">
+        <a href="/RouteNest/docs/#security">Security</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer" target="_blank">Third-party notices</a>
+      </div>
     </div>
   </div>
 </footer>

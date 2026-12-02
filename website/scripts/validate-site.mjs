@@ -99,6 +99,26 @@ function checkRef(page, raw) {
   }
 }
 
+// GitHub documentation links must point at tracked repository files. This
+// catches invented paths; it does not prove that a future tag exists remotely.
+const REPO_BLOB = 'https://github.com/dhananjaym182/RouteNest/blob/';
+for (const file of htmlFiles) {
+  const page = rel(file);
+  const src = readFileSync(file, 'utf8');
+  for (const m of src.matchAll(/https:\/\/github\.com\/dhananjaym182\/RouteNest\/blob\/[^\s"'<>]+/g)) {
+    const url = m[0];
+    if (!url.startsWith(REPO_BLOB)) continue;
+    const rest = url.slice(REPO_BLOB.length).split('#')[0].split('?')[0];
+    const slash = rest.indexOf('/');
+    if (slash < 0) continue;
+    const target = decodeURIComponent(rest.slice(slash + 1));
+    if (!target) continue;
+    if (!existsSync(path.join(SITE, '..', target))) {
+      errors.push(`${page}: GitHub documentation path does not exist locally: ${target}`);
+    }
+  }
+}
+
 // JSON data must parse and use the expected shapes.
 for (const name of ['assets/data/releases.json', 'assets/data/updates.json']) {
   try {

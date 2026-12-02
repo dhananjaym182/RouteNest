@@ -1,7 +1,7 @@
 # Administrator security and SSO
 
 Status: **current operational documentation**
-Reviewed: **2026-11-10**
+Reviewed: **2026-12-02**
 
 RouteNest uses one durable administrator identity plane for local passwords, RBAC,
 OIDC and SAML. Corrupt or partially missing committed authority fails closed. If both
@@ -13,15 +13,19 @@ empty client-key list does not disable administrator authentication.
 ## First startup
 
 On an interactive CLI startup, RouteNest generates a one-time bootstrap secret and
-writes it only to the controlling terminal. A headless first start without a controlling
-terminal must provide `ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD`; the value must contain 12 to
-1024 bytes, and the operator is responsible for generating it randomly and delivering it
-privately. Open `/admin/`, enter that secret, and set a permanent password for the
-reserved local administrator `admin`. The secret is written to the terminal or console
-window that started RouteNest on Windows, macOS and Linux, and restarting before setup
-completes generates and prints a new one. The setup page tells the user where to find it:
-the terminal, `ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD` for Docker, a service or any start
-without a terminal, or nothing at all for the desktop app.
+writes it only to the controlling terminal. For a headless service or Debian/RPM package,
+run `routenest auth setup` once as the data-directory owner in a local terminal before
+starting the service. It refuses established, prepared, corrupt or uncertain state,
+initializes the empty client-key store, and prints one installation-specific secret; the
+service can then start without a TTY. A one-start
+`ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD` remains available for Docker or a genuinely
+terminal-less first start; the value must contain 12 to 1024 bytes, and the operator must
+generate it randomly and deliver it privately. Open `/admin/`, enter that secret, and set
+a permanent password for the reserved local administrator `admin`. Restarting before setup
+completes generates and prints a new secret only when a setup secret has not already been
+prepared. The setup page tells the user where to find it: the terminal, the package setup
+command, `ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD` for Docker, or nothing at all for the
+desktop app.
 
 Browser setup also issues the first recovery code in the same durable mutation as the
 password and shows it once on a save-confirmation page before continuing; the response
@@ -361,9 +365,10 @@ For compatibility, a valid intentionally empty key list leaves those routes open
 `/health` and `/v1/health` remain public liveness endpoints. `/ready` and `/v1/ready`
 remain public but return HTTP 503 when client-authentication storage is unavailable, so
 deployment health checks can distinguish a running process from an operational gateway.
-A confirmed fresh CLI/headless installation must set
-`ROUTENEST_INITIALIZE_EMPTY_ACCOUNT_STORE=true` for one startup, then remove it, or use
-`-initialize-empty-account-store` for that one startup. Normal desktop setup authorizes
+A confirmed fresh CLI/headless installation should use `routenest auth setup`, which
+performs the same guarded initialization and leaves no environment toggle behind. The
+one-start alternatives are `ROUTENEST_INITIALIZE_EMPTY_ACCOUNT_STORE=true`, then removing
+it, or `-initialize-empty-account-store` for that one startup. Normal desktop setup authorizes
 the same guarded initialization through its native first-run capability.
 The variable is ignored as an initialization shortcut when independent RouteNest, legacy,
 administrator-authority, migration, or corrupt-backup evidence shows that the directory

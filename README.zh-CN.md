@@ -14,8 +14,10 @@ RouteNest 是一个自托管、Go 驱动的 AI 网关，面向编码代理与 AI
 
 [![Go](https://img.shields.io/badge/Go-1.26.11-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](#首次公开预览)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](#首个生产版本)
 [![Provider definitions](https://img.shields.io/badge/Provider%20definitions-111-brightgreen)](#服务商覆盖)
+
+**网站：** [产品网站](https://dhananjaym182.github.io/RouteNest/) · [下载](https://dhananjaym182.github.io/RouteNest/download/) · [文档索引](https://dhananjaym182.github.io/RouteNest/docs/)
 
 **English:** [English README](README.md)
 
@@ -23,16 +25,17 @@ RouteNest 是一个自托管、Go 驱动的 AI 网关，面向编码代理与 AI
 
 ---
 
-## 首次公开预览
+## 首个生产版本
 
-**[RouteNest v0.1.0-beta.1 - First public preview](https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1)** 是**供评估使用的预发布版本**，不是稳定版，也未获生产环境认证。Beta 期间 API、状态格式与上游集成可能变化。
+**[RouteNest v0.2.0 - First production release](https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0)** 是网关、CLI 与桌面应用的第一个稳定版本，包含上下文节省引擎与自动压缩修复。0.2 系列的 API 与状态格式视为稳定；升级前请备份现有数据。
 
-- **发布产物：** 提供 **Windows x64、macOS Apple Silicon 与 Linux x64** 的带版本号桌面归档、三个对应的 SPDX SBOM 与 `SHA256SUMS`。每个归档包含一个可执行文件、许可证 / 声明与发布说明。本次预览**没有 Intel macOS 产物**、安装器、独立 CLI 下载或已发布的容器镜像；CLI / 服务端与 Docker 需从源码构建。
+- **发布产物（v0.2.0）：** 提供 **Windows x64、macOS Apple Silicon 与 Linux x64** 桌面归档、三个对应 SPDX SBOM 与 `SHA256SUMS`。每个归档包含一个可执行文件、`LICENSE`、`THIRD_PARTY_NOTICES.md`，且此不可变版本仍包含 `README.md`。
+- **下一个版本：** 增加 Linux **amd64 / arm64** 无头可执行文件、Debian/Ubuntu `.deb` 与 x86_64 Fedora/RHEL `.rpm` 包，并带加固的 systemd 单元。桌面归档将不再捆绑 README；安装说明位于 [docs/installation.md](docs/installation.md)、发布说明与网站。仍**没有 Intel macOS 产物**或已发布容器镜像；Docker 仍需从源码构建。
 - **运行条件与签名：** 运行下载文件无需 Go 或 Node.js。Windows 需要 WebView2，macOS 使用系统 WKWebView，Linux 需要兼容 glibc 的桌面环境、GTK 3 与 **WebKitGTK 4.0**；只有 4.1 并不足够。Windows **未签名**；macOS **没有 Developer ID 签名，也未公证**。参见[桌面运行条件](#桌面端预编译版本)。
-- **解压前验证：** 用 `SHA256SUMS` 检查归档与 SBOM，再验证这两个文件及校验和清单的 GitHub 构建证明（attestation），限定到本仓库的 Build 工作流与发布标签。校验不匹配、验证失败或缺少证明时请停止。来源证明与 SBOM 不等于代码安全认证，也不能代替操作系统签名。[安装与校验命令](RELEASE_NOTES.md#install-and-verify)。
-- **能力与限制：** 支持 OpenAI / Anthropic 流式请求、**Responses API 子集**、账号轮换、有序回退、模型发现、限额、出口控制与双语管理台。服务商预设只是模板，**不是集成认证**；免费优先 / 仅免费标签不是零成本保证。只使用有权使用的账号，遵守上游条款、定价与授权；Cline 账号集成为非官方路径。
+- **解压前验证：** 用 `SHA256SUMS` 检查产物与 SBOM，再验证 GitHub 构建证明（attestation），限定到本仓库的 Build 工作流与发布标签。校验不匹配、验证失败或缺少证明时请停止。来源证明与 SBOM 不等于代码安全认证，也不能代替操作系统签名。[安装与校验命令](RELEASE_NOTES.md#install-and-verify)。
+- **能力与限制：** 支持 OpenAI / Anthropic 流式请求、**Responses API 子集**、账号轮换、有序回退、模型发现、限额、出口控制、进程内上下文节省与双语管理台。服务商预设只是模板，**不是集成认证**；免费优先 / 仅免费标签不是零成本保证。只使用有权使用的账号，遵守上游条款、定价与授权；Cline 账号集成为非官方路径。
 - **设置与数据：** 没有默认管理员密码；保存首次设置的恢复码，并在依赖客户端认证前生成 API 密钥。经验证的空密钥列表仍按兼容规则允许匿名模型 / 推理访问。服务商凭据、刷新令牌与生成的客户端密钥以**明文**保存，依赖文件系统权限保护，而非静态加密。升级前备份整个数据目录；托管管理后台应使用 HTTPS 与范围严格的受信代理配置。
-- **验证范围：** CI 包含自动化 Go / race、前端 / 本地化、Docker 与浏览器检查、原生构建及无窗口就绪自检。模拟与编译不代表对打包 WebView、真实操作系统凭据存储、干净系统安装、签名升级或每个在线服务商的认证。参见 [CI 验证范围](#ci-验证范围)与标签工作流的实际结果。
+- **验证范围：** CI 包含自动化 Go / race、前端 / 本地化、Docker 与浏览器检查、原生构建、无头构建及无窗口就绪自检。模拟与编译不代表对打包 WebView、真实操作系统凭据存储、干净系统安装、签名升级或每个在线服务商的认证。参见 [CI 验证范围](#ci-验证范围)与标签工作流的实际结果。
 
 [发布说明](RELEASE_NOTES.md) · [变更日志](CHANGELOG.md) · [安全指南](docs/admin-security.md) · [升级与备份](#数据与升级)
 
@@ -75,21 +78,47 @@ RBAC、OIDC、SAML、离线恢复与反向代理配置见 [管理员安全与 SS
 
 ### 桌面端（预编译版本）
 
-从 [v0.1.0-beta.1 发布页](https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1) 下载对应归档、SPDX SBOM 与 `SHA256SUMS`，[解压前完成校验](#验证下载文件)，再打开解压后的应用。这些是独立可执行文件的归档，不是安装器。
+从 [v0.2.0 发布页](https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0) 下载对应归档、SPDX SBOM 与 `SHA256SUMS`，[解压前完成校验](#验证下载文件)，再打开解压后的应用。这些是独立可执行文件的归档，不是安装器。
 
 确认是全新安装时，正常打开桌面应用即可。原生设置会创建管理员密码、显示一次性恢复码，并可选择信任此设备以便后续自动登录，设置过程无需终端命令或环境变量。`-initialize-empty-account-store` 仍是高级首次运行控制，不是密码重置机制。
 
 | 平台 | 发布归档 | 运行条件 |
 | --- | --- | --- |
-| Windows x64 | `routenest_0.1.0-beta.1_windows_amd64.zip` | Microsoft Edge WebView2 运行时。Windows 11 已包含；保持更新的 Windows 10 通常也有。缺少时安装 Microsoft Evergreen Runtime。 |
-| macOS Apple Silicon | `routenest_0.1.0-beta.1_darwin_arm64.tar.gz` | 带系统 WKWebView 的 macOS；在 macOS 15 上构建。没有 Intel 产物。运行无需 Xcode 工具；Intel Mac 需从源码构建。 |
-| Linux x64 | `routenest_0.1.0-beta.1_linux_amd64.tar.gz` | 兼容 glibc 的桌面环境、GTK 3 与 WebKitGTK 4.0 运行时库；在 Ubuntu 22.04 上构建。Ubuntu 22.04 对应包为 `libgtk-3-0` 与 `libwebkit2gtk-4.0-37`。只有 WebKitGTK 4.1 并不足够。 |
+| Windows x64 | `routenest_0.2.0_windows_amd64.zip` | Microsoft Edge WebView2 运行时。Windows 11 已包含；保持更新的 Windows 10 通常也有。缺少时安装 Microsoft Evergreen Runtime。 |
+| macOS Apple Silicon | `routenest_0.2.0_darwin_arm64.tar.gz` | 带系统 WKWebView 的 macOS；在 macOS 15 上构建。没有 Intel 产物。运行无需 Xcode 工具；Intel Mac 需从源码构建。 |
+| Linux x64 | `routenest_0.2.0_linux_amd64.tar.gz` | 兼容 glibc 的桌面环境、GTK 3 与 WebKitGTK 4.0 运行时库；在 Ubuntu 22.04 上构建。Ubuntu 22.04 对应包为 `libgtk-3-0` 与 `libwebkit2gtk-4.0-37`。只有 WebKitGTK 4.1 并不足够。 |
 
-每个归档解压到 `routenest_0.1.0-beta.1_<platform>/`，包含 Windows 的 `routenest-desktop.exe` 或 macOS / Linux 的 `routenest-desktop`，以及 `LICENSE`、`THIRD_PARTY_NOTICES.md` 和以 `README.md` 保存的发布说明。对应 SBOM 为 `routenest_0.1.0-beta.1_windows_amd64.spdx.json`、`routenest_0.1.0-beta.1_darwin_arm64.spdx.json` 与 `routenest_0.1.0-beta.1_linux_amd64.spdx.json`。它们列出构建产物的组成，不代表没有漏洞。
+每个归档解压到 `routenest_0.2.0_<platform>/`，包含 Windows 的 `routenest-desktop.exe` 或 macOS / Linux 的 `routenest-desktop`，以及 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。不可变的 v0.2.0 归档仍包含 `README.md`；下一个版本将移除它。对应 SBOM 为 `routenest_0.2.0_windows_amd64.spdx.json`、`routenest_0.2.0_darwin_arm64.spdx.json` 与 `routenest_0.2.0_linux_amd64.spdx.json`。它们列出构建产物的组成，不代表没有漏洞。
 
 运行这些产物无需 Go、Node.js 或开发头文件。Linux 自动桌面登录可选依赖已解锁的 Secret Service；缺少时使用密码登录。旧版操作系统与干净系统安装未获广泛认证。
 
 **未签名 / 未公证：** Windows 没有可信代码签名；macOS 没有 Developer ID 签名，也未公证。完成校验后，SmartScreen 可能要求 **更多信息 → 仍要运行**，Gatekeeper 可能要求 **打开** 或在 **系统设置 → 隐私与安全性** 中批准。只批准已验证的文件，不要关闭系统级保护。
+
+### 无头 Linux 与 WSL（下一个版本）
+
+无头可执行文件使用同一 Go 后端与内嵌管理台，不依赖 GTK、WebKit、Wails、Node.js 或图形会话。下一个标签版本会发布 `routenest_<version>_headless_linux_amd64`、`linux_arm64`、`.deb` 与 `.rpm`；在此之前可从源码构建：
+
+```bash
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+  -ldflags="-s -w" -o routenest .
+```
+
+首次设置必须在本地终端中、以数据目录所有者身份运行：
+
+```bash
+mkdir -p "$HOME/routenest-data"
+ROUTENEST_DATA_DIR="$HOME/routenest-data" ./routenest auth setup
+ROUTENEST_DATA_DIR="$HOME/routenest-data" ./routenest -host 127.0.0.1 -port 3457
+```
+
+`auth setup` 会初始化空的客户端密钥存储，打印一次性管理员引导密钥，并只写入其校验值；它拒绝已建立、已准备、损坏或状态不确定的安装。Debian/RPM 包使用：
+
+```bash
+sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth setup
+sudo systemctl restart routenest
+```
+
+随后通过 SSH 隧道打开 `http://127.0.0.1:3457/admin/`。包安装、systemd、WSL、备份、升级与卸载详见 [docs/installation.md](docs/installation.md#headless-linux)。
 
 ### 验证下载文件
 
@@ -98,12 +127,12 @@ RBAC、OIDC、SAML、离线恢复与反向代理配置见 [管理员安全与 SS
 ```bash
 (
 set -euo pipefail
-base=routenest_0.1.0-beta.1_linux_amd64
+base=routenest_0.2.0_linux_amd64
 for file in "$base.tar.gz" "$base.spdx.json"; do
     awk -v file="$file" '$2 == file { print; n++ } END { if (n != 1) exit 1 }' SHA256SUMS | sha256sum --check -
 done
 for file in "$base.tar.gz" "$base.spdx.json" SHA256SUMS; do
-    gh attestation verify "$file" --repo dhananjaym182/RouteNest --signer-workflow dhananjaym182/RouteNest/.github/workflows/build.yml --source-ref refs/tags/v0.1.0-beta.1
+    gh attestation verify "$file" --repo dhananjaym182/RouteNest --signer-workflow dhananjaym182/RouteNest/.github/workflows/build.yml --source-ref refs/tags/v0.2.0
 done
 )
 ```
@@ -143,12 +172,13 @@ docker compose down
 ### 首次运行
 
 1. **桌面版：** 正常打开 RouteNest。受信任的原生设置窗口会确认全新数据目录、创建管理员密码、显示一次性恢复码，并让用户显式选择是否信任此设备以自动登录。
-2. **CLI / 无头服务 / Docker：** 确认使用全新数据目录时，仅在第一次启动设置 `ROUTENEST_INITIALIZE_EMPTY_ACCOUNT_STORE=true`，随后立即移除。CLI 也可使用一次 `-initialize-empty-account-store`。这些控制都不能修复或重置已有安装；一次性管理员引导密钥仍须通过文档规定的受信任本地路径交付：从终端启动时，密钥会打印在该终端或控制台窗口（Windows、macOS、Linux）；Docker、系统服务以及任何没有终端的启动方式需要设置 `ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD`。浏览器设置完成后会一次性显示恢复码，请先保存再继续。
-3. 按“概览”中的设置清单连接 Cline 账号、原生 OpenCode Zen 或 API Provider，确认模型和客户端访问，然后发送第一条网关请求。
-4. 需要客户端认证时生成 API 密钥。在至少生成一个密钥之前，受密钥包装的模型与推理路由仍按已记录的兼容策略接受匿名请求。
-5. 保存管理员恢复码。“忘记密码？”会消费并轮换恢复码、撤销管理员会话和受信任设备，同时保留 Provider、模型和路由数据。
+2. **CLI / Docker：** 确认使用全新数据目录时，仅在第一次启动设置 `ROUTENEST_INITIALIZE_EMPTY_ACCOUNT_STORE=true`，随后立即移除。CLI 也可使用一次 `-initialize-empty-account-store`。这些控制都不能修复或重置已有安装；一次性管理员引导密钥仍须通过文档规定的受信任本地路径交付：从终端启动时，密钥会打印在该终端或控制台窗口（Windows、macOS、Linux）；Docker、系统服务以及任何没有终端的启动方式需要设置 `ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD`。浏览器设置完成后会一次性显示恢复码，请先保存再继续。
+3. **无头包 / 服务：** 在本地终端以数据目录所有者运行一次 `routenest auth setup`，然后启动服务；浏览器设置会创建永久密码并显示一次恢复码。
+4. 按“概览”中的设置清单连接 Cline 账号、原生 OpenCode Zen 或 API Provider，确认模型和客户端访问，然后发送第一条网关请求。
+5. 需要客户端认证时生成 API 密钥。在至少生成一个密钥之前，受密钥包装的模型与推理路由仍按已记录的兼容策略接受匿名请求。
+6. 保存管理员恢复码。“忘记密码？”会消费并轮换恢复码、撤销管理员会话和受信任设备，同时保留 Provider、模型和路由数据。
 
-内置更新检查只跟随稳定版本，可能不会提示本 Beta；请从对应标签发布页显式下载预览版本。
+内置更新检查只跟随稳定版本；请从对应标签发布页显式下载版本。
 
 ## 客户端配置
 
@@ -387,7 +417,7 @@ Windows 需要 Go 与 C 工具链。macOS 需要 Xcode Command Line Tools；原�
 - Linux 上经过认证的 Chromium 导航、服务商设置与安全流程，以及独立的桌面设置 / 登录**桥接模拟**。
 - Linux 上从源码构建的 Docker 持久化冒烟测试。
 
-[Build 工作流](.github/workflows/build.yml)依赖 Test 工作流，验证发布标签元数据，仅编译而不执行 production 标签桌面测试，在 Windows x64、macOS 15 arm64 和 Ubuntu 22.04 x64 上原生构建，并对每个可执行文件执行**无窗口 `/ready` 自检**。随后打包带版本号归档与许可证 / 声明 / 说明，生成 SPDX SBOM，验证精确产物清单与 `SHA256SUMS`，生成标签绑定的构建 / SBOM 证明后创建可评审的预发布草稿。自检启动内嵌网关，但不打开窗口，也不访问操作系统凭据库。草稿不等于已发布，也不能证明发布版本不可变性。
+[Build 工作流](.github/workflows/build.yml)依赖 Test 工作流，验证发布标签元数据，仅编译而不执行 production 标签桌面测试，在 Windows x64、macOS 15 arm64 和 Ubuntu 22.04 x64 上原生构建，交叉构建 Linux amd64/arm64 无头版本，并对可执行文件执行**无窗口 `/ready` 自检**。随后打包包含许可证 / 声明的桌面归档（不再捆绑 README）、构建 Debian 与 RPM 无头包，生成 SPDX SBOM，验证精确产物清单与 `SHA256SUMS`，生成标签绑定的构建 / SBOM 证明后创建可评审的预发布草稿。自检启动内嵌网关，但不打开窗口，也不访问操作系统凭据库。草稿不等于已发布，也不能证明发布版本不可变性。
 
 实际通过 / 失败以标签工作流结果为准。自动化测试、浏览器流程、模拟、校验和与来源证明**不等于**对打包 WebView、真实凭据库、干净安装 / 重开、签名升级、全部操作系统版本或在线服务商的全面认证。发布这些文档不代表真实运行验证通过报告。
 
@@ -405,6 +435,7 @@ internal/compaction/       上下文管理与压缩
 internal/admin/            管理 API 与 internal/admin/ui/ 内嵌界面
 internal/accounts/, connections/, requestlog/, store/   持久状态
 desktop/                   Wails 外壳与构建脚本
+packaging/                 systemd 单元、Debian/RPM 脚本与示例环境文件
 CONTRACTS.md, DESIGN.md     Phase 1 契约提案与现行 UI 设计规则
 CONTEXT.md                  领域术语表
 docs/, scripts/             已跟踪参考、本地历史记录与运维脚本
@@ -414,7 +445,10 @@ Go 模块路径为 `routenest`。仓库根目录保留 CLI、桌面入口与本�
 
 ## 发布文档
 
-- [RELEASE_NOTES.md](RELEASE_NOTES.md)：预览限制、下载、校验与安装命令。
+- [docs/installation.md](docs/installation.md)：桌面、无头 Linux、Debian/RPM、WSL、systemd、首次管理员设置、升级与卸载。
+- [docs/api-configuration.md](docs/api-configuration.md)：客户端密钥、服务商、模型审批、路由策略与客户端示例。
+- [docs/admin-security.md](docs/admin-security.md)：角色、OIDC/SAML、受信任设备、恢复、Docker 与反向代理。
+- [RELEASE_NOTES.md](RELEASE_NOTES.md)：下载、校验、安装与升级说明。
 - [CHANGELOG.md](CHANGELOG.md)：按版本记录的用户可见变更。
 - [desktop/README.md](desktop/README.md)：桌面运行条件、构建与打包。
 - [CONTRIBUTING.md](CONTRIBUTING.md)：贡献者工作流程与文档检查要求；历史报告不是当前工作流结果。
