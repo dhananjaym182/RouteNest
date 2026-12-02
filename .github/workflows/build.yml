@@ -361,7 +361,7 @@ jobs:
       - name: Generate headless SPDX SBOM
         uses: anchore/sbom-action@fffec3d851af758d56fee099cf3fbf8aa8779843
         with:
-          path: dist/routenest_${{ env.PACKAGE_VERSION }}_headless_linux_${{ matrix.arch }}
+          path: dist
           format: spdx-json
           output-file: dist/routenest_${{ env.PACKAGE_VERSION }}_headless_linux_${{ matrix.arch }}.spdx.json
           syft-version: v1.57.1
