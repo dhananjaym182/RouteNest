@@ -269,6 +269,7 @@ hr { border: 0; border-top: 1px solid var(--border); }
 
 @media (max-width: 900px) {
   .brand-sub { display: none; }
+  .header-actions { margin-left: auto; }
   .header-actions .nav-toggle { display: inline-flex; }
   .site-nav {
     position: absolute; top: var(--header-h); left: 0; right: 0;

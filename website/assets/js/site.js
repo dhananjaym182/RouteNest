@@ -498,6 +498,25 @@
   }
 
   /* ---------- Release metadata hydration ---------- */
+  var releaseDataPromise = null;
+  function loadReleaseData() {
+    if (!releaseDataPromise) {
+      releaseDataPromise = fetch(BASE + 'assets/data/releases.json', { cache: 'no-store' })
+        .then(function (res) { if (!res.ok) throw new Error('unavailable'); return res.json(); })
+        .then(function (data) {
+          return (data && Array.isArray(data.releases) ? data.releases : [])
+            .filter(function (r) { return r && typeof r.tag === 'string' && r.tag; })
+            .sort(function (a, b) { return new Date(b.date || 0) - new Date(a.date || 0); });
+        });
+    }
+    return releaseDataPromise;
+  }
+  function latestStableRelease(releases) {
+    for (var i = 0; i < releases.length; i++) {
+      if (releases[i].prerelease !== true) return releases[i];
+    }
+    return releases.length ? releases[0] : null;
+  }
   function releaseDateText(value) {
     if (!value) return '';
     var d = new Date(value);
@@ -520,33 +539,28 @@
     if (/\.(deb|rpm)$/.test(suffix)) return 'Download package';
     return 'Download binary';
   }
-  var releaseBindings = $all('[data-release-version], [data-release-status], [data-release-date], [data-release-url], [data-release-doc], [data-release-asset], [data-release-filename]');
+  var releaseBindings = $all('[data-release-version], [data-release-version-number], [data-release-status], [data-release-date], [data-release-url], [data-release-doc], [data-release-asset], [data-release-filename], [data-release-raw-asset]');
   if (releaseBindings.length) {
-    fetch(BASE + 'assets/data/releases.json', { cache: 'no-store' })
-      .then(function (res) { if (!res.ok) throw new Error('unavailable'); return res.json(); })
-      .then(function (data) {
-        var releases = (data && Array.isArray(data.releases) ? data.releases : [])
-          .filter(function (r) { return r && typeof r.tag === 'string' && r.tag; })
-          .sort(function (a, b) { return new Date(b.date || 0) - new Date(a.date || 0); });
-        var latest = null;
-        for (var i = 0; i < releases.length; i++) {
-          if (releases[i].prerelease !== true) { latest = releases[i]; break; }
-        }
-        if (!latest && releases.length) latest = releases[0];
+    loadReleaseData()
+      .then(function (releases) {
+        var latest = latestStableRelease(releases);
         if (!latest) return;
         var version = latest.tag.replace(/^v/, '');
         var releaseUrl = releaseLinkUrl(latest.url) || 'https://github.com/dhananjaym182/RouteNest/releases/tag/' + encodeURIComponent(latest.tag);
         var date = releaseDateText(latest.date);
 
         $all('[data-release-version]').forEach(function (el) { el.textContent = latest.tag; });
+        $all('[data-release-version-number]').forEach(function (el) { el.textContent = version; });
         $all('[data-release-status]').forEach(function (el) { el.textContent = latest.prerelease ? 'Prerelease' : 'Stable'; });
         if (date) $all('[data-release-date]').forEach(function (el) { el.textContent = date; });
         $all('[data-release-url]').forEach(function (el) { el.href = releaseUrl; });
         $all('[data-release-doc]').forEach(function (el) {
           var file = el.getAttribute('data-release-doc');
           if (!file) return;
-          var encodedPath = file.split('/').map(encodeURIComponent).join('/');
-          el.href = 'https://github.com/dhananjaym182/RouteNest/blob/' + encodeURIComponent(latest.tag) + '/' + encodedPath;
+          var parts = file.split('#');
+          var encodedPath = parts[0].split('/').map(encodeURIComponent).join('/');
+          el.href = 'https://github.com/dhananjaym182/RouteNest/blob/' + encodeURIComponent(latest.tag) + '/' + encodedPath +
+            (parts[1] ? '#' + parts[1] : '');
         });
         $all('[data-release-filename]').forEach(function (el) {
           var suffix = el.getAttribute('data-release-filename');
@@ -554,19 +568,25 @@
         });
 
         var assets = Array.isArray(latest.assets) ? latest.assets : [];
+        function downloadUrl(name) {
+          return 'https://github.com/dhananjaym182/RouteNest/releases/download/' +
+            encodeURIComponent(latest.tag) + '/' + encodeURIComponent(name);
+        }
         $all('[data-release-asset]').forEach(function (slot) {
           var suffix = slot.getAttribute('data-release-asset') || '';
           if (!suffix) return;
           var name = 'routenest_' + version + '_' + suffix;
+          var available = assets.indexOf(name) !== -1;
+          slot.classList.toggle('is-missing', !available);
           var status = slot.querySelector('[data-asset-status]');
           var link = slot.querySelector('[data-asset-link]');
-          if (assets.indexOf(name) !== -1) {
+          if (available) {
             if (status) {
               status.textContent = 'Published';
               status.className = 'status-note live';
             }
             if (link) {
-              link.href = 'https://github.com/dhananjaym182/RouteNest/releases/download/' + encodeURIComponent(latest.tag) + '/' + encodeURIComponent(name);
+              link.href = downloadUrl(name);
               link.textContent = releaseAssetLabel(suffix);
               link.target = '_blank';
               link.rel = 'noopener noreferrer';
@@ -584,8 +604,76 @@
             }
           }
         });
+        $all('[data-release-raw-asset]').forEach(function (el) {
+          var name = el.getAttribute('data-release-raw-asset');
+          if (!name) return;
+          var available = assets.indexOf(name) !== -1;
+          el.classList.toggle('is-missing', !available);
+          if (available) {
+            el.href = downloadUrl(name);
+            el.target = '_blank';
+            el.rel = 'noopener noreferrer';
+          } else {
+            el.href = releaseUrl;
+            el.textContent = 'Open release page';
+            el.target = '_blank';
+            el.rel = 'noopener noreferrer';
+          }
+        });
       })
       .catch(function () { /* keep the static release links and asset names */ });
+  }
+
+  /* ---------- Installation selector ---------- */
+  var installRoot = $('[data-install]');
+  if (installRoot) {
+    var installTabs = $all('[data-install-tab]', installRoot);
+    var installPanels = $all('[data-install-panel]', installRoot);
+
+    function activateInstallTab(id, moveFocus) {
+      installTabs.forEach(function (tab) {
+        var active = tab.getAttribute('data-install-tab') === id;
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        tab.tabIndex = active ? 0 : -1;
+        tab.classList.toggle('is-active', active);
+        if (active && moveFocus) tab.focus();
+      });
+      installPanels.forEach(function (panel) {
+        panel.hidden = panel.getAttribute('data-install-panel') !== id;
+      });
+    }
+
+    installTabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () {
+        activateInstallTab(tab.getAttribute('data-install-tab'), false);
+      });
+      tab.addEventListener('keydown', function (event) {
+        var next = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % installTabs.length;
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + installTabs.length) % installTabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = installTabs.length - 1;
+        if (next !== null) {
+          event.preventDefault();
+          activateInstallTab(installTabs[next].getAttribute('data-install-tab'), true);
+        }
+      });
+    });
+
+    if (installTabs.length) activateInstallTab(installTabs[0].getAttribute('data-install-tab'), false);
+
+    loadReleaseData().then(function () {
+      installPanels.forEach(function (panel) {
+        if (panel.hasAttribute('data-install-source')) return;
+        var options = $all('[data-install-option]', panel);
+        if (!options.length) return;
+        var visible = options.filter(function (option) {
+          return !option.classList.contains('is-missing') && !option.hidden;
+        });
+        var empty = $('[data-install-empty]', panel);
+        if (empty) empty.hidden = visible.length > 0;
+      });
+    }).catch(function () { /* keep the static release fallback */ });
   }
 
   /* ---------- Curated development updates ---------- */

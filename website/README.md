@@ -69,15 +69,20 @@ hooks in `assets/js/site.js`:
 | Hook | Fills |
 | --- | --- |
 | `data-release-version` | Tag with the `v` prefix, such as `v0.3.0` |
+| `data-release-version-number` | Tag without the `v`, for commands and filenames |
 | `data-release-status` | `Stable` or `Prerelease` |
 | `data-release-date` | Formatted publish date |
 | `data-release-url` | Release page URL |
-| `data-release-doc="path.md"` | `blob/<tag>/path.md` documentation URL |
+| `data-release-doc="path.md"` or `path.md#anchor` | `blob/<tag>/...` documentation URL |
 | `data-release-filename="suffix"` | `routenest_<version>_suffix` |
-| `data-release-asset="suffix"` | Card asset status and direct download link |
+| `data-release-asset="suffix"` | Asset status, direct download link and installer availability |
+| `data-release-raw-asset="SHA256SUMS"` | Direct link to an asset whose name has no version prefix |
 
-Keep a version-neutral fallback in markup so the page still reads correctly if the
-metadata request fails. A new release then updates every page after the next Pages build.
+The installation selector uses `data-install-tab` and `data-install-panel` for the
+accessible tabs. Options marked with `data-install-option` are hidden when the
+selected release does not publish that asset. Keep a version-neutral fallback in
+markup so the page still reads correctly if metadata cannot be refreshed. A new
+release then updates every page after the next Pages build.
 
 `assets/data/updates.json` holds curated development announcements. Keep it separate
 from releases and only include verified project information.

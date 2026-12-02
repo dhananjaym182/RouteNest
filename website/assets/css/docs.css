@@ -225,8 +225,8 @@ td code { font-size: 12px; }
   .docs-nav a { border-left: 0; border: 1px solid var(--border); background: var(--surface); }
   .docs-nav a.active { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
   .feature-head { grid-template-columns: 1fr; }
-  .download-grid { grid-template-columns: 1fr; }
-  .download-alt { grid-template-columns: 1fr; }
+  .download-grid { grid-template-columns: minmax(0, 1fr); }
+  .download-alt { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
   .code pre { font-size: 12px; }
@@ -249,3 +249,128 @@ td code { font-size: 12px; }
 }
 .feature-index a span { font-family: var(--font-mono); font-size: 9px; color: var(--accent); }
 .feature-index a:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: var(--accent-soft); }
+
+/* ---------- Installation selector ---------- */
+.install-shell {
+  margin-top: 20px; overflow: hidden;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface); box-shadow: var(--shadow-sm);
+}
+.install-tabs {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  padding: 10px; border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.install-tab {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 12px; border: 1px solid transparent; border-radius: var(--pill);
+  font-size: 12.5px; font-weight: 620; color: var(--text-2);
+  transition: color 0.16s var(--ease), background 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+.install-tab svg { width: 15px; height: 15px; flex-shrink: 0; }
+.install-tab:hover { color: var(--text); background: var(--surface); border-color: var(--border); }
+.install-tab[aria-selected="true"] { color: #fff; background: var(--solid); border-color: var(--solid); }
+.install-tab:focus-visible { outline-offset: 2px; }
+.install-panel { padding: clamp(18px, 3vw, 28px); }
+.install-panel[hidden] { display: none; }
+.install-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 18px; }
+.install-panel-head h3 { margin: 5px 0 6px; font-size: clamp(1.25rem, 2.2vw, 1.5rem); }
+.install-panel-head p { max-width: 68ch; font-size: 13.5px; }
+.install-meta {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  margin-top: 16px; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev);
+}
+.install-meta div { min-width: 0; }
+.install-meta span { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.install-meta strong, .install-meta code { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 620; color: var(--text); overflow-wrap: anywhere; }
+.install-meta code { font-size: 11.5px; }
+.install-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.install-option {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 13px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.install-option.is-missing { display: none; }
+.install-option-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; font-size: 12.5px; font-weight: 650; }
+.install-option .artifact { margin: 0; font-family: var(--font-mono); font-size: 11px; color: var(--text-3); overflow-wrap: anywhere; }
+.install-option .btn { align-self: flex-start; margin-top: 4px; }
+.install-empty { margin-top: 16px; padding: 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); font-size: 13px; color: var(--text-2); }
+.install-block-title { margin: 20px 0 8px; font-size: 10.5px; font-weight: 730; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.install-steps { counter-reset: install-step; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.install-steps li { position: relative; padding-left: 28px; font-size: 13.3px; line-height: 1.55; color: var(--text-2); }
+.install-steps li::before {
+  counter-increment: install-step; content: counter(install-step);
+  position: absolute; left: 0; top: 1px;
+  display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: var(--accent-soft); color: var(--accent);
+  font-family: var(--font-mono); font-size: 9px; font-weight: 700;
+}
+.install-steps code { font-size: 11.5px; }
+.install-note { margin-top: 12px; padding: 12px 14px; border-left: 3px solid var(--warning); border-radius: var(--radius-xs); background: var(--warning-soft); font-size: 12.5px; color: var(--text-2); }
+.install-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.install-wsl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.install-wsl { padding: 13px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.install-wsl h4 { font-size: 12.5px; margin-bottom: 5px; }
+.install-wsl p { font-size: 12px; line-height: 1.5; }
+.install-wsl .code { margin-top: 8px; }
+.install-wsl .code pre { font-size: 11.5px; padding: 10px 12px; }
+.install-verify {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr); gap: 18px; align-items: start;
+  margin-top: 18px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
+}
+.install-verify h3 { margin-bottom: 5px; font-size: 1rem; }
+.install-verify p { font-size: 12.8px; }
+.install-verify .code { margin-top: 0; }
+.install-verify-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+
+/* ---------- Download install flow ---------- */
+.flow-steps { counter-reset: flow; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 18px; padding: 0; list-style: none; }
+.flow-steps li {
+  position: relative; padding: 13px 12px 12px 42px; min-width: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+}
+.flow-steps li::before {
+  counter-increment: flow; content: counter(flow);
+  position: absolute; left: 13px; top: 14px;
+  display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent);
+  font-family: var(--font-mono); font-size: 9px; font-weight: 700;
+}
+.flow-steps b { display: block; font-size: 12px; color: var(--text); }
+.flow-steps span { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.4; color: var(--text-3); }
+.download-card .install-steps { margin: 10px 0 14px; }
+.download-card .install-steps li { font-size: 12px; }
+.mini-code {
+  margin-top: 8px; padding: 10px 12px; overflow-x: auto;
+  border: 1px solid var(--code-border); border-radius: var(--radius-xs);
+  background: var(--code-bg); color: var(--code-text);
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.6; white-space: pre;
+}
+.wsl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.wsl-card { padding: 17px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.wsl-card h3 { font-size: 14px; margin-bottom: 6px; }
+.wsl-card p { font-size: 12.5px; line-height: 1.55; }
+.wsl-card .code { margin-top: 10px; }
+.wsl-card .code pre { font-size: 11.5px; }
+
+/* ---------- GitHub icon links ---------- */
+.gh-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.site-nav .nav-github { display: inline-flex; align-items: center; gap: 7px; }
+.footer-col a.with-icon, .footer-links a.with-icon { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (max-width: 960px) {
+  .install-options { grid-template-columns: minmax(0, 1fr); }
+  .install-verify { grid-template-columns: minmax(0, 1fr); }
+  .install-wsl-grid { grid-template-columns: minmax(0, 1fr); }
+  .flow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wsl-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .install-meta { grid-template-columns: minmax(0, 1fr); }
+  .install-tab { flex: 1 1 calc(50% - 5px); justify-content: center; }
+  .flow-steps { grid-template-columns: minmax(0, 1fr); }
+  .flow-steps li { padding-left: 40px; }
+}

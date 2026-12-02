@@ -3,10 +3,11 @@
 This guide covers the desktop applications, the headless Linux binary, Debian and
 RPM packages, WSL, first administrator setup, upgrades, backups and removal.
 
-> **Availability:** the v0.2.0 release publishes desktop archives only. The next
-> tagged release publishes the headless Linux binaries and `.deb`/`.rpm` packages
-> described here. Until that release exists, build the binary from source with
-> Go 1.26 or newer. Do not look for assets that a release page does not list.
+> **Availability:** the v0.3.0 release publishes desktop archives, headless
+> Linux binaries for amd64 and arm64, Debian/Ubuntu packages for amd64 and arm64,
+> and an x86_64 RPM. Later releases are expected to keep this layout. Always use
+> the asset list on the release page and the documentation at that tag; if a
+> build is not listed, build from source with Go 1.26 or newer.
 
 ## Artifacts
 
@@ -25,10 +26,10 @@ The RPM is published for x86_64; arm64 users can use the raw binary or the `.deb
 the desktop build. It has no GTK, WebKit, Wails, Node.js, database or sidecar
 requirement and runs on SSH-only hosts and WSL.
 
-Starting with the next release, desktop archives contain only the executable,
-`LICENSE` and `THIRD_PARTY_NOTICES.md`. They do not contain a README, changelog or
-installation guide. The immutable v0.2.0 archives still include `README.md`; use
-this guide, the release description and the tagged documentation instead.
+The v0.3.0 desktop archives contain only the executable, `LICENSE` and
+`THIRD_PARTY_NOTICES.md`. They do not contain a README, changelog or installation
+guide. The immutable v0.2.0 archives still include `README.md`; use this guide,
+the release description and the tagged documentation instead.
 
 ## Verify before installing
 
@@ -38,6 +39,8 @@ attestations and immutable release binding. The exact commands are in
 [RELEASE_NOTES.md](../RELEASE_NOTES.md#install-and-verify).
 
 Do not install an artifact whose checksum, SBOM or attestation does not match.
+Never use a one-line installer that downloads and executes a binary without these
+checks.
 
 ## Desktop applications
 
@@ -59,11 +62,14 @@ closes. For a server or SSH-only machine, use the headless artifacts below.
 
 ### Standalone binary
 
-The next release publishes a raw executable per architecture. No extraction is
-required:
+The v0.3.0 release publishes a raw executable per architecture. No extraction is
+required. Select the binary that matches the host; do not run an amd64 binary on
+an arm64 host.
 
 ```bash
-chmod +x routenest_<version>_headless_linux_amd64
+arch=amd64          # replace with arm64 on 64-bit ARM
+base=routenest_<version>_headless_linux_${arch}
+chmod +x "$base"
 mkdir -p "$HOME/routenest-data"
 ```
 
@@ -71,7 +77,7 @@ Run first-time setup in a **local controlling terminal** as the owner of the dat
 directory:
 
 ```bash
-ROUTENEST_DATA_DIR="$HOME/routenest-data" ./routenest_<version>_headless_linux_amd64 auth setup
+ROUTENEST_DATA_DIR="$HOME/routenest-data" "./$base" auth setup
 ```
 
 The command prints one installation-specific bootstrap secret and writes only its
@@ -79,7 +85,7 @@ verifier. It refuses an established, prepared, corrupt or uncertain installation
 Start the gateway afterwards, without a terminal-specific environment variable:
 
 ```bash
-ROUTENEST_DATA_DIR="$HOME/routenest-data" ./routenest_<version>_headless_linux_amd64 -host 127.0.0.1 -port 3457
+ROUTENEST_DATA_DIR="$HOME/routenest-data" "./$base" -host 127.0.0.1 -port 3457
 ```
 
 Open the administrator console through an SSH tunnel, or from a WSL browser using
@@ -91,7 +97,7 @@ If a terminal is genuinely unavailable, the existing one-start alternative is:
 ```bash
 ROUTENEST_DATA_DIR=/srv/routenest ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD='<random private value>' \
   ROUTENEST_INITIALIZE_EMPTY_ACCOUNT_STORE=true \
-  ./routenest_<version>_headless_linux_amd64 -host 127.0.0.1 -port 3457
+  "./$base" -host 127.0.0.1 -port 3457
 ```
 
 Use that only once, supply the value privately, and remove both variables after
@@ -122,11 +128,19 @@ It creates a restricted `routenest` system account and a private
 applies systemd hardening.
 
 ```bash
-sudo apt install ./routenest_<version>_headless_linux_amd64.deb
+arch=amd64          # replace with arm64 on 64-bit ARM
+base=routenest_<version>_headless_linux_${arch}
+sudo apt install "./${base}.deb"
 sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth setup
 sudo systemctl restart routenest
 systemctl status routenest
 ```
+
+The package manager runs as root. Run `auth setup` as the restricted `routenest`
+service user that owns `/var/lib/routenest`, never as root. The command prints the
+one-time bootstrap secret in that local terminal. Open the console through an SSH
+tunnel or local browser, enter the secret, create a permanent administrator
+password and save the recovery code shown once.
 
 The first service start on a fresh install is intentionally skipped until setup
 creates the client-key store. Run `auth setup` first, then restart. Existing data
@@ -135,15 +149,20 @@ is preserved on upgrade and ordinary removal.
 ## Fedora and RHEL-compatible packages
 
 ```bash
-sudo dnf install ./routenest_<version>_headless_linux_amd64.rpm
+base=routenest_<version>_headless_linux_amd64
+sudo dnf install "./${base}.rpm"
 sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth setup
 sudo systemctl restart routenest
 systemctl status routenest
 ```
 
+The RPM is published for x86_64 only. Do not install it on an unsupported
+architecture; ARM64 hosts should use the raw headless binary or the arm64 `.deb`.
 The RPM installs the same paths, service account, private data directory and
-hardened unit. On systems without systemd, use the standalone binary and start it
-manually; the package does not install a SysV init script.
+hardened unit. Run `auth setup` as the `routenest` service user, then complete the
+one-time browser setup and save the recovery code. On systems without systemd,
+use the standalone binary and start it manually; the package does not install a
+SysV init script.
 
 ## systemd management
 
@@ -171,22 +190,64 @@ trusted-proxy mode, an exact canonical URL and narrow proxy CIDRs.
 
 ## WSL
 
-**With systemd enabled** (`.wslconfig` sets `systemd=true` and the distribution
-supports it): install the `.deb` package, run `auth setup`, then use
-`systemctl restart routenest`. Open the console from Windows at
-`http://127.0.0.1:3457/admin/`; WSL2 forwards loopback by default.
+WSL has two layers of configuration: the Windows-side WSL instance and the Linux
+distribution. Enabling systemd is a property of the distribution, not the Windows
+`.wslconfig` file.
 
-**Without systemd:** use the raw binary:
+### WSL with systemd
 
-```bash
-mkdir -p "$HOME/routenest-data"
-ROUTENEST_DATA_DIR="$HOME/routenest-data" ./routenest auth setup
-ROUTENEST_DATA_DIR="$HOME/routenest-data" ./routenest -host 127.0.0.1 -port 3457
+Create or edit `/etc/wsl.conf` **inside the Linux distribution**:
+
+```ini
+[boot]
+systemd=true
 ```
 
-Keep the process in a terminal, or supervise it with your own tooling. If Windows
-loopback forwarding is unavailable, use `wsl hostname -I` and an SSH tunnel; do not
-bind the gateway to a public interface merely to reach it.
+Then restart the distribution from Windows so the setting applies:
+
+```powershell
+wsl --terminate <distro>
+# or shut down every WSL distribution
+wsl --shutdown
+```
+
+After it restarts, install the matching `.deb` package as described above, run
+`auth setup` as the `routenest` service user, and restart the unit. Open the
+console from a Windows browser at `http://127.0.0.1:3457/admin/`; WSL2 forwards
+loopback to Windows by default.
+
+Enabling systemd does not make RouteNest run continuously after the WSL
+distribution is shut down. The service starts with that distribution instance.
+
+### WSL without systemd
+
+Use the raw binary and keep the process running in a terminal or under your own
+supervisor:
+
+```bash
+arch=amd64          # replace with arm64 on 64-bit ARM
+base=routenest_<version>_headless_linux_${arch}
+mkdir -p "$HOME/routenest-data"
+ROUTENEST_DATA_DIR="$HOME/routenest-data" "./$base" auth setup
+ROUTENEST_DATA_DIR="$HOME/routenest-data" "./$base" -host 127.0.0.1 -port 3457
+```
+
+If Windows-to-WSL loopback forwarding is unavailable, use `wsl hostname -I` and an
+SSH tunnel. Do not bind the gateway to a public interface merely to reach it.
+
+### Remote SSH-only Linux
+
+Use a headless binary or package on the server and keep administration
+loopback-only. Bind a local tunnel from the client and open
+`http://127.0.0.1:3457/admin/` there:
+
+```bash
+ssh -N -L 3457:127.0.0.1:3457 user@server
+```
+
+For a hosted deployment, terminate TLS in a local reverse proxy and follow
+[admin-security.md](admin-security.md). Non-loopback listening requires explicit
+trusted-proxy mode, an exact canonical URL and narrow proxy CIDRs.
 
 ## First administrator
 
@@ -197,6 +258,9 @@ There is no default or temporary password, and no shared installation secret.
 - **Headless with `auth setup`:** the command prints a one-time bootstrap secret in
   the local terminal. The console then collects the permanent password and shows
   the recovery code once.
+- **Headless packages:** install as root, run `auth setup` as the `routenest`
+  service user that owns `/var/lib/routenest`, restart the unit, then complete the
+  browser setup and save the recovery code.
 - **Docker/one-start alternative:** a privately supplied
   `ROUTENEST_ADMIN_BOOTSTRAP_PASSWORD` plus one-start empty-store authorization.
 
