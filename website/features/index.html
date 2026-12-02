@@ -238,7 +238,7 @@
           <div class="feature-panel">
             <dt>Problem it solves</dt><dd>You want to run locally without Node.js, <code>node_modules</code> or an external database.</dd>
             <dt>How RouteNest handles it</dt><dd>A statically linked binary built with <code>CGO_ENABLED=0</code>, an embedded admin console, plain-file state, a headless build with no GTK/WebKit dependency, hardened systemd packaging, and a sample Docker compose file that keeps the backend on host loopback.</dd>
-            <dt>Configuration workflow</dt><dd>Download a verified desktop archive, run the headless binary with <code>auth setup</code>, install a <code>.deb</code>/<code>.rpm</code>, or build from source. v0.2.0 publishes desktop archives; headless artifacts ship in the next tagged release.</dd>
+            <dt>Configuration workflow</dt><dd>Download a verified desktop archive, run the headless binary with <code>auth setup</code>, install a <code>.deb</code>/<code>.rpm</code>, or build from source. v0.3.0 publishes desktop archives, headless Linux binaries and Debian/RPM packages.</dd>
             <dt>Limitations</dt><dd class="limitation">Windows artifacts are unsigned; macOS is not notarized; there is no Intel macOS artifact or published container image. Linux desktop needs GTK 3 and WebKitGTK 4.0; the headless build does not. Initialization flags never reset an established install.</dd>
           </div>
         </dl>
