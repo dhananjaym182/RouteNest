@@ -11,6 +11,7 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(SCRIPT_DIR, '..', 'assets', 'data', 'releases.json');
 const REPO = 'dhananjaym182/RouteNest';
 const API = `https://api.github.com/repos/${REPO}/releases?per_page=10`;
+const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
 const MAX_BODY = 40000;
 const MAX_ASSETS = 40;
 
@@ -49,6 +50,26 @@ async function main() {
   if (!Array.isArray(payload)) {
     console.warn('[releases] unexpected response shape; keeping fallback data.');
     return;
+  }
+
+  // The paginated list endpoint can be briefly stale after publishing a release.
+  // Merge the dedicated latest endpoint so a new release appears immediately.
+  try {
+    const latestController = new AbortController();
+    const latestTimer = setTimeout(() => latestController.abort(), 10000);
+    try {
+      const latestResponse = await fetch(LATEST, { headers, signal: latestController.signal });
+      if (latestResponse.ok) {
+        const latest = await latestResponse.json();
+        if (latest && latest.draft !== true && typeof latest.tag_name === 'string' && latest.tag_name) {
+          payload = [latest, ...payload.filter((r) => r && r.tag_name !== latest.tag_name)];
+        }
+      }
+    } finally {
+      clearTimeout(latestTimer);
+    }
+  } catch (error) {
+    console.warn(`[releases] latest-release lookup failed (${error.message}); using the list response.`);
   }
 
   const releases = payload
