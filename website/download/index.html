@@ -57,19 +57,19 @@
       <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/RouteNest/">Home</a><span aria-hidden="true">/</span><span>Download</span></nav>
       <span class="eyebrow"><span class="dot"></span>Downloads</span>
       <h1>Install RouteNest</h1>
-      <p class="lede">Prebuilt desktop archives for the first public preview, plus source-build instructions for the CLI/server and Docker. Verify every download before you run it.</p>
+      <p class="lede">Prebuilt desktop archives for the first production release, plus source-build instructions for the CLI/server and Docker. Verify every download before you run it.</p>
     </div>
   </div>
 
   <div class="container">
     <div class="download-banner">
       <div>
-        <span class="tag warning">Prerelease</span>
-        <div class="release-version mt-1">v0.1.0-beta.1</div>
-        <p class="small muted">First public preview · published 14 Nov 2026 · for evaluation, not production-certified</p>
+        <span class="tag success">Stable</span>
+        <div class="release-version mt-1">v0.2.0</div>
+        <p class="small muted">First production release · published 2 Dec 2026 · desktop artifacts remain unsigned</p>
       </div>
       <div class="cta-actions">
-        <a class="btn btn-primary" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1" rel="noopener noreferrer" target="_blank">Open release page</a>
+        <a class="btn btn-primary" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank">Open release page</a>
         <a class="btn" href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">All releases</a>
       </div>
     </div>
@@ -79,7 +79,7 @@
         <div class="section-head">
           <span class="eyebrow"><span class="dot"></span>Releases</span>
           <h2>Verified desktop releases</h2>
-          <p class="lede">Prebuilt desktop archives are published as GitHub releases for this preview. The CLI, server and Docker image are built from source and are not yet published as standalone artifacts.</p>
+          <p class="lede">Prebuilt desktop archives are published as GitHub releases. The CLI, server and Docker image are built from source and are not yet published as standalone artifacts.</p>
         </div>
         <div class="card-grid">
           <article class="card">
@@ -111,13 +111,13 @@
             <h3>Windows x64</h3>
           </div>
           <p class="small muted">Desktop app with native setup and OS-protected trust.</p>
-          <p class="artifact">routenest_0.1.0-beta.1_windows_amd64.zip</p>
+          <p class="artifact">routenest_0.2.0_windows_amd64.zip</p>
           <ul>
             <li>Microsoft Edge WebView2 Runtime</li>
             <li>Unsigned; SmartScreen may warn</li>
             <li>No installer</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
         </article>
         <article class="download-card">
           <div class="os">
@@ -125,13 +125,13 @@
             <h3>macOS Apple Silicon</h3>
           </div>
           <p class="small muted">Native app using system WKWebView.</p>
-          <p class="artifact">routenest_0.1.0-beta.1_darwin_arm64.tar.gz</p>
+          <p class="artifact">routenest_0.2.0_darwin_arm64.tar.gz</p>
           <ul>
             <li>macOS with WKWebView; built on macOS 15</li>
             <li>No Intel artifact</li>
             <li>Not notarized; Gatekeeper may warn</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
         </article>
         <article class="download-card">
           <div class="os">
@@ -139,13 +139,13 @@
             <h3>Linux x64</h3>
           </div>
           <p class="small muted">Desktop app for glibc-based distributions.</p>
-          <p class="artifact">routenest_0.1.0-beta.1_linux_amd64.tar.gz</p>
+          <p class="artifact">routenest_0.2.0_linux_amd64.tar.gz</p>
           <ul>
             <li>GTK 3 and <strong>WebKitGTK 4.0</strong></li>
             <li>Built on Ubuntu 22.04</li>
             <li>WebKitGTK 4.1 alone is insufficient</li>
           </ul>
-          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
+          <a class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0" rel="noopener noreferrer" target="_blank">Download from GitHub</a>
         </article>
       </div>
       <p class="small muted mt-2">Logos and platform names identify the target systems only; they are not endorsements.</p>
@@ -175,7 +175,7 @@
 docker compose logs -f</code></pre>
         </div>
       </div>
-      <p class="small muted mt-2">No container image is published in this preview; the compose file builds from source. Read the <a href="/RouteNest/docs/#installation">installation guide</a> before exposing a non-loopback listener.</p>
+      <p class="small muted mt-2">No container image is published; the compose file builds from source. Read the <a href="/RouteNest/docs/#installation">installation guide</a> before exposing a non-loopback listener.</p>
     </section>
 
     <section class="section tight" aria-labelledby="verify-title">
@@ -189,7 +189,7 @@ docker compose logs -f</code></pre>
           <span class="code-label">Linux x64 checksums</span>
           <button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button>
         </div>
-        <pre><code>base=routenest_0.1.0-beta.1_linux_amd64
+        <pre><code>base=routenest_0.2.0_linux_amd64
 for file in "$base.tar.gz" "$base.spdx.json"; do
   awk -v file="$file" '$2 == file { print; n++ } END { if (n != 1) exit 1 }' SHA256SUMS | sha256sum --check -
 done</code></pre>

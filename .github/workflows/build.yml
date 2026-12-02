@@ -433,7 +433,7 @@ jobs:
           args=(
             "$tag"
             --repo "$GITHUB_REPOSITORY"
-            --title "RouteNest ${tag} - First public preview"
+            --title "RouteNest ${tag}"
             --notes-file RELEASE_NOTES.md
             --target "$GITHUB_SHA"
             --verify-tag

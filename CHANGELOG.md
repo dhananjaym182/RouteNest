@@ -2,7 +2,7 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
-## Unreleased
+## [0.2.0] - 2026-12-02
 
 ### Added
 
@@ -62,4 +62,5 @@ Notable user-facing changes are grouped by release, newest first. Beta releases 
 
 See [release notes](RELEASE_NOTES.md) for installation and verification commands and [data and upgrades](README.md#data-and-upgrades) for backup details.
 
+[0.2.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0
 [0.1.0-beta.1]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1
