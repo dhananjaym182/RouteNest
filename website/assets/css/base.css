@@ -267,6 +267,12 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
 .reveal.is-visible { opacity: 1; transform: none; }
 
+@media (min-width: 901px) and (max-width: 1120px) {
+  .site-nav { gap: 0; }
+  .site-nav a { padding: 8px 9px; font-size: 13.5px; }
+  .site-nav .nav-github { margin-left: 4px; padding: 7px 10px; }
+}
+
 @media (max-width: 900px) {
   .brand-sub { display: none; }
   .header-actions { margin-left: auto; }

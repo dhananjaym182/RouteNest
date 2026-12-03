@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Developer reference — RouteNest</title>
+<meta name="description" content="RouteNest developer reference: verified client setup, a six-step first-request walkthrough, provider and model directory, routing illustrations, troubleshooting and API compatibility.">
+<link rel="canonical" href="https://dhananjaym182.github.io/RouteNest/developers/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="RouteNest">
+<meta property="og:title" content="Developer reference — RouteNest">
+<meta property="og:description" content="Connect a client, complete the first request and understand what RouteNest implements.">
+<meta property="og:url" content="https://dhananjaym182.github.io/RouteNest/developers/">
+<meta property="og:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Developer reference — RouteNest">
+<meta name="twitter:description" content="Verified client setup, first-request walkthrough, provider directory, routing examples, troubleshooting and API compatibility.">
+<meta name="twitter:image" content="https://dhananjaym182.github.io/RouteNest/assets/images/icon-512.png">
+<meta name="theme-color" content="#0B0A12">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<link rel="icon" type="image/svg+xml" href="/RouteNest/assets/images/logo.svg">
+<link rel="apple-touch-icon" href="/RouteNest/assets/images/icon-512.png">
+<link rel="stylesheet" href="/RouteNest/assets/css/base.css">
+<link rel="stylesheet" href="/RouteNest/assets/css/pages.css">
+<link rel="stylesheet" href="/RouteNest/assets/css/docs.css">
+<script src="/RouteNest/assets/js/theme-init.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/RouteNest/" aria-label="RouteNest home">
+      <img src="/RouteNest/assets/images/logo.svg" alt="" width="30" height="30">
+      <span><span class="brand-name">RouteNest</span><span class="brand-sub">Free-First AI API Routing</span></span>
+    </a>
+    <nav id="site-nav" class="site-nav" aria-label="Primary">
+      <a href="/RouteNest/features/">Features</a>
+      <a href="/RouteNest/#how-it-works">How It Works</a>
+      <a href="/RouteNest/docs/">Documentation</a>
+      <a href="/RouteNest/developers/" aria-current="page">Developers</a>
+      <a href="/RouteNest/updates/">Updates</a>
+      <a href="/RouteNest/download/">Download</a>
+      <a class="nav-github" href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank"><svg class="gh-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.11.79-.25.79-.56v-2.2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.68.41.36.78 1.07.78 2.16v3.2c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/></svg>GitHub</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch theme" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="icon-btn nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="page-head">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/RouteNest/">Home</a><span aria-hidden="true">/</span><span>Developers</span></nav>
+      <span class="eyebrow"><span class="dot"></span>Developer reference</span>
+      <h1>Point a client at RouteNest</h1>
+      <p class="lede">Use a supported request format, create a client key and complete one verified request. The gallery below lists only client configurations documented by this repository; the included directories and examples never call a provider from your browser.</p>
+      <div class="chips mt-2">
+        <span class="tag accent">OpenAI · Anthropic · Responses subset</span>
+        <span class="tag">Local sample data</span>
+        <span class="tag">No real secrets requested</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="container docs-index-layout">
+    <aside class="docs-side docs-index-side" aria-label="Developer reference navigation">
+      <h2>On this page</h2>
+      <nav id="docs-nav" class="docs-nav" aria-label="Developer reference sections">
+        <a href="#clients">Client integrations</a>
+        <a href="#first-request">First request</a>
+      </nav>
+      <div class="docs-side-block">
+        <h2>Authoritative guides</h2>
+        <ol class="docs-side-steps">
+          <li>Install and verify a release.</li>
+          <li>Create a client key in the console.</li>
+          <li>Connect a provider and approve a model.</li>
+        </ol>
+        <div class="docs-side-links">
+          <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md" rel="noopener noreferrer" target="_blank">API and client configuration <span aria-hidden="true">→</span></a>
+          <a href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#connect-a-client" rel="noopener noreferrer" target="_blank">Connect a client <span aria-hidden="true">→</span></a>
+          <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#first-administrator" rel="noopener noreferrer" target="_blank">First administrator <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="docs-side-note">These pages are summaries. The linked GitHub Markdown remains the authoritative reference.</p>
+      </div>
+    </aside>
+
+    <div class="docs-index-content">
+      <section class="doc-cat" id="clients" aria-labelledby="clients-title">
+        <div class="doc-cat-head">
+          <h2 id="clients-title">Client integrations</h2>
+          <p>Documented base URLs and credential fields. Client labels and menus change between versions; confirm field names in the client you are using.</p>
+        </div>
+        <div class="callout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <p>Create a client key in <strong>API Keys &amp; Security</strong>. Administrator credentials are separate and must never be used as a client API key. The placeholders below are not real secrets.</p>
+        </div>
+
+        <div class="integration-grid">
+          <article class="integration-card" id="client-claude-code">
+            <div class="integration-head">
+              <div><h3>Claude Code</h3><p class="mono-label">Anthropic-compatible client</p></div>
+              <span class="tag accent">Anthropic Messages</span>
+            </div>
+            <dl class="integration-meta">
+              <div><dt>Base URL</dt><dd><code>http://127.0.0.1:3457</code></dd></div>
+              <div><dt>Credential</dt><dd>Client key in <code>ANTHROPIC_AUTH_TOKEN</code></dd></div>
+              <div><dt>Model</dt><dd>Enabled model or combo ID</dd></div>
+            </dl>
+            <div class="code">
+              <div class="code-head"><span class="code-label">Shell</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+              <pre><code>export ANTHROPIC_BASE_URL=http://127.0.0.1:3457
+export ANTHROPIC_AUTH_TOKEN="rn_client_REPLACE_ME"</code></pre>
+            </div>
+            <p class="integration-limit"><strong>Limits:</strong> Anthropic clients use the gateway root, not <code>/v1</code>. Text, tool calls and thinking content are translated; non-text content such as images is not translated between protocols.</p>
+            <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#anthropic-compatible-including-claude-code" rel="noopener noreferrer" target="_blank">Client setup in the GitHub guide <span aria-hidden="true">→</span></a>
+          </article>
+
+          <article class="integration-card" id="client-cline-roo">
+            <div class="integration-head">
+              <div><h3>Cline / Roo Code</h3><p class="mono-label">OpenAI-compatible client</p></div>
+              <span class="tag accent">Chat Completions</span>
+            </div>
+            <dl class="integration-meta">
+              <div><dt>Base URL</dt><dd><code>http://127.0.0.1:3457/v1</code></dd></div>
+              <div><dt>Credential</dt><dd>Client key as the OpenAI API key</dd></div>
+              <div><dt>Model</dt><dd>ID returned by <code>/v1/models</code>, or a combo</dd></div>
+            </dl>
+            <div class="code">
+              <div class="code-head"><span class="code-label">Client fields</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+              <pre><code>Base URL   http://127.0.0.1:3457/v1
+API key    rn_client_REPLACE_ME
+Model      &lt;model-or-combo&gt;</code></pre>
+            </div>
+            <p class="integration-limit"><strong>Limits:</strong> Choose the client's custom OpenAI-compatible endpoint option. Field names differ between Cline and Roo Code. Provider-specific extensions are not guaranteed to pass through.</p>
+            <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#connect-a-client" rel="noopener noreferrer" target="_blank">OpenAI-compatible client notes <span aria-hidden="true">→</span></a>
+          </article>
+
+          <article class="integration-card" id="client-openai-sdk">
+            <div class="integration-head">
+              <div><h3>OpenAI SDK</h3><p class="mono-label">Python example</p></div>
+              <span class="tag accent">Chat + Responses subset</span>
+            </div>
+            <dl class="integration-meta">
+              <div><dt>Base URL</dt><dd><code>http://127.0.0.1:3457/v1</code></dd></div>
+              <div><dt>Credential</dt><dd><code>api_key</code> takes the client key</dd></div>
+              <div><dt>Model</dt><dd>Enabled model or combo ID</dd></div>
+            </dl>
+            <div class="code">
+              <div class="code-head"><span class="code-label">Python</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+              <pre><code>from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:3457/v1",
+    api_key="rn_client_REPLACE_ME",
+)</code></pre>
+            </div>
+            <p class="integration-limit"><strong>Limits:</strong> <code>/v1/responses</code> is a chat-completions-backed subset. Structured-output behavior is not normalized across providers, and non-text content is not translated.</p>
+            <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#openai-compatible" rel="noopener noreferrer" target="_blank">OpenAI-compatible setup <span aria-hidden="true">→</span></a>
+          </article>
+
+          <article class="integration-card" id="client-curl">
+            <div class="integration-head">
+              <div><h3>curl / HTTP</h3><p class="mono-label">Direct protocol example</p></div>
+              <span class="tag accent">OpenAI + Anthropic</span>
+            </div>
+            <dl class="integration-meta">
+              <div><dt>Base URL</dt><dd><code>/v1</code> for OpenAI; gateway root for Anthropic</dd></div>
+              <div><dt>Credential</dt><dd><code>Authorization: Bearer</code> or <code>x-api-key</code></dd></div>
+              <div><dt>Model</dt><dd>Enabled model or combo ID</dd></div>
+            </dl>
+            <div class="code">
+              <div class="code-head"><span class="code-label">Shell</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+              <pre><code>export ROUTENEST_KEY="rn_client_REPLACE_ME"
+
+curl -fsS http://127.0.0.1:3457/v1/models \
+  -H "Authorization: Bearer $ROUTENEST_KEY"
+
+curl http://127.0.0.1:3457/v1/chat/completions \
+  -H "Authorization: Bearer $ROUTENEST_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"&lt;model-or-combo&gt;","messages":[{"role":"user","content":"hi"}]}'</code></pre>
+            </div>
+            <p class="integration-limit"><strong>Limits:</strong> Streaming is relayed in the protocol used by the caller. Anthropic requests use <code>POST /v1/messages</code> with <code>x-api-key</code> and <code>anthropic-version</code>.</p>
+            <a class="doc-link" href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#connect-a-client" rel="noopener noreferrer" target="_blank">Request examples in the GitHub guide <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+        <p class="small muted mt-3">Other clients that accept a custom OpenAI-compatible base URL can use the same <code>/v1</code> endpoint. This gallery lists only configurations documented in the repository, not a certification of every client or provider feature.</p>
+      </section>
+
+      <section class="doc-cat" id="first-request" aria-labelledby="first-request-title">
+        <div class="doc-cat-head">
+          <h2 id="first-request-title">Your first request</h2>
+          <p>Six steps from a verified artifact to a response. Each step names the expected result and a safe placeholder you can replace locally.</p>
+        </div>
+
+        <ol class="journey">
+          <li class="journey-step">
+            <span class="journey-num">01</span>
+            <div>
+              <h3>Install RouteNest</h3>
+              <p>Choose the desktop app, headless binary or package for your platform. Verify the checksum and provenance before running it.</p>
+              <p class="journey-expected"><strong>Expected:</strong> the gateway starts on <code>127.0.0.1:3457</code> or the package service is installed.</p>
+              <p class="journey-safe"><strong>Safe placeholder:</strong> the published artifact for your OS and architecture.</p>
+              <a href="/RouteNest/docs/#install">Platform installation <span aria-hidden="true">→</span></a>
+            </div>
+          </li>
+          <li class="journey-step">
+            <span class="journey-num">02</span>
+            <div>
+              <h3>Complete administrator setup</h3>
+              <p>Desktop builds use native setup. Headless and package installs run <code>auth setup</code> in a local terminal, then enter the one-time secret in the console and create a permanent password.</p>
+              <p class="journey-expected"><strong>Expected:</strong> the console accepts the administrator login at <code>/admin/</code> and a recovery code is shown once.</p>
+              <p class="journey-safe"><strong>Safe placeholder:</strong> save the one-time secret and recovery code privately; never paste them into this page.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#first-administrator" rel="noopener noreferrer" target="_blank">Administrator setup <span aria-hidden="true">→</span></a>
+            </div>
+          </li>
+          <li class="journey-step">
+            <span class="journey-num">03</span>
+            <div>
+              <h3>Connect a provider</h3>
+              <p>Add a provider preset, a custom OpenAI-compatible endpoint, a local runtime or a supported account integration. Use the provider editor's test action where available.</p>
+              <p class="journey-expected"><strong>Expected:</strong> the provider is saved and can be tested or synced from the console.</p>
+              <p class="journey-safe"><strong>Safe placeholder:</strong> <code>&lt;provider-credential&gt;</code> entered only in the local console.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#connect-a-provider" rel="noopener noreferrer" target="_blank">Provider configuration <span aria-hidden="true">→</span></a>
+            </div>
+          </li>
+          <li class="journey-step">
+            <span class="journey-num">04</span>
+            <div>
+              <h3>Select and enable a model</h3>
+              <p>Review discovered models, approve the ones you trust and set a default. A combo can be used as a model name when you want ordered fallback.</p>
+              <p class="journey-expected"><strong>Expected:</strong> <code>GET /v1/models</code> lists at least one enabled model or combo.</p>
+              <p class="journey-safe"><strong>Safe placeholder:</strong> <code>&lt;model-or-combo&gt;</code> replaced with an ID returned by the gateway.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#approve-models" rel="noopener noreferrer" target="_blank">Model approval <span aria-hidden="true">→</span></a>
+            </div>
+          </li>
+          <li class="journey-step">
+            <span class="journey-num">05</span>
+            <div>
+              <h3>Create a client API key</h3>
+              <p>Open <strong>API Keys &amp; Security</strong> and create a client key. Copy it when shown and keep it in the client environment, not in a repository or screenshot.</p>
+              <p class="journey-expected"><strong>Expected:</strong> the key authenticates <code>/v1/*</code> without granting administrator access.</p>
+              <p class="journey-safe"><strong>Safe placeholder:</strong> <code>rn_client_REPLACE_ME</code>.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#create-a-client-api-key" rel="noopener noreferrer" target="_blank">Client keys <span aria-hidden="true">→</span></a>
+            </div>
+          </li>
+          <li class="journey-step">
+            <span class="journey-num">06</span>
+            <div>
+              <h3>Send the first request</h3>
+              <p>List the enabled models, then send a small chat or Messages request. Use the same model ID the gateway returned.</p>
+              <p class="journey-expected"><strong>Expected:</strong> HTTP 200 and a response in the caller's protocol; the attempt appears in Request Logs.</p>
+              <p class="journey-safe"><strong>Safe placeholder:</strong> <code>$ROUTENEST_KEY</code> and <code>&lt;model-or-combo&gt;</code>.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#check-the-result" rel="noopener noreferrer" target="_blank">Check the result <span aria-hidden="true">→</span></a>
+            </div>
+          </li>
+        </ol>
+
+        <h3 class="install-block-title">The first request</h3>
+        <div class="code">
+          <div class="code-head"><span class="code-label">Shell</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+          <pre><code>export ROUTENEST_KEY="rn_client_REPLACE_ME"
+
+curl -fsS http://127.0.0.1:3457/v1/models \
+  -H "Authorization: Bearer $ROUTENEST_KEY"
+
+curl http://127.0.0.1:3457/v1/chat/completions \
+  -H "Authorization: Bearer $ROUTENEST_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"&lt;model-or-combo&gt;","messages":[{"role":"user","content":"hi"}]}'</code></pre>
+        </div>
+        <p class="install-note">If the first request fails, check the client key, the model ID and provider health before changing routing policy. Never disable authentication or bind the gateway to a public interface to work around a local client error.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="/RouteNest/" aria-label="RouteNest home">
+          <img src="/RouteNest/assets/images/logo.svg" alt="" width="30" height="30">
+          <span><span class="brand-name">RouteNest</span><span class="brand-sub">Free-First AI API Routing</span></span>
+        </a>
+        <p>Self-hosted AI gateway with free-first routing, ordered fallback and a bilingual admin console. MIT licensed.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Product</h3>
+        <a href="/RouteNest/features/">Features</a>
+        <a href="/RouteNest/#how-it-works">How it works</a>
+        <a href="/RouteNest/updates/">Updates</a>
+        <a href="/RouteNest/download/">Download</a>
+      </div>
+      <div class="footer-col">
+        <h3>Documentation</h3>
+        <a href="/RouteNest/docs/#quick-start">Quick start</a>
+        <a href="/RouteNest/docs/#install">Installation</a>
+        <a href="/RouteNest/developers/">Developer reference</a>
+        <a href="/RouteNest/docs/#security">Security</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a class="with-icon" href="https://github.com/dhananjaym182/RouteNest" rel="noopener noreferrer" target="_blank"><svg class="gh-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.11.79-.25.79-.56v-2.2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.68.41.36.78 1.07.78 2.16v3.2c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/></svg>GitHub</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/releases" rel="noopener noreferrer" target="_blank">Releases</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/issues" rel="noopener noreferrer" target="_blank">Issues</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">License</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© <span data-year>2026</span> RouteNest. MIT licensed. Not affiliated with or endorsed by Cline, OpenCode, Qoder or any listed provider.</p>
+      <div class="footer-links">
+        <a href="/RouteNest/docs/#security">Security</a>
+        <a href="https://github.com/dhananjaym182/RouteNest/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer" target="_blank">Third-party notices</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div class="scrim" aria-hidden="true"></div>
+
+<button id="back-top" class="back-top" type="button" aria-label="Back to top">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+</button>
+<script src="/RouteNest/assets/js/site.js" defer></script>
+</body>
+</html>

@@ -25,8 +25,8 @@ function walk(dir) {
 function rel(file) { return path.relative(SITE, file).split(path.sep).join('/'); }
 
 const required = [
-  'index.html', 'features/index.html', 'docs/index.html', 'updates/index.html',
-  'download/index.html', '404.html', 'robots.txt', 'sitemap.xml',
+  'index.html', 'features/index.html', 'docs/index.html', 'developers/index.html',
+  'updates/index.html', 'download/index.html', '404.html', 'robots.txt', 'sitemap.xml',
   'assets/css/base.css', 'assets/css/pages.css', 'assets/css/docs.css',
   'assets/js/theme-init.js', 'assets/js/site.js',
   'assets/images/logo.svg', 'assets/data/releases.json', 'assets/data/updates.json'
