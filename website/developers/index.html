@@ -76,6 +76,8 @@
       <nav id="docs-nav" class="docs-nav" aria-label="Developer reference sections">
         <a href="#clients">Client integrations</a>
         <a href="#first-request">First request</a>
+        <a href="#providers">Provider directory</a>
+        <a href="#routing">Routing illustration</a>
       </nav>
       <div class="docs-side-block">
         <h2>Authoritative guides</h2>
@@ -280,6 +282,101 @@ curl http://127.0.0.1:3457/v1/chat/completions \
         </div>
         <p class="install-note">If the first request fails, check the client key, the model ID and provider health before changing routing policy. Never disable authentication or bind the gateway to a public interface to work around a local client error.</p>
       </section>
+
+      <section class="doc-cat" id="providers" aria-labelledby="providers-title">
+        <div class="doc-cat-head">
+          <h2 id="providers-title">Provider and model directory</h2>
+          <p>Generated from the compile-time provider presets in this repository. The page reads a local JSON file; it never calls a provider from your browser.</p>
+        </div>
+
+        <div class="catalog-note">
+          <div>
+            <span class="mono-label">How to read this directory</span>
+            <p><strong>Runtime integrations</strong> are the two built-in provider instances. Everything else is a <strong>preset template</strong>, not a tested integration or an endorsement. Capabilities appear only when a preset declares them.</p>
+          </div>
+          <div class="catalog-unknowns" aria-label="Unknown provider attributes">
+            <span><b>Pricing</b>Unknown</span>
+            <span><b>Quotas</b>Unknown</span>
+            <span><b>Modalities</b>Unknown</span>
+            <span><b>Availability</b>Runtime-dependent</span>
+          </div>
+        </div>
+
+        <div class="catalog-stats" aria-label="Registry summary">
+          <div><b data-provider-stat="definitions">111</b><span>provider definitions</span></div>
+          <div><b data-provider-stat="selectable">109</b><span>selectable presets</span></div>
+          <div><b data-provider-stat="freeTierHints">34</b><span>selectable free-tier hints</span></div>
+          <div><b data-provider-stat="loginPresets">9</b><span>login presets</span></div>
+        </div>
+
+        <div class="catalog-toolbar">
+          <label class="catalog-search">
+            <span>Search providers</span>
+            <input type="search" data-provider-search placeholder="Name, ID, base URL or protocol" autocomplete="off">
+          </label>
+          <div class="catalog-filters" role="group" aria-label="Filter provider definitions">
+            <button class="catalog-filter is-active" type="button" data-provider-filter="all" aria-pressed="true">All</button>
+            <button class="catalog-filter" type="button" data-provider-filter="runtime" aria-pressed="false">Runtime</button>
+            <button class="catalog-filter" type="button" data-provider-filter="free" aria-pressed="false">Free-tier hint</button>
+            <button class="catalog-filter" type="button" data-provider-filter="login" aria-pressed="false">Login</button>
+            <button class="catalog-filter" type="button" data-provider-filter="local" aria-pressed="false">Local</button>
+            <button class="catalog-filter" type="button" data-provider-filter="catalogue" aria-pressed="false">Catalogue</button>
+          </div>
+        </div>
+        <p class="catalog-count" data-provider-count role="status" aria-live="polite">Loading the provider directory…</p>
+
+        <div class="provider-grid" id="provider-grid" aria-busy="true"></div>
+        <p class="catalog-empty" data-provider-empty hidden>No provider definitions match this search and filter.</p>
+
+        <div class="callout warning mt-3">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <p>A preset does not establish that a service is reachable, that an account is entitled to a model, that pricing or quotas are known, or that provider-specific features work. The <code>freeTier</code> field is a provider-level hint, not a zero-cost guarantee.</p>
+        </div>
+
+        <noscript>
+          <p class="catalog-empty">The searchable directory requires JavaScript. Read <a href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#provider-coverage" rel="noopener noreferrer" target="_blank">provider coverage</a> for the registry summary and caveats.</p>
+        </noscript>
+      </section>
+
+      <section class="doc-cat" id="routing" aria-labelledby="routing-title">
+        <div class="doc-cat-head">
+          <h2 id="routing-title">Routing illustration</h2>
+          <p>Four deterministic examples of free-first selection, configured fallback, account cooldown and an unavailable candidate set.</p>
+        </div>
+
+        <div class="callout warning">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <p>This is an illustration of RouteNest policy, not a live predictor. It uses fixed local sample data, does not read your configuration, and does not contact RouteNest, a provider or an account.</p>
+        </div>
+
+        <div class="sim-shell">
+          <div class="sim-head">
+            <div><span class="mono-label">Sample scenarios</span><h3>Decision walkthrough</h3></div>
+            <span class="tag">Deterministic local data</span>
+          </div>
+          <div class="sim-controls" role="group" aria-label="Choose a routing scenario">
+            <button class="sim-btn is-active" type="button" data-sim-scenario="free" aria-pressed="true">Free route ready</button>
+            <button class="sim-btn" type="button" data-sim-scenario="limited" aria-pressed="false">Free route limited</button>
+            <button class="sim-btn" type="button" data-sim-scenario="cooldown" aria-pressed="false">Account cooldown</button>
+            <button class="sim-btn" type="button" data-sim-scenario="exhausted" aria-pressed="false">No eligible candidate</button>
+          </div>
+          <div class="sim-output" id="sim-output" aria-live="polite">
+            <p class="sim-summary"><strong>Free route ready.</strong> A sample free-first candidate is active and not cooling, so the request is served there without a fallback attempt.</p>
+            <ol class="sim-steps">
+              <li class="sim-step ok"><span class="sim-dot" aria-hidden="true"></span><div><b>Resolve model</b><span><code>example-model</code> resolves to the sample combo.</span></div></li>
+              <li class="sim-step ok"><span class="sim-dot" aria-hidden="true"></span><div><b>Build candidate order</b><span>Free-first candidate A is followed by the configured fallback.</span></div></li>
+              <li class="sim-step ok"><span class="sim-dot" aria-hidden="true"></span><div><b>Select candidate</b><span>Candidate A is active, enabled, not cooling and allowed by policy.</span></div></li>
+            </ol>
+            <p class="sim-outcome success"><strong>Result:</strong> HTTP 200 from the free route; no fallback is used.</p>
+          </div>
+        </div>
+
+        <div class="sim-policy-grid">
+          <div><span class="mono-label">01 · Free-first</span><p>Eligible free-classified models are preferred when policy allows them.</p></div>
+          <div><span class="mono-label">02 · Configured fallback</span><p>Combo order and the global fallback chain decide what is tried next.</p></div>
+          <div><span class="mono-label">03 · Cooldown and exclusion</span><p>Cooling, unavailable or filtered candidates are skipped and recorded.</p></div>
+        </div>
+      </section>
     </div>
   </div>
 </main>
@@ -332,5 +429,6 @@ curl http://127.0.0.1:3457/v1/chat/completions \
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
 </button>
 <script src="/RouteNest/assets/js/site.js" defer></script>
+<script src="/RouteNest/assets/js/developers.js" defer></script>
 </body>
 </html>

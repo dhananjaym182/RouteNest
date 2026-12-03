@@ -28,8 +28,9 @@ const required = [
   'index.html', 'features/index.html', 'docs/index.html', 'developers/index.html',
   'updates/index.html', 'download/index.html', '404.html', 'robots.txt', 'sitemap.xml',
   'assets/css/base.css', 'assets/css/pages.css', 'assets/css/docs.css',
-  'assets/js/theme-init.js', 'assets/js/site.js',
-  'assets/images/logo.svg', 'assets/data/releases.json', 'assets/data/updates.json'
+  'assets/js/theme-init.js', 'assets/js/site.js', 'assets/js/developers.js',
+  'assets/images/logo.svg', 'assets/data/releases.json', 'assets/data/updates.json',
+  'assets/data/providers.json'
 ];
 for (const file of required) {
   if (!existsSync(path.join(SITE, file))) errors.push(`missing required file: ${file}`);
@@ -120,11 +121,24 @@ for (const file of htmlFiles) {
 }
 
 // JSON data must parse and use the expected shapes.
-for (const name of ['assets/data/releases.json', 'assets/data/updates.json']) {
+for (const name of ['assets/data/releases.json', 'assets/data/updates.json', 'assets/data/providers.json']) {
   try {
     const data = JSON.parse(readFileSync(path.join(SITE, name), 'utf8'));
     if (name.endsWith('releases.json') && !Array.isArray(data.releases)) errors.push(`${name}: missing releases[]`);
     if (name.endsWith('updates.json') && !Array.isArray(data.entries)) errors.push(`${name}: missing entries[]`);
+    if (name.endsWith('providers.json')) {
+      if (!Array.isArray(data.providers)) errors.push(`${name}: missing providers[]`);
+      if (!data.stats || typeof data.stats.definitions !== 'number') errors.push(`${name}: missing stats.definitions`);
+      if (Array.isArray(data.providers)) {
+        if (data.stats && data.stats.definitions !== data.providers.length) errors.push(`${name}: stats.definitions does not match providers[]`);
+        for (const provider of data.providers) {
+          if (!provider || typeof provider.id !== 'string' || typeof provider.name !== 'string' || typeof provider.baseURL !== 'string') {
+            errors.push(`${name}: provider entry missing id, name or baseURL`);
+            break;
+          }
+        }
+      }
+    }
   } catch (error) {
     errors.push(`${name}: invalid JSON (${error.message})`);
   }
