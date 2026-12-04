@@ -358,11 +358,6 @@ td code { font-size: 12px; }
 .wsl-card .code { margin-top: 10px; }
 .wsl-card .code pre { font-size: 11.5px; }
 
-/* ---------- GitHub icon links ---------- */
-.gh-icon { width: 16px; height: 16px; flex-shrink: 0; }
-.site-nav .nav-github { display: inline-flex; align-items: center; gap: 7px; }
-.footer-col a.with-icon, .footer-links a.with-icon { display: inline-flex; align-items: center; gap: 6px; }
-
 @media (max-width: 960px) {
   .install-options { grid-template-columns: minmax(0, 1fr); }
   .install-verify { grid-template-columns: minmax(0, 1fr); }
