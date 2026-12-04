@@ -78,6 +78,8 @@
         <a href="#first-request">First request</a>
         <a href="#providers">Provider directory</a>
         <a href="#routing">Routing illustration</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+        <a href="#compatibility">API compatibility</a>
       </nav>
       <div class="docs-side-block">
         <h2>Authoritative guides</h2>
@@ -280,7 +282,7 @@ curl http://127.0.0.1:3457/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"&lt;model-or-combo&gt;","messages":[{"role":"user","content":"hi"}]}'</code></pre>
         </div>
-        <p class="install-note">If the first request fails, check the client key, the model ID and provider health before changing routing policy. Never disable authentication or bind the gateway to a public interface to work around a local client error.</p>
+        <p class="install-note">If the first request fails, check the client key, the model ID and provider health before changing routing policy. <a href="#troubleshooting">Open the troubleshooting assistant</a> for read-only diagnostics. Never disable authentication or bind the gateway to a public interface to work around a local client error.</p>
       </section>
 
       <section class="doc-cat" id="providers" aria-labelledby="providers-title">
@@ -376,6 +378,277 @@ curl http://127.0.0.1:3457/v1/chat/completions \
           <div><span class="mono-label">02 · Configured fallback</span><p>Combo order and the global fallback chain decide what is tried next.</p></div>
           <div><span class="mono-label">03 · Cooldown and exclusion</span><p>Cooling, unavailable or filtered candidates are skipped and recorded.</p></div>
         </div>
+      </section>
+
+      <section class="doc-cat" id="troubleshooting" aria-labelledby="troubleshooting-title">
+        <div class="doc-cat-head">
+          <h2 id="troubleshooting-title">Troubleshooting assistant</h2>
+          <p>A local decision guide for installation, WSL, systemd, authentication, API and routing problems. Every check below is read-only.</p>
+        </div>
+
+        <div class="callout warning">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <p>This guide runs entirely in your browser. It never asks for, collects or stores a password, token, recovery code or private configuration. Do not paste secrets into the search field or share them in a diagnostic.</p>
+        </div>
+
+        <div class="trouble-toolbar">
+          <label class="catalog-search">
+            <span>Search symptoms</span>
+            <input type="search" data-trouble-search placeholder="Symptom, command or error" autocomplete="off">
+          </label>
+          <div class="catalog-filters" role="group" aria-label="Filter troubleshooting topics">
+            <button class="catalog-filter is-active" type="button" data-trouble-filter="all" aria-pressed="true">All</button>
+            <button class="catalog-filter" type="button" data-trouble-filter="install" aria-pressed="false">Install</button>
+            <button class="catalog-filter" type="button" data-trouble-filter="wsl" aria-pressed="false">WSL</button>
+            <button class="catalog-filter" type="button" data-trouble-filter="systemd" aria-pressed="false">systemd</button>
+            <button class="catalog-filter" type="button" data-trouble-filter="auth" aria-pressed="false">Authentication</button>
+            <button class="catalog-filter" type="button" data-trouble-filter="api" aria-pressed="false">API</button>
+            <button class="catalog-filter" type="button" data-trouble-filter="routing" aria-pressed="false">Routing</button>
+          </div>
+        </div>
+        <p class="catalog-count" data-trouble-count role="status" aria-live="polite">Showing all 11 checks.</p>
+
+        <div class="trouble-grid" data-trouble-grid>
+          <details class="trouble-card" data-trouble-cat="install" id="trouble-ready">
+            <summary><span class="trouble-tag">Install</span><span class="trouble-title"><code>/ready</code> returns 503 after installation</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> client-authentication storage is not initialized, the data directory is missing, or the service is not running.</p>
+              <div class="code">
+                <div class="code-head"><span class="code-label">Read-only checks</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>curl -fsS http://127.0.0.1:3457/health
+curl -fsS http://127.0.0.1:3457/ready
+sudo systemctl status routenest --no-pager</code></pre>
+              </div>
+              <p><strong>Next:</strong> for a package install, run <code>auth setup</code> as the <code>routenest</code> service user, then restart the unit. Do not create an empty data directory by hand.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#health-checks" rel="noopener noreferrer" target="_blank">Health checks in the installation guide <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="install" id="trouble-auth-setup">
+            <summary><span class="trouble-tag">Install</span><span class="trouble-title"><code>auth setup</code> refuses to run</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> the installation is already established, prepared, corrupt or in an uncertain state. The command is intentionally not a password reset.</p>
+              <div class="code">
+                <div class="code-head"><span class="code-label">Read-only status</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth status</code></pre>
+              </div>
+              <p><strong>Next:</strong> a prepared install must be finished with its original one-time secret. If the credential is lost, stop every RouteNest process and use the offline owner recovery command documented in the installation guide. Never add initialization flags or delete identity files to force a reset.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#first-administrator" rel="noopener noreferrer" target="_blank">Setup and recovery rules <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="wsl" id="trouble-wsl-loopback">
+            <summary><span class="trouble-tag">WSL</span><span class="trouble-title">The Windows browser cannot reach the console</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> the gateway is not listening inside the distribution, or Windows-to-WSL loopback forwarding is unavailable.</p>
+              <div class="code">
+                <div class="code-head"><span class="code-label">Inside WSL</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>curl -fsS http://127.0.0.1:3457/health
+ss -ltnp | grep 3457</code></pre>
+              </div>
+              <p><strong>Next:</strong> start the gateway if it is not listening. If forwarding is unavailable, run <code>wsl hostname -I</code> from Windows and use an SSH tunnel to the distribution. Do not bind the gateway to a public interface just to reach the console.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#wsl" rel="noopener noreferrer" target="_blank">WSL networking <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="wsl" id="trouble-wsl-systemd">
+            <summary><span class="trouble-tag">WSL</span><span class="trouble-title">systemd is not active inside WSL</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> systemd is disabled or the distribution was not restarted after changing its configuration.</p>
+              <p>Edit <code>/etc/wsl.conf</code> inside the Linux distribution, not the Windows <code>.wslconfig</code> file. Add <code>[boot]</code> and <code>systemd=true</code>, then run <code>wsl --terminate &lt;distro&gt;</code> or <code>wsl --shutdown</code> from Windows.</p>
+              <div class="code">
+                <div class="code-head"><span class="code-label">Inside WSL</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>cat /etc/wsl.conf
+systemctl is-system-running</code></pre>
+              </div>
+              <p><strong>Next:</strong> restart the distribution, then retry the package installation and service restart. Enabling systemd does not keep RouteNest running after the distribution shuts down.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#wsl-with-systemd" rel="noopener noreferrer" target="_blank">WSL systemd steps <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="systemd" id="trouble-service-skipped">
+            <summary><span class="trouble-tag">systemd</span><span class="trouble-title">The package service stays skipped or inactive</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> the first service start on a fresh package install is deliberately skipped by <code>ConditionPathExists</code> until <code>auth setup</code> creates the expected state.</p>
+              <div class="code">
+                <div class="code-head"><span class="code-label">Read-only checks</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>sudo systemctl status routenest --no-pager
+sudo journalctl -u routenest -n 50 --no-pager</code></pre>
+              </div>
+              <p><strong>Next:</strong> run <code>auth setup</code> as the <code>routenest</code> service user, then restart the unit. Do not remove the condition, run setup as root, or add initialization flags to an existing installation.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#systemd-management" rel="noopener noreferrer" target="_blank">systemd management <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="auth" id="trouble-admin-login">
+            <summary><span class="trouble-tag">Authentication</span><span class="trouble-title">The administrator login page is unavailable</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> administrator setup is incomplete, the process is not running, or an SSH tunnel is not forwarding port 3457.</p>
+              <div class="code">
+                <div class="code-head"><span class="code-label">Read-only checks</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>curl -fsS http://127.0.0.1:3457/health
+ss -ltnp | grep 3457</code></pre>
+              </div>
+              <p><strong>Next:</strong> open the exact local URL <code>http://127.0.0.1:3457/admin/</code>. If the gateway is on another host, create the SSH tunnel in the installation guide. Never disable authentication or expose the listener to fix a local login problem.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#first-administrator" rel="noopener noreferrer" target="_blank">First administrator <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="auth" id="trouble-forgot-password">
+            <summary><span class="trouble-tag">Authentication</span><span class="trouble-title">The administrator password is lost</span></summary>
+            <div class="trouble-body">
+              <p><strong>Next:</strong> use <strong>Forgot password?</strong> with the saved recovery code; a replacement code is shown once. If no recovery code exists, another security administrator can help, or the data-directory owner can use the offline <code>auth recover</code> command after stopping every RouteNest process.</p>
+              <div class="callout warning mt-2">
+                <p>Recovery revokes sessions and trusted desktop devices. It is not <code>auth setup</code> and must not be used to reinitialize an established install. Keep the recovery code separate from the data backup.</p>
+              </div>
+              <div class="code">
+                <div class="code-head"><span class="code-label">Read-only status</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth status</code></pre>
+              </div>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/installation.md#first-administrator" rel="noopener noreferrer" target="_blank">Recovery procedure <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="api" id="trouble-401">
+            <summary><span class="trouble-tag">API</span><span class="trouble-title">The gateway returns 401 for a client request</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> the client key is missing, revoked, sent under the wrong header, or an administrator credential was used by mistake.</p>
+              <p>Client keys authenticate <code>/v1/*</code> as <code>Authorization: Bearer &lt;key&gt;</code> or <code>x-api-key: &lt;key&gt;</code>. Administrator sessions are separate.</p>
+              <div class="code">
+                <div class="code-head"><span class="code-label">Check the key</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>curl -fsS http://127.0.0.1:3457/v1/models \
+  -H "Authorization: Bearer $ROUTENEST_KEY"</code></pre>
+              </div>
+              <p><strong>Next:</strong> create or replace the client key in <strong>API Keys &amp; Security</strong>. If the gateway is exposed, create a key before sending traffic; anonymous compatibility behavior is not a security boundary.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#create-a-client-api-key" rel="noopener noreferrer" target="_blank">Create a client key <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="api" id="trouble-model-not-found">
+            <summary><span class="trouble-tag">API</span><span class="trouble-title">The model is not found</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> the model is not enabled, the combo is disabled, the provider is unhealthy, or the request uses an ID the gateway does not expose.</p>
+              <div class="code">
+                <div class="code-head"><span class="code-label">List enabled models</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
+                <pre><code>curl -fsS http://127.0.0.1:3457/v1/models \
+  -H "Authorization: Bearer $ROUTENEST_KEY"</code></pre>
+              </div>
+              <p><strong>Next:</strong> use an exact ID from the response or an enabled combo name. In the console, review <strong>Models &amp; Offerings</strong>, the provider's health, and whether a recent sync delisted the model.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#common-problems" rel="noopener noreferrer" target="_blank">Common API problems <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="routing" id="trouble-unexpected-provider">
+            <summary><span class="trouble-tag">Routing</span><span class="trouble-title">A request goes to an unexpected provider</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> a <code>model@ProviderName</code> pin, alias, combo order or the global fallback chain overrode the default choice.</p>
+              <p><strong>Next:</strong> inspect Route check and the Request Logs attempt trace. A pin is a routing constraint: if the pinned source fails, the request errors instead of silently switching providers.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#how-routing-works" rel="noopener noreferrer" target="_blank">How routing works <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+
+          <details class="trouble-card" data-trouble-cat="routing" id="trouble-no-eligible">
+            <summary><span class="trouble-tag">Routing</span><span class="trouble-title">The request fails with no eligible upstream</span></summary>
+            <div class="trouble-body">
+              <p><strong>Likely:</strong> every candidate is cooling down, unavailable, disabled, or excluded by free-only handling. A pinned source that is unavailable also produces this outcome.</p>
+              <p><strong>Next:</strong> inspect <strong>Provider Health</strong>, <strong>Usage &amp; Quotas</strong>, active cooldowns and the provider's free-only setting. Fix the underlying availability or entitlement issue; do not disable routing safeguards to force a request through.</p>
+              <a href="https://github.com/dhananjaym182/RouteNest/blob/main/docs/api-configuration.md#common-problems" rel="noopener noreferrer" target="_blank">Routing checks <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
+        </div>
+        <p class="catalog-empty" data-trouble-empty hidden>No troubleshooting check matches this search and filter.</p>
+      </section>
+
+      <section class="doc-cat" id="compatibility" aria-labelledby="compatibility-title">
+        <div class="doc-cat-head">
+          <h2 id="compatibility-title">API compatibility matrix</h2>
+          <p>Implementation-level compatibility, not a certification of every field, provider extension or model feature.</p>
+        </div>
+
+        <div class="compat-legend" aria-label="Compatibility legend">
+          <span class="tag success">Supported</span>
+          <span class="tag warning">Partial or estimate</span>
+          <span class="tag">Probe endpoint</span>
+        </div>
+        <p class="compat-scroll-hint">Scroll the table horizontally to read every column.</p>
+
+        <div class="table-wrap" tabindex="0" role="region" aria-label="API compatibility matrix">
+          <table class="compat-table">
+            <thead>
+              <tr><th scope="col">Endpoint</th><th scope="col">Wire format</th><th scope="col">Status</th><th scope="col">Implemented</th><th scope="col">Limits</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>POST /v1/chat/completions</code></td>
+                <td>OpenAI Chat Completions</td>
+                <td><span class="tag success">Supported</span></td>
+                <td>Streaming and non-streaming; tools, reasoning fields and usage where the upstream supplies them.</td>
+                <td>Provider extensions and structured-output behavior are not normalized across providers.</td>
+              </tr>
+              <tr>
+                <td><code>POST /v1/responses</code></td>
+                <td>OpenAI Responses subset</td>
+                <td><span class="tag warning">Partial</span></td>
+                <td>Converted to a chat-completions call; text, tools, reasoning content, streaming event sequence and usage.</td>
+                <td>Not the full Responses API. Anything that cannot be expressed as a chat-completions call is unsupported.</td>
+              </tr>
+              <tr>
+                <td><code>POST /v1/messages</code></td>
+                <td>Anthropic Messages</td>
+                <td><span class="tag success">Supported</span></td>
+                <td>Streaming and non-streaming; tool use and results, thinking content and usage.</td>
+                <td>Text, tool calls and thinking are translated. Non-text content such as images is not translated between protocols.</td>
+              </tr>
+              <tr>
+                <td><code>POST /v1/messages/count_tokens</code></td>
+                <td>Anthropic token count</td>
+                <td><span class="tag warning">Estimate</span></td>
+                <td>A conservative local estimate.</td>
+                <td>Not the upstream provider's exact tokenizer or count.</td>
+              </tr>
+              <tr>
+                <td><code>GET /v1/models</code></td>
+                <td>OpenAI model list</td>
+                <td><span class="tag success">Supported</span></td>
+                <td>Enabled models and enabled combos.</td>
+                <td>Not a live provider catalogue; model availability depends on your configuration.</td>
+              </tr>
+              <tr>
+                <td><code>GET /v1/health</code>, <code>/health</code></td>
+                <td>Liveness probe</td>
+                <td><span class="tag">Probe</span></td>
+                <td>Public process liveness; version and active account count.</td>
+                <td>Does not prove that a provider, model or client-auth store is ready.</td>
+              </tr>
+              <tr>
+                <td><code>GET /v1/ready</code>, <code>/ready</code></td>
+                <td>Readiness probe</td>
+                <td><span class="tag">Probe</span></td>
+                <td>HTTP 200 only when client-authentication storage is available; otherwise 503.</td>
+                <td>Readiness is not provider health and does not validate a client key.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="compat-notes">
+          <div class="callout">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <p><strong>Verified behavior:</strong> SSE streaming of text, tool calls and reasoning content; tool conversion between OpenAI and Anthropic shapes; usage metadata when the upstream returns it; Responses API event sequences; and failure recording when a stream is cut short or the client disconnects.</p>
+          </div>
+          <div class="compat-claims">
+            <span class="mono-label">Not claimed</span>
+            <ul>
+              <li>Full multimodal compatibility.</li>
+              <li>Full OpenAI Responses API coverage.</li>
+              <li>Exact tokenizer or token-count parity.</li>
+              <li>Structured-output parity across providers.</li>
+              <li>Provider integration certification.</li>
+              <li>Zero-cost or quota guarantees.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="small muted mt-3">Client keys are accepted as <code>Authorization: Bearer &lt;key&gt;</code> or <code>x-api-key: &lt;key&gt;</code>. Administrator authentication is separate. Read the <a href="https://github.com/dhananjaym182/RouteNest/blob/main/README.md#api-compatibility" rel="noopener noreferrer" target="_blank">authoritative compatibility notes</a> for upstream caveats.</p>
       </section>
     </div>
   </div>

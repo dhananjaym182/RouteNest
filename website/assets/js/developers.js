@@ -93,6 +93,19 @@
       card.appendChild(meta);
       card.appendChild(el('p', 'provider-unknown-note', 'Pricing, quotas and modalities: unknown.'));
 
+      if (provider.modelSource === 'seed' && provider.modelIds.length) {
+        var modelDetails = el('details', 'provider-models');
+        modelDetails.appendChild(el('summary', '', 'Bundled seed IDs (' + provider.modelIds.length + ')'));
+        var modelList = el('ul', '');
+        provider.modelIds.forEach(function (id) {
+          var item = el('li', '');
+          item.appendChild(el('code', '', id));
+          modelList.appendChild(item);
+        });
+        modelDetails.appendChild(modelList);
+        card.appendChild(modelDetails);
+      }
+
       var caps = el('div', 'provider-caps');
       if (provider.capabilitiesDeclared) {
         caps.appendChild(el('span', 'mono-label', 'Declared capabilities'));
@@ -291,5 +304,51 @@
       });
     });
     renderScenario('free');
+  }
+
+  /* ---------- Troubleshooting filter ---------- */
+  var troubleGrid = $('[data-trouble-grid]');
+  if (troubleGrid) {
+    var troubleCards = $all('.trouble-card', troubleGrid);
+    var troubleSearch = $('[data-trouble-search]');
+    var troubleFilters = $all('[data-trouble-filter]');
+    var troubleCount = $('[data-trouble-count]');
+    var troubleEmpty = $('[data-trouble-empty]');
+    var troubleFilter = 'all';
+    troubleCards.forEach(function (card) {
+      card._searchText = card.textContent.toLowerCase();
+    });
+
+    function renderTrouble() {
+      var query = troubleSearch ? troubleSearch.value.trim().toLowerCase() : '';
+      var shown = 0;
+      troubleCards.forEach(function (card) {
+        var matchFilter = troubleFilter === 'all' || card.getAttribute('data-trouble-cat') === troubleFilter;
+        var matchQuery = !query || card._searchText.indexOf(query) !== -1;
+        var visible = matchFilter && matchQuery;
+        card.hidden = !visible;
+        if (visible) shown += 1;
+      });
+      if (troubleCount) {
+        troubleCount.textContent = shown === troubleCards.length
+          ? 'Showing all ' + troubleCards.length + ' checks.'
+          : 'Showing ' + shown + ' of ' + troubleCards.length + ' checks.';
+      }
+      if (troubleEmpty) troubleEmpty.hidden = shown !== 0;
+    }
+
+    troubleFilters.forEach(function (button) {
+      button.addEventListener('click', function () {
+        troubleFilter = button.getAttribute('data-trouble-filter') || 'all';
+        troubleFilters.forEach(function (other) {
+          var active = other === button;
+          other.classList.toggle('is-active', active);
+          other.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        renderTrouble();
+      });
+    });
+    if (troubleSearch) troubleSearch.addEventListener('input', renderTrouble);
+    renderTrouble();
   }
 })();

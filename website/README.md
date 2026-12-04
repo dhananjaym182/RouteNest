@@ -15,6 +15,7 @@ website/
 ├── index.html            Homepage
 ├── features/index.html   Detailed feature guide
 ├── docs/index.html       Index of authoritative GitHub documentation
+├── developers/index.html Client setup, provider directory, routing and API reference
 ├── updates/index.html    Release history and curated project notes
 ├── download/index.html   Desktop artifacts and source-build instructions
 ├── 404.html              Not-found page (served by GitHub Pages)
@@ -22,10 +23,11 @@ website/
 ├── sitemap.xml
 ├── assets/
 │   ├── css/              base.css, pages.css, docs.css
-│   ├── js/               theme-init.js, site.js
+│   ├── js/               theme-init.js, site.js, developers.js
 │   ├── images/           logo.svg, icon-512.png, verified admin screenshots
-│   └── data/             releases.json, updates.json
+│   └── data/             releases.json, updates.json, providers.json
 └── scripts/
+    ├── build-provider-catalog.mjs
     ├── fetch-releases.mjs
     └── validate-site.mjs
 ```
@@ -86,6 +88,29 @@ release then updates every page after the next Pages build.
 
 `assets/data/updates.json` holds curated development announcements. Keep it separate
 from releases and only include verified project information.
+
+## Developer reference
+
+`developers/index.html` contains the client integration gallery, first-request
+walkthrough, provider directory, routing illustration, troubleshooting guide and API
+compatibility matrix. Detailed behavior remains in the repository’s GitHub Markdown;
+the page links to it instead of copying full guides.
+
+- `assets/data/providers.json` is generated from
+  `internal/providerreg/imported.json` and `internal/providerreg/manual/*.json`.
+  Regenerate it after changing provider definitions; do not edit it by hand:
+  `node website/scripts/build-provider-catalog.mjs`
+- The provider directory reads a same-origin JSON file and never calls a provider from
+  the browser. It distinguishes built-in runtime integrations from preset templates,
+  shows capabilities only when the registry declares them, and keeps pricing, quotas
+  and modalities explicitly unknown otherwise.
+- `assets/js/developers.js` renders the directory and owns its search and filters. It
+  also contains the fixed routing samples; keep those deterministic and labelled as
+  illustrations, never as live predictions.
+- The troubleshooting guide is client-side only. It must not ask for, collect or store
+  passwords, tokens, recovery codes or private configuration.
+- The API compatibility matrix must match the endpoints and limitations documented in
+  `README.md` and `docs/api-configuration.md`.
 
 ## One-time GitHub Pages setup
 
