@@ -1,6 +1,7 @@
 package routing
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"net/url"
@@ -29,6 +30,10 @@ type SnapshotOptions struct {
 	Pin         CandidatePin
 	AffinityKey string
 	Now         time.Time
+	// ReadOnly selects preview-safe captures: no lazy-expiry persistence, no
+	// proxy round-robin advance, no weighted-routing advance and no session
+	// affinity lookup. Production callers leave it false.
+	ReadOnly bool
 }
 
 // PlanDiagnostics is safe to expose in shadow comparisons and request logs.
@@ -42,6 +47,16 @@ var plannerWeightState = struct {
 	sync.Mutex
 	current map[domain.OfferingKey]float64
 }{current: map[domain.OfferingKey]float64{}}
+
+// ResolveProviderPin resolves an administrator-visible provider ID or unique
+// display name into the planner's pin representation without side effects.
+func ResolveProviderPin(raw string) (CandidatePin, error) {
+	instances, err := providers.SnapshotInstances()
+	if err != nil {
+		return CandidatePin{}, err
+	}
+	return resolveCandidatePin(instances, raw)
+}
 
 func resolveCandidatePin(instances []domain.ProviderInstance, raw string) (CandidatePin, error) {
 	raw = strings.TrimSpace(raw)
@@ -72,7 +87,7 @@ func resolveCandidatePin(instances []domain.ProviderInstance, raw string) (Candi
 	return CandidatePin{ProviderID: matches[0]}, nil
 }
 
-func snapshotEgress(instances []domain.ProviderInstance, custom []providers.CustomProvider) (map[domain.ProviderInstanceID]egress.Decision, error) {
+func snapshotEgress(instances []domain.ProviderInstance, custom []providers.CustomProvider, readOnly bool) (map[domain.ProviderInstanceID]egress.Decision, error) {
 	if !egress.HasDefault() {
 		return nil, fmt.Errorf("routing snapshot: egress resolver is not configured")
 	}
@@ -95,7 +110,11 @@ func snapshotEgress(instances []domain.ProviderInstance, custom []providers.Cust
 		if instance.BaseURL != "" {
 			target, _ = url.Parse(instance.BaseURL)
 		}
-		decision, err := egress.Default().Resolve(instance.ID, override, target)
+		resolve := egress.Default().Resolve
+		if readOnly {
+			resolve = egress.Default().ResolveReadOnly
+		}
+		decision, err := resolve(instance.ID, override, target)
 		if err != nil {
 			return nil, err
 		}
@@ -164,7 +183,7 @@ func baselineOfferingLess(a, b domain.ModelOffering, instances map[domain.Provid
 	return a.ProviderID < b.ProviderID
 }
 
-func snapshotWeightRanks(offerings []domain.ModelOffering, instances []domain.ProviderInstance, created map[domain.ProviderInstanceID]time.Time) map[domain.OfferingKey]int {
+func snapshotWeightRanks(offerings []domain.ModelOffering, instances []domain.ProviderInstance, created map[domain.ProviderInstanceID]time.Time, readOnly bool) map[domain.OfferingKey]int {
 	instancesByID := make(map[domain.ProviderInstanceID]domain.ProviderInstance, len(instances))
 	for _, instance := range instances {
 		instancesByID[instance.ID] = instance
@@ -178,8 +197,23 @@ func snapshotWeightRanks(offerings []domain.ModelOffering, instances []domain.Pr
 		byModel[offering.ModelID] = append(byModel[offering.ModelID], offering)
 	}
 	out := make(map[domain.OfferingKey]int)
-	plannerWeightState.Lock()
-	defer plannerWeightState.Unlock()
+
+	var current map[domain.OfferingKey]float64
+	if readOnly {
+		// Preview approximates the next real choice from a detached copy: it must
+		// not advance the shared weighted-round-robin counters.
+		plannerWeightState.Lock()
+		current = maps.Clone(plannerWeightState.current)
+		plannerWeightState.Unlock()
+		if current == nil {
+			current = map[domain.OfferingKey]float64{}
+		}
+	} else {
+		plannerWeightState.Lock()
+		defer plannerWeightState.Unlock()
+		current = plannerWeightState.current
+	}
+
 	for _, group := range byModel {
 		sort.SliceStable(group, func(i, j int) bool {
 			return baselineOfferingLess(group[i], group[j], instancesByID, created)
@@ -194,16 +228,16 @@ func snapshotWeightRanks(offerings []domain.ModelOffering, instances []domain.Pr
 			}
 			total += weight
 			key := offering.Key()
-			plannerWeightState.current[key] += float64(weight)
-			if i == 0 || plannerWeightState.current[key] > bestValue {
+			current[key] += float64(weight)
+			if i == 0 || current[key] > bestValue {
 				best = i
-				bestValue = plannerWeightState.current[key]
+				bestValue = current[key]
 			}
 		}
 		if len(group) == 0 || total == 0 {
 			continue
 		}
-		plannerWeightState.current[group[best].Key()] -= float64(total)
+		current[group[best].Key()] -= float64(total)
 		out[group[best].Key()] = 0
 		rank := 1
 		for i, offering := range group {
@@ -214,13 +248,13 @@ func snapshotWeightRanks(offerings []domain.ModelOffering, instances []domain.Pr
 			rank++
 		}
 	}
-	if len(plannerWeightState.current) > 10000 {
+	if !readOnly && len(plannerWeightState.current) > 10000 {
 		plannerWeightState.current = map[domain.OfferingKey]float64{}
 	}
 	return out
 }
 
-func snapshotSignals(strategy string, instances []domain.ProviderInstance, offerings []domain.ModelOffering, custom []providers.CustomProvider) map[domain.OfferingKey]CandidateSignals {
+func snapshotSignals(strategy string, instances []domain.ProviderInstance, offerings []domain.ModelOffering, custom []providers.CustomProvider, readOnly bool) map[domain.OfferingKey]CandidateSignals {
 	created := make(map[domain.ProviderInstanceID]time.Time, len(custom))
 	for _, provider := range custom {
 		created[domain.ProviderInstanceID(provider.ID)] = provider.CreatedAt
@@ -231,7 +265,7 @@ func snapshotSignals(strategy string, instances []domain.ProviderInstance, offer
 	}
 	var ranks map[domain.OfferingKey]int
 	if strategy == "weighted_round_robin" || strategy == "weight" || strategy == "weighted" {
-		ranks = snapshotWeightRanks(offerings, instances, created)
+		ranks = snapshotWeightRanks(offerings, instances, created, readOnly)
 	}
 	out := make(map[domain.OfferingKey]CandidateSignals, len(offerings))
 	for _, offering := range offerings {
@@ -319,55 +353,86 @@ func ensureLegacyClineOfferings(input *CandidatePlanInput, modelIDs []string) {
 	}
 }
 
+// snapshotCapture is the immutable evidence collected alongside a plan input.
+type snapshotCapture struct {
+	Observations    []domain.AvailabilityObservation
+	BudgetExhausted map[domain.OfferingKey]bool
+	RuntimeState    domain.RuntimeStateHealth
+}
+
 // BuildCandidateSnapshot captures all mutable routing inputs once. It performs
 // no upstream network calls and returns independently owned slices and maps.
 func BuildCandidateSnapshot(options SnapshotOptions) (CandidatePlanInput, error) {
+	input, _, err := buildCandidateSnapshot(options)
+	return input, err
+}
+
+func buildCandidateSnapshot(options SnapshotOptions) (CandidatePlanInput, snapshotCapture, error) {
+	if options.ReadOnly && ConfigProvider == nil {
+		return CandidatePlanInput{}, snapshotCapture{}, fmt.Errorf("routing snapshot: configuration provider is unavailable")
+	}
 	instances, err := providers.SnapshotInstances()
 	if err != nil {
-		return CandidatePlanInput{}, err
+		return CandidatePlanInput{}, snapshotCapture{}, err
 	}
 	offerings, err := ModelOfferings()
 	if err != nil {
-		return CandidatePlanInput{}, err
+		return CandidatePlanInput{}, snapshotCapture{}, err
+	}
+	if options.ReadOnly && !credentials.HasDefault() {
+		return CandidatePlanInput{}, snapshotCapture{}, fmt.Errorf("routing snapshot: credential registry is unavailable")
 	}
 	credentialSnapshot, err := credentials.Default().Snapshot()
 	if err != nil {
-		return CandidatePlanInput{}, err
+		return CandidatePlanInput{}, snapshotCapture{}, err
 	}
 	custom := providers.List()
-	egressSnapshot, err := snapshotEgress(instances, custom)
+	egressSnapshot, err := snapshotEgress(instances, custom, options.ReadOnly)
 	if err != nil {
-		return CandidatePlanInput{}, err
+		return CandidatePlanInput{}, snapshotCapture{}, err
 	}
 	cfg := liveConfig()
 	modelID, parsedPin, err := resolveModelReference(options.ModelID, cfg, instances, offerings)
 	if err != nil {
-		return CandidatePlanInput{}, err
+		return CandidatePlanInput{}, snapshotCapture{}, err
 	}
 	pin := options.Pin
 	if parsedPin.active() {
 		if !pin.active() {
 			pin = parsedPin
 		} else if pin.ProviderID != parsedPin.ProviderID {
-			return CandidatePlanInput{}, fmt.Errorf("model reference %q conflicts with its provider pin", options.ModelID)
+			return CandidatePlanInput{}, snapshotCapture{}, fmt.Errorf("model reference %q conflicts with its provider pin", options.ModelID)
 		}
 	}
 	now := options.Now
 	if now.IsZero() {
 		now = time.Now()
 	}
+	var observations []domain.AvailabilityObservation
+	if options.ReadOnly {
+		if !providerstate.HasDefault() {
+			return CandidatePlanInput{}, snapshotCapture{}, fmt.Errorf("routing snapshot: provider state is unavailable")
+		}
+		observations, err = providerstate.Default().SnapshotReadOnly(context.Background(), "")
+		if err != nil {
+			return CandidatePlanInput{}, snapshotCapture{}, err
+		}
+	} else {
+		observations = providerstate.Default().Snapshot("")
+	}
+	budgetExhausted := providers.SnapshotBudgetExhaustion(offerings)
 	input := CandidatePlanInput{
 		ModelID: modelID, OnlyFree: options.OnlyFree, Strategy: options.Strategy,
 		Pin: pin, Now: now, Instances: instances, Offerings: offerings,
 		Credentials:           normalizeCredentialSnapshot(credentialSnapshot, custom),
-		Observations:          providerstate.Default().Snapshot(""),
-		BudgetExhausted:       providers.SnapshotBudgetExhaustion(offerings),
+		Observations:          observations,
+		BudgetExhausted:       budgetExhausted,
 		CredentialRequired:    snapshotCredentialPolicy(custom),
 		Egress:                egressSnapshot,
-		OfferingSignals:       snapshotSignals(options.Strategy, instances, offerings, custom),
+		OfferingSignals:       snapshotSignals(options.Strategy, instances, offerings, custom, options.ReadOnly),
 		ProviderModelPrefixes: maps.Clone(cfg.ProviderModelPrefixes),
 	}
-	if options.AffinityKey != "" {
+	if !options.ReadOnly && options.AffinityKey != "" {
 		input.AffinityModelID = modelID
 		input.PreferredProviderID = providers.PreferredProviderForSession(options.AffinityKey, modelID)
 		if account, ok := accounts.PickAffinityAccount(options.AffinityKey, modelID); ok {
@@ -375,7 +440,11 @@ func BuildCandidateSnapshot(options SnapshotOptions) (CandidatePlanInput, error)
 		}
 	}
 	ensureLegacyClineOfferings(&input, []string{modelID})
-	return input, nil
+	capture := snapshotCapture{Observations: observations, BudgetExhausted: budgetExhausted}
+	if options.ReadOnly {
+		capture.RuntimeState = providers.RuntimeStateHealth()
+	}
+	return input, capture, nil
 }
 
 func diagnosticsFor(requested string, plan CandidatePlan) PlanDiagnostics {
@@ -386,6 +455,14 @@ func diagnosticsFor(requested string, plan CandidatePlan) PlanDiagnostics {
 	return diagnostics
 }
 
+func planFromInput(input CandidatePlanInput, chain []string) CandidatePlan {
+	ensureLegacyClineOfferings(&input, chain)
+	if len(chain) == 0 {
+		return PlanCandidates(input)
+	}
+	return PlanFallbackChain(input, chain)
+}
+
 // SnapshotAndPlan builds either a single-model plan or a model fallback chain
 // from one immutable input snapshot.
 func SnapshotAndPlan(options SnapshotOptions, chain []string) (CandidatePlan, PlanDiagnostics, error) {
@@ -394,13 +471,7 @@ func SnapshotAndPlan(options SnapshotOptions, chain []string) (CandidatePlan, Pl
 	if err != nil {
 		return CandidatePlan{}, PlanDiagnostics{}, err
 	}
-	ensureLegacyClineOfferings(&input, chain)
-	var plan CandidatePlan
-	if len(chain) == 0 {
-		plan = PlanCandidates(input)
-	} else {
-		plan = PlanFallbackChain(input, chain)
-	}
+	plan := planFromInput(input, chain)
 	return plan, diagnosticsFor(requested, plan), nil
 }
 
@@ -417,14 +488,10 @@ func comboPin(instances []domain.ProviderInstance, entry domain.ComboEntry) (Can
 	}
 }
 
-// SnapshotAndPlanCombo converts each configured entry into an explicit plan
-// group. Groups retain administrator order; candidates are sorted only inside
-// their own entry. Emergency fallback is appended after every configured group.
-func SnapshotAndPlanCombo(options SnapshotOptions, combo domain.ModelCombo) (CandidatePlan, PlanDiagnostics, error) {
-	input, err := BuildCandidateSnapshot(options)
-	if err != nil {
-		return CandidatePlan{}, PlanDiagnostics{}, err
-	}
+// planComboFromInput converts each configured entry into an explicit plan group.
+// Groups retain administrator order; candidates are sorted only inside their own
+// entry. Emergency fallback is appended after every configured group.
+func planComboFromInput(input CandidatePlanInput, combo domain.ModelCombo) (CandidatePlan, error) {
 	comboModels := make([]string, 0, len(combo.Entries))
 	for _, entry := range combo.Entries {
 		comboModels = append(comboModels, entry.Model)
@@ -433,9 +500,9 @@ func SnapshotAndPlanCombo(options SnapshotOptions, combo domain.ModelCombo) (Can
 	combined := CandidatePlan{}
 	seen := make(map[string]bool)
 	for index, entry := range combo.Entries {
-		entry, err = ResolveComboEntry(entry)
+		entry, err := ResolveComboEntry(entry)
 		if err != nil {
-			return CandidatePlan{}, PlanDiagnostics{}, err
+			return CandidatePlan{}, err
 		}
 		modelID := strings.TrimSpace(entry.Model)
 		if modelID == "" || entry.Disabled {
@@ -448,7 +515,7 @@ func SnapshotAndPlanCombo(options SnapshotOptions, combo domain.ModelCombo) (Can
 		seen[key] = true
 		pin, err := comboPin(input.Instances, entry)
 		if err != nil {
-			return CandidatePlan{}, PlanDiagnostics{}, err
+			return CandidatePlan{}, err
 		}
 		entryInput := input
 		entryInput.ModelID = modelID
@@ -472,7 +539,20 @@ func SnapshotAndPlanCombo(options SnapshotOptions, combo domain.ModelCombo) (Can
 	for i := range combined.Candidates {
 		combined.Candidates[i].Order = i + 1
 	}
-	return combined, diagnosticsFor(combo.ID, combined), nil
+	return combined, nil
+}
+
+// SnapshotAndPlanCombo plans one combo from one immutable snapshot.
+func SnapshotAndPlanCombo(options SnapshotOptions, combo domain.ModelCombo) (CandidatePlan, PlanDiagnostics, error) {
+	input, err := BuildCandidateSnapshot(options)
+	if err != nil {
+		return CandidatePlan{}, PlanDiagnostics{}, err
+	}
+	plan, err := planComboFromInput(input, combo)
+	if err != nil {
+		return CandidatePlan{}, PlanDiagnostics{}, err
+	}
+	return plan, diagnosticsFor(combo.ID, plan), nil
 }
 
 // DispatchAttempts expands each planner candidate into explicit credential

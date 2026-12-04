@@ -14,6 +14,9 @@ type Response struct {
 	Data    any    `json:"data,omitempty"`
 	Error   string `json:"error,omitempty"`
 	Message string `json:"message,omitempty"`
+	// Code is a stable machine-readable error code for clients that need to
+	// branch without matching a human-readable message.
+	Code string `json:"code,omitempty"`
 }
 
 // bodySerializer is implemented by writers that serialize a background

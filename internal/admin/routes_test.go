@@ -108,6 +108,21 @@ func TestDeleteAllAccountsRequiresCredentialDangerousAndCSRF(t *testing.T) {
 	}
 }
 
+func TestRoutingPreviewRequiresViewAndSessionCSRF(t *testing.T) {
+	registry := newAdminRouteRegistry()
+	registerProviderSystemRoutes(registry)
+	policy, ok := registry.Policy(http.MethodPost, "/admin/api/routing/preview")
+	if !ok {
+		t.Fatal("routing preview policy missing")
+	}
+	if policy.Public || policy.CSRF != csrfSession || !reflect.DeepEqual(policy.Permissions, []adminauth.Permission{adminauth.PermissionView}) {
+		t.Fatalf("policy = %+v", policy)
+	}
+	if methods := registry.AllowedMethods("/admin/api/routing/preview"); !reflect.DeepEqual(methods, []string{http.MethodPost}) {
+		t.Fatalf("allowed methods = %v", methods)
+	}
+}
+
 func TestKeyDeletionRequiresCredentialDangerousAndCSRF(t *testing.T) {
 	registry := newAdminRouteRegistry()
 	registerKeysRoutes(registry)

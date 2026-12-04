@@ -47,7 +47,10 @@ function routeInspectorVisible() {
 
 function routeInspectorShown() {
   const fresh = _routeInspectorData && Date.now() - _routeInspectorLoadedAt < ROUTE_INSPECTOR_FRESH_MS;
-  return fresh ? Promise.resolve() : loadRouteInspector(false);
+  const load = fresh ? Promise.resolve() : loadRouteInspector(false);
+  return load.then(() => {
+    if (typeof routePreviewEnsure === 'function') routePreviewEnsure();
+  });
 }
 
 // 进入路由页时调用：上次停留在「路由检查」才立即加载，否则等用户切过去

@@ -283,6 +283,7 @@ func registerProviderSystemRoutes(registry *adminRouteRegistry) {
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/model-offerings", csrfSafe, handleModelOfferings, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/provider-state", csrfSafe, handleProviderState, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/egress-profiles", csrfSafe, handleEgressProfiles, adminauth.PermissionView)
+	registerProtectedRoute(registry, http.MethodPost, "/admin/api/routing/preview", csrfSession, handleRoutingPreview, adminauth.PermissionView)
 }
 
 func registerConnectionsRoutes(registry *adminRouteRegistry) {

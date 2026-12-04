@@ -201,6 +201,37 @@
   </div>
 
   <div class="page-subpage" data-subpage="inspect" style="display:none">
+  <div class="section route-inspector route-preview" id="routePreviewSection">
+    <div class="section-title">实时路由预览</div>
+    <div class="section-desc">由服务端使用当前快照与统一候选规划器生成。只读：不调用上游、不消耗配额、不改变冷却、预算、账号选择或下一次路由。</div>
+    <div class="section-body">
+      <div class="ri-controls rp-controls">
+        <div class="ri-field">
+          <label for="routePreviewModel">逻辑模型 / 组合</label>
+          <input type="search" id="routePreviewModel" list="routePreviewModelList" placeholder="输入模型、别名或组合 ID" autocomplete="off" onchange="loadRoutePreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();loadRoutePreview()}">
+          <datalist id="routePreviewModelList"></datalist>
+        </div>
+        <div class="ri-field">
+          <label for="routePreviewProvider">Provider 固定（可选）</label>
+          <input type="text" id="routePreviewProvider" list="routePreviewProviderList" placeholder="留空表示自动选择" autocomplete="off" onchange="loadRoutePreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();loadRoutePreview()}">
+          <datalist id="routePreviewProviderList"></datalist>
+        </div>
+        <div class="ri-field rp-free-field">
+          <label for="routePreviewOnlyFree">Free-only 策略</label>
+          <select id="routePreviewOnlyFree" onchange="loadRoutePreview()">
+            <option value="config">跟随全局配置</option>
+            <option value="true">仅免费（预览覆盖）</option>
+            <option value="false">允许付费（预览覆盖）</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-sm ri-refresh rp-run" onclick="loadRoutePreview(true)">运行预览</button>
+      </div>
+      <div class="rp-disclaimer" role="note">预览不是投递保证；Provider 与账号条件可能在预览和实际请求之间变化。</div>
+      <div id="routePreviewError" class="ri-error" role="alert" hidden></div>
+      <div id="routePreviewResult" role="region" aria-label="实时路由预览结果"><div class="ri-hint">加载中…</div></div>
+    </div>
+  </div>
+
   <div class="section route-inspector" id="routeInspectorSection">
     <div class="section-title">模型路由检查</div>
     <div class="section-desc">仅展示当前配置投影与已存储请求记录，不代表实时路由决策。选择模型后查看候选与回退配置，再对照最近一次已存储请求。</div>

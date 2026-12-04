@@ -205,6 +205,15 @@ func (r *Resolver) counter(profileID string) *atomic.Uint64 {
 	return counter
 }
 
+func (r *Resolver) counterValue(profileID string) uint64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if counter := r.counters[profileID]; counter != nil {
+		return counter.Load()
+	}
+	return 0
+}
+
 // DirectTarget reports whether an address must bypass proxies: loopback,
 // private, and link-local hosts are local services, not public upstreams.
 func DirectTarget(host string) bool {
@@ -218,12 +227,18 @@ func DirectTarget(host string) bool {
 	return false
 }
 
-func (r *Resolver) endpointCooling(providerID domain.ProviderInstanceID, endpoint string) (bool, time.Time) {
+func (r *Resolver) endpointCooling(providerID domain.ProviderInstanceID, endpoint string, readOnly bool) (bool, time.Time) {
 	if r.store == nil || providerID == "" {
 		return false, time.Time{}
 	}
 	scope := domain.AvailabilityScope{ProviderID: providerID, EgressID: endpoint}
-	for _, observation := range r.store.Blocking(scope) {
+	var blocked []domain.AvailabilityObservation
+	if readOnly {
+		blocked = r.store.BlockingReadOnly(scope)
+	} else {
+		blocked = r.store.Blocking(scope)
+	}
+	for _, observation := range blocked {
 		if until := observation.Until; !until.IsZero() {
 			return true, until
 		}
@@ -238,7 +253,7 @@ func (r *Resolver) endpointCooling(providerID domain.ProviderInstanceID, endpoin
 // selectEndpoint picks a deterministic endpoint, preferring one whose cooldown
 // has expired. When every endpoint is cooling, the policy's first candidate is
 // returned and marked Cooling, preserving legacy fail-and-retry semantics.
-func (r *Resolver) selectEndpoint(providerID domain.ProviderInstanceID, profile Profile) (*url.URL, string, bool) {
+func (r *Resolver) selectEndpoint(providerID domain.ProviderInstanceID, profile Profile, readOnly bool) (*url.URL, string, bool) {
 	n := len(profile.Proxies)
 	if n == 0 {
 		return nil, "", false
@@ -250,7 +265,11 @@ func (r *Resolver) selectEndpoint(providerID domain.ProviderInstanceID, profile 
 	case StrategyRandom:
 		start = int(randomIntn(n))
 	default:
-		start = int(r.counter(profile.ID).Add(1)-1) % n
+		if readOnly {
+			start = int(r.counterValue(profile.ID)) % n
+		} else {
+			start = int(r.counter(profile.ID).Add(1)-1) % n
+		}
 	}
 
 	fallback := -1
@@ -261,7 +280,7 @@ func (r *Resolver) selectEndpoint(providerID domain.ProviderInstanceID, profile 
 		if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 			continue
 		}
-		cooling, _ := r.endpointCooling(providerID, EndpointID(profile.ID, index))
+		cooling, _ := r.endpointCooling(providerID, EndpointID(profile.ID, index), readOnly)
 		if cooling {
 			if fallback < 0 {
 				fallback = index
@@ -277,14 +296,14 @@ func (r *Resolver) selectEndpoint(providerID domain.ProviderInstanceID, profile 
 	return nil, "", false
 }
 
-func (r *Resolver) fromProfile(providerID domain.ProviderInstanceID, profile Profile, source string, target *url.URL) (Decision, bool) {
+func (r *Resolver) fromProfile(providerID domain.ProviderInstanceID, profile Profile, source string, target *url.URL, readOnly bool) (Decision, bool) {
 	if len(profile.Proxies) == 0 {
 		return Decision{}, false
 	}
 	if target != nil && DirectTarget(target.Hostname()) {
 		return Decision{Mode: ModeDirect, Source: "private-target"}, true
 	}
-	proxy, endpoint, cooling := r.selectEndpoint(providerID, profile)
+	proxy, endpoint, cooling := r.selectEndpoint(providerID, profile, readOnly)
 	if proxy == nil {
 		return Decision{}, false
 	}
@@ -296,6 +315,17 @@ func (r *Resolver) fromProfile(providerID domain.ProviderInstanceID, profile Pro
 
 // Resolve returns the egress decision for one request. It performs no I/O.
 func (r *Resolver) Resolve(providerID domain.ProviderInstanceID, override Override, target *url.URL) (Decision, error) {
+	return r.resolve(providerID, override, target, false)
+}
+
+// ResolveReadOnly returns the decision the next real request would start from
+// without advancing a proxy round-robin counter or persisting availability
+// expiry. It is used by read-only previews.
+func (r *Resolver) ResolveReadOnly(providerID domain.ProviderInstanceID, override Override, target *url.URL) (Decision, error) {
+	return r.resolve(providerID, override, target, true)
+}
+
+func (r *Resolver) resolve(providerID domain.ProviderInstanceID, override Override, target *url.URL, readOnly bool) (Decision, error) {
 	if r == nil || r.registry == nil {
 		return Decision{}, fmt.Errorf("egress: resolver is not configured")
 	}
@@ -323,12 +353,12 @@ func (r *Resolver) Resolve(providerID domain.ProviderInstanceID, override Overri
 		if !ok {
 			return Decision{}, fmt.Errorf("egress: provider %q references unknown profile %q", providerID, id)
 		}
-		if decision, ok := r.fromProfile(providerID, profile, "provider-profile", target); ok {
+		if decision, ok := r.fromProfile(providerID, profile, "provider-profile", target, readOnly); ok {
 			return decision, nil
 		}
 	}
 	if global, ok := r.registry.Global(); ok {
-		if decision, ok := r.fromProfile(providerID, global, "global-profile", target); ok {
+		if decision, ok := r.fromProfile(providerID, global, "global-profile", target, readOnly); ok {
 			return decision, nil
 		}
 	}

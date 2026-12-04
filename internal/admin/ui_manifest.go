@@ -37,6 +37,7 @@ var adminUIJSAssets = []string{
 	"ui/js/18_provider_table.js",
 	"ui/js/19_provider_setup.js",
 	"ui/js/20_routing_inspector.js",
+	"ui/js/21_routing_preview.js",
 	// 16_init runs applyLang/applyTab, so it must stay last.
 	"ui/js/16_init.js",
 }

@@ -494,6 +494,25 @@ func (s *Store) SnapshotWithError(ctx context.Context, providerID domain.Provide
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	err := s.refreshLocked(ctx, true)
+	return s.activeObservationsLocked(providerID), err
+}
+
+// SnapshotReadOnly refreshes authoritative state without persisting lazy expiry
+// or any other mutation. Preview callers use it so reading availability cannot
+// change the evidence a later real request sees.
+func (s *Store) SnapshotReadOnly(ctx context.Context, providerID domain.ProviderInstanceID) ([]domain.AvailabilityObservation, error) {
+	if s == nil {
+		return nil, fmt.Errorf("providerstate: store is nil")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.refreshLocked(ctx, false); err != nil {
+		return nil, err
+	}
+	return s.activeObservationsLocked(providerID), nil
+}
+
+func (s *Store) activeObservationsLocked(providerID domain.ProviderInstanceID) []domain.AvailabilityObservation {
 	var out []domain.AvailabilityObservation
 	now := s.now()
 	for _, entry := range s.state.Scopes {
@@ -507,7 +526,19 @@ func (s *Store) SnapshotWithError(ctx context.Context, providerID domain.Provide
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return observationLess(out[i], out[j]) })
-	return out, err
+	return out
+}
+
+// BlockingReadOnly is Blocking without the lazy-expiry write.
+func (s *Store) BlockingReadOnly(candidate domain.AvailabilityScope) []domain.AvailabilityObservation {
+	if s == nil || !candidate.Valid() {
+		return nil
+	}
+	observations, err := s.SnapshotReadOnly(context.Background(), candidate.ProviderID)
+	if err != nil {
+		return nil
+	}
+	return Blocks(observations, candidate, s.now())
 }
 
 // DueScopes returns unique scopes ready for recovery without expiring evidence.
