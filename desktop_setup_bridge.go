@@ -8,8 +8,11 @@ import (
 	"unicode/utf8"
 
 	"routenest/internal/adminauth"
+	"routenest/internal/clientconfig"
 	"routenest/internal/desktopauth"
 )
+
+var errDesktopConfirmationRequired = errors.New("confirmation_required")
 
 type desktopSetupState struct {
 	Mode              string                                   `json:"mode"`
@@ -279,6 +282,34 @@ func desktopBridgeError(err error) error {
 		return errors.New("security_restart_required")
 	case errors.Is(err, adminauth.ErrPasswordRotationRequired):
 		return errors.New("password_rotation_required")
+	case errors.Is(err, errDesktopConfirmationRequired):
+		return errors.New("confirmation_required")
+	case errors.Is(err, clientconfig.ErrUnsupported):
+		return errors.New("client_unsupported")
+	case errors.Is(err, clientconfig.ErrNotInstalled):
+		return errors.New("client_not_installed")
+	case errors.Is(err, clientconfig.ErrInvalidTarget):
+		return errors.New("invalid_request")
+	case errors.Is(err, clientconfig.ErrInvalidConfiguration):
+		return errors.New("client_config_invalid")
+	case errors.Is(err, clientconfig.ErrReadOnly):
+		return errors.New("client_config_read_only")
+	case errors.Is(err, clientconfig.ErrSymlink):
+		return errors.New("client_config_symlink")
+	case errors.Is(err, clientconfig.ErrUnsafePath):
+		return errors.New("client_config_location_unsupported")
+	case errors.Is(err, clientconfig.ErrPlanChanged):
+		return errors.New("client_config_changed")
+	case errors.Is(err, clientconfig.ErrWriteFailed):
+		return errors.New("client_config_write_failed")
+	case errors.Is(err, clientconfig.ErrVerificationFailed):
+		return errors.New("client_config_verification_failed")
+	case errors.Is(err, clientconfig.ErrKeyUnavailable):
+		return errors.New("client_key_unavailable")
+	case errors.Is(err, clientconfig.ErrKeyStoreUnavailable):
+		return errors.New("key_store_unavailable")
+	case errors.Is(err, clientconfig.ErrModelUnavailable):
+		return errors.New("model_unavailable")
 	case errors.Is(err, desktopauth.ErrUnavailable):
 		return errors.New("desktop_storage_unavailable")
 	case errors.Is(err, desktopauth.ErrCorrupt):

@@ -39,6 +39,10 @@ func (runtime *desktopRuntime) newBridge(state desktopSetupState, complete deskt
 	bridge.setOperation("remove-local", runtime.removeLocalDesktopCredential)
 	bridge.setOperation("sign-out", runtime.signOutDesktop)
 	bridge.setOperation("lock", runtime.lockDesktop)
+	bridge.setOperation("client-setup-status", runtime.clientSetupStatus)
+	bridge.setOperation("client-setup-keys", runtime.clientSetupKeys)
+	bridge.setOperation("client-setup-preview", runtime.previewClientSetup)
+	bridge.setOperation("client-setup-apply", runtime.applyClientSetup)
 	return bridge
 }
 

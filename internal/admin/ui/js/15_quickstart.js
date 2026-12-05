@@ -130,6 +130,7 @@ async function loadQuickStart() {
   populateQuickStartModelSelect();
   renderQuickStartExamples();
   updateQuickStartProgress();
+  if (typeof loadAutoClientSetup === 'function') await loadAutoClientSetup();
 }
 
 function updateQuickStartProgress() {

@@ -31,6 +31,7 @@ var adminUIJSAssets = []string{
 	"ui/js/14_logs.js",
 	"ui/js/15_onboarding.js",
 	"ui/js/15_quickstart.js",
+	"ui/js/15_client_setup.js",
 	"ui/js/15_dashboard.js",
 	"ui/js/17_quota.js",
 	"ui/js/18_global.js",
