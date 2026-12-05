@@ -12,5 +12,6 @@
     "kimi-k2.7"
   ],
   "authFlow": "codebuddy-cn",
-  "logo": "/admin/assets/providers/codebuddy-cn.png"
+  "logo": "/admin/assets/providers/codebuddy-cn.png",
+  "adapter": "codebuddy"
 }

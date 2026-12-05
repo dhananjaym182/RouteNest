@@ -34,6 +34,7 @@ const (
 	tierSignalProviderFree = modelcatalog.TierSignalProviderFree
 	tierSignalPricingPaid  = modelcatalog.TierSignalPricingPaid
 	tierSignalPaidDefault  = modelcatalog.TierSignalPaidDefault
+	tierSignalDeclared     = modelcatalog.TierSignalDeclared
 )
 
 // upstreamModelEntry is one parsed /models item (OpenAI list + OpenRouter-style pricing).
@@ -161,6 +162,12 @@ func PreviewImport(src ImportSource) (*importBatch, error) {
 	// Protocol-aware discovery: a qoder provider catalog is COSY-signed and
 	// lives at /algo/api/v2/model/list, not {baseURL}/models.
 	entries, err := DiscoverModels(*prov, DiscoveryOverrides{})
+	declared := false
+	if errors.Is(err, ErrDeclaredCatalog) {
+		if declaredEntries, ok := DeclaredModelEntries(*prov); ok {
+			entries, err, declared = declaredEntries, nil, true
+		}
+	}
 	if err != nil {
 		return nil, &DiscoveryError{Message: err.Error()}
 	}
@@ -180,7 +187,14 @@ func PreviewImport(src ImportSource) (*importBatch, error) {
 		}
 		entries, prov = filtered, current
 	}
-	return buildImportBatch(*prov, entries), nil
+	batch := buildImportBatch(*prov, entries)
+	if declared {
+		batch.Declared = true
+		for i := range batch.Items {
+			batch.Items[i].Signal = tierSignalDeclared
+		}
+	}
+	return batch, nil
 }
 
 // ImportApplyResult counts the models changed by ApplyImport.

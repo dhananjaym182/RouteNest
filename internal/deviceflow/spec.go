@@ -30,6 +30,25 @@ type Spec struct {
 	PKCE          bool   // authorization request carries code_challenge(S256); poll carries code_verifier
 	UserCodeField string // user-code field name (default "user_code"; "code" for kilo)
 
+	// AuthHeaders are sent on device-authorization and token-poll requests.
+	// Values support $deviceId, $requestId and the device identity placeholders.
+	AuthHeaders map[string]string
+	// RequestHeaders are sent on provider catalogue and inference requests for
+	// this login flow. Values support $deviceId, $requestId, $conversationId and
+	// the device identity placeholders.
+	RequestHeaders map[string]string
+	// ExchangeHeaders are sent on the optional second token exchange.
+	ExchangeHeaders map[string]string
+	// GenerateDeviceID creates a stable per-login device id and exposes it as
+	// $deviceId in AuthHeaders/RequestHeaders.
+	GenerateDeviceID bool
+	// RefreshMode selects the refresh exchange: empty/"rfc8628" uses TokenURL,
+	// "codebuddy" uses RefreshURL with the CodeBuddy refresh headers.
+	RefreshMode string
+	// RefreshHeaders are sent on a "codebuddy" refresh. Values support $host
+	// and the request placeholders.
+	RefreshHeaders map[string]string
+
 	// state-poll mode (CodeBuddy family): POST {StateURL}?platform= -> {code:0,data:{state,authUrl}};
 	// GET {TokenURL}?state= poll, code 11217=pending / code 0 + data.accessToken=success.
 	StateURL  string
@@ -57,9 +76,59 @@ type Spec struct {
 func Specs() map[string]Spec {
 	out := make(map[string]Spec, len(builtinSpecs))
 	for k, v := range builtinSpecs {
+		out[k] = cloneSpec(v)
+	}
+	return out
+}
+
+func cloneHeaders(in map[string]string) map[string]string {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
 		out[k] = v
 	}
 	return out
+}
+
+func cloneSpec(in Spec) Spec {
+	in.AuthHeaders = cloneHeaders(in.AuthHeaders)
+	in.RequestHeaders = cloneHeaders(in.RequestHeaders)
+	in.ExchangeHeaders = cloneHeaders(in.ExchangeHeaders)
+	in.RefreshHeaders = cloneHeaders(in.RefreshHeaders)
+	return in
+}
+
+// codebuddyRequestHeaders returns the plugin identity headers the CodeBuddy
+// family gates on before it reaches the model. The gateway rejects requests
+// without its request/conversation identifiers as "request illegal".
+func codebuddyRequestHeaders(ideType string) map[string]string {
+	return map[string]string{
+		"User-Agent":                "$userAgent",
+		"X-Product":                 "SaaS",
+		"X-IDE-Type":                ideType,
+		"X-IDE-Name":                ideType,
+		"x-requested-with":          "XMLHttpRequest",
+		"x-codebuddy-request":       "1",
+		"X-Request-ID":              "$requestId",
+		"X-Conversation-ID":         "$conversationId",
+		"X-Conversation-Request-ID": "$requestId",
+		"X-Conversation-Message-ID": "$requestId",
+	}
+}
+
+func codebuddyRefreshHeaders() map[string]string {
+	return map[string]string{
+		"Content-Type":          "application/json",
+		"Accept":                "application/json",
+		"User-Agent":            "$userAgent",
+		"X-Requested-With":      "XMLHttpRequest",
+		"X-Domain":              "$host",
+		"X-Refresh-Token":       "$refreshToken",
+		"X-Auth-Refresh-Source": "plugin",
+		"X-Product":             "SaaS",
+	}
 }
 
 var builtinSpecs = map[string]Spec{
@@ -86,6 +155,23 @@ var builtinSpecs = map[string]Spec{
 		ExchangeTokenPath: "token",
 		ExchangeExpPath:   "expires_at",
 		IntervalSec:       5,
+		RequestHeaders: map[string]string{
+			"copilot-integration-id":              "vscode-chat",
+			"editor-version":                      "vscode/1.110.0",
+			"editor-plugin-version":               "copilot-chat/0.38.0",
+			"user-agent":                          "GitHubCopilotChat/0.38.0",
+			"openai-intent":                       "conversation-panel",
+			"x-github-api-version":                "2025-04-01",
+			"x-vscode-user-agent-library-version": "electron-fetch",
+			"X-Initiator":                         "user",
+			"x-request-id":                        "$requestId",
+		},
+		ExchangeHeaders: map[string]string{
+			"user-agent":            "GitHubCopilotChat/0.38.0",
+			"editor-version":        "vscode/1.110.0",
+			"editor-plugin-version": "copilot-chat/0.38.0",
+			"x-github-api-version":  "2025-04-01",
+		},
 	},
 	"qwen": {
 		Mode:          "rfc8628",
@@ -94,43 +180,70 @@ var builtinSpecs = map[string]Spec{
 		ClientID:      "f0304373b74a44d2b584a3fb70ca9e56",
 		Scope:         "openid profile email model.completion",
 		PKCE:          true,
-		ModelsTestURL: "https://portal.qwen.ai/v1/models",
+		ModelsTestURL: "",
 		IntervalSec:   3,
 	},
 	"kimi-coding": {
-		Mode:          "rfc8628",
-		InitiateURL:   "https://auth.kimi.com/api/oauth/device_authorization",
-		TokenURL:      "https://auth.kimi.com/api/oauth/token",
-		ClientID:      "17e5f671-d194-4dfb-9706-5516cb48c098",
-		ModelsTestURL: "https://api.kimi.com/coding/v1/models",
-		IntervalSec:   5,
+		Mode:             "rfc8628",
+		InitiateURL:      "https://auth.kimi.com/api/oauth/device_authorization",
+		TokenURL:         "https://auth.kimi.com/api/oauth/token",
+		ClientID:         "17e5f671-d194-4dfb-9706-5516cb48c098",
+		ModelsTestURL:    "https://api.kimi.com/coding/v1/models",
+		IntervalSec:      5,
+		GenerateDeviceID: true,
+		AuthHeaders: map[string]string{
+			"X-Msh-Platform":     "RouteNest",
+			"X-Msh-Version":      "$appVersion",
+			"X-Msh-Device-Name":  "$deviceName",
+			"X-Msh-Device-Model": "$deviceModel",
+			"X-Msh-Device-Id":    "$deviceId",
+		},
+		RequestHeaders: map[string]string{
+			"X-Msh-Platform":     "RouteNest",
+			"X-Msh-Version":      "$appVersion",
+			"X-Msh-Device-Name":  "$deviceName",
+			"X-Msh-Device-Model": "$deviceModel",
+			"X-Msh-Device-Id":    "$deviceId",
+		},
 	},
 	"codebuddy-cn": {
-		Mode:          "state-poll",
-		StateURL:      "https://copilot.tencent.com/v2/plugin/auth/state",
-		TokenURL:      "https://copilot.tencent.com/v2/plugin/auth/token",
-		Platform:      "CLI",
-		UserAgent:     "CLI/2.63.2 CodeBuddy/2.63.2",
-		ModelsTestURL: "https://copilot.tencent.com/v2/models",
-		IntervalSec:   5,
+		Mode:           "state-poll",
+		StateURL:       "https://copilot.tencent.com/v2/plugin/auth/state",
+		TokenURL:       "https://copilot.tencent.com/v2/plugin/auth/token",
+		RefreshURL:     "https://copilot.tencent.com/v2/plugin/auth/token/refresh",
+		RefreshMode:    "codebuddy",
+		Platform:       "CLI",
+		UserAgent:      "CLI/2.63.2 CodeBuddy/2.63.2",
+		ModelsTestURL:  "",
+		IntervalSec:    5,
+		RequestHeaders: codebuddyRequestHeaders("CLI"),
+		RefreshHeaders: codebuddyRefreshHeaders(),
 	},
 	"codebuddy-intl": {
-		Mode:          "state-poll",
-		StateURL:      "https://www.codebuddy.ai/v2/plugin/auth/state",
-		TokenURL:      "https://www.codebuddy.ai/v2/plugin/auth/token",
-		Platform:      "ide",
-		UserAgent:     "IDE/2.63.2 CodeBuddy/2.63.2",
-		ModelsTestURL: "https://www.codebuddy.ai/v2/models",
-		IntervalSec:   5,
+		Mode:           "state-poll",
+		StateURL:       "https://www.codebuddy.ai/v2/plugin/auth/state",
+		TokenURL:       "https://www.codebuddy.ai/v2/plugin/auth/token",
+		RefreshURL:     "https://www.codebuddy.ai/v2/plugin/auth/token/refresh",
+		RefreshMode:    "codebuddy",
+		Platform:       "ide",
+		UserAgent:      "IDE/2.63.2 CodeBuddy/2.63.2",
+		ModelsTestURL:  "",
+		IntervalSec:    5,
+		RequestHeaders: codebuddyRequestHeaders("IDE"),
+		RefreshHeaders: codebuddyRefreshHeaders(),
 	},
 	"workbuddy": {
-		Mode:          "state-poll",
-		StateURL:      "https://www.workbuddy.ai/v2/plugin/auth/state",
-		TokenURL:      "https://www.workbuddy.ai/v2/plugin/auth/token",
-		Platform:      "workbuddy",
-		UserAgent:     "CLI/2.63.2 WorkBuddy/2.63.2",
-		ModelsTestURL: "https://www.workbuddy.ai/v2/models",
-		IntervalSec:   5,
+		Mode:           "state-poll",
+		StateURL:       "https://www.workbuddy.ai/v2/plugin/auth/state",
+		TokenURL:       "https://www.workbuddy.ai/v2/plugin/auth/token",
+		RefreshURL:     "https://www.workbuddy.ai/v2/plugin/auth/token/refresh",
+		RefreshMode:    "codebuddy",
+		Platform:       "workbuddy",
+		UserAgent:      "CLI/2.63.2 WorkBuddy/2.63.2",
+		ModelsTestURL:  "",
+		IntervalSec:    5,
+		RequestHeaders: codebuddyRequestHeaders("CLI"),
+		RefreshHeaders: codebuddyRefreshHeaders(),
 	},
 	"qoder": {
 		Mode:          "qoder",

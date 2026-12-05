@@ -140,9 +140,11 @@ function globalProviderExpandHTML(row) {
   const chips = row.offerings.map(o => {
     const mapped = o.upstreamModelId && o.upstreamModelId !== o.modelId ? o.upstreamModelId : '';
     const off = o.delisted || o.disabled;
-    const hint = (o.qualifiedId || o.modelId) + (mapped ? ' → ' + mapped : '') + (o.delisted ? ' · ' + t('已下架') : (o.disabled ? ' · ' + t('已停用') : ''));
+    const declared = o.tierSignal === 'declared-unverified';
+    const hint = (o.qualifiedId || o.modelId) + (mapped ? ' → ' + mapped : '') + (o.delisted ? ' · ' + t('已下架') : (o.disabled ? ' · ' + t('已停用') : '')) + (declared ? ' · ' + t('声明（未验证）') : '');
     return '<span class="model-tag chip-clip prov-chip' + (off ? ' prov-chip-off' : '') + '" title="' + escAttr(hint) + '">' + esc(o.modelId) +
-      (mapped ? '<span class="prov-chip-up"> → ' + esc(mapped) + '</span>' : '') + '</span>';
+      (mapped ? '<span class="prov-chip-up"> → ' + esc(mapped) + '</span>' : '') +
+      (declared ? '<span class="delisted-badge">' + t('声明（未验证）') + '</span>' : '') + '</span>';
   }).join('');
   return '<div class="prov-expand">' +
     '<div class="prov-expand-meta">' +

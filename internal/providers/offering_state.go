@@ -93,6 +93,11 @@ func providerOwnsLegacyModel(provider CustomProvider, model domain.Model, allowL
 	return allowLegacy && model.Source == models.SourceProvider && strings.EqualFold(strings.TrimSpace(model.Provider), strings.TrimSpace(provider.Name))
 }
 
+func providerDeclaresCatalog(provider CustomProvider) bool {
+	preset, ok := presetForProvider(&provider)
+	return ok && isDeclaredCatalogPreset(preset)
+}
+
 func seedProviderOffering(provider CustomProvider, modelID string, legacy domain.Model, hasLegacy, allowLegacy bool) domain.ModelOfferingState {
 	state := domain.ModelOfferingState{UpstreamModelID: modelID}
 	if hasLegacy && providerOwnsLegacyModel(provider, legacy, allowLegacy) {
@@ -134,6 +139,9 @@ func seedProviderOffering(provider CustomProvider, modelID string, legacy domain
 	}
 
 	cost, signal := classifyUpstreamModel(upstreamModelEntry{ID: modelID}, provider.Free)
+	if providerDeclaresCatalog(provider) {
+		signal = tierSignalDeclared
+	}
 	state.Cost = cost
 	state.Access = offeringAccess(cost, signal)
 	state.TierSignal = signal

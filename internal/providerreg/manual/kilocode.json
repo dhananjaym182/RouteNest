@@ -4,6 +4,10 @@
   "baseURL": "https://api.kilo.ai/api/openrouter",
   "notes": "设备码登录（无需 API Key）；登录后在编辑器「账号连接」选连接，组织头自动注入",
   "freeTier": true,
+  "modelsFetcher": {
+    "url": "https://api.kilo.ai/api/gateway/models",
+    "type": "openai"
+  },
   "authFlow": "kilocode",
   "logo": "/admin/assets/providers/kilocode.png"
 }

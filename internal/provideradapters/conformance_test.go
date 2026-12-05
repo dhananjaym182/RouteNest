@@ -22,7 +22,7 @@ func (canceledTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 func TestComposedRegistryCoversEveryDefinition(t *testing.T) {
 	app.Configure()
 	reg := provideradapters.Default()
-	if got, want := reg.IDs(), []string{"cline", "openaicompat", "opencodezen", "qoder"}; !reflect.DeepEqual(got, want) {
+	if got, want := reg.IDs(), []string{"cline", "codebuddy", "openaicompat", "opencodezen", "qoder"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("adapter IDs = %v, want %v", got, want)
 	}
 	if err := reg.ValidateDefinitions(providerreg.Builtin()); err != nil {
@@ -45,6 +45,11 @@ func TestEveryInvokerPropagatesCancellation(t *testing.T) {
 	invocations := map[string]provideradapters.Invocation{
 		"openaicompat": {
 			HTTP: client, BaseURL: "https://provider.test/v1", APIKey: "key", Body: []byte(`{}`),
+		},
+		"codebuddy": {
+			HTTP: client, BaseURL: "https://copilot.tencent.com/v2",
+			Credential: provideradapters.Credential{Token: "token"},
+			Params:     map[string]any{"model": "glm-5.3", "messages": []any{}},
 		},
 		"cline": {
 			HTTP: client, BaseURL: "https://cline.test/api/v1", SessionID: "task",

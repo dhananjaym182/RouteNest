@@ -226,7 +226,12 @@ func listFrom(req Request, base string) ([]Entry, error) {
 	if status != http.StatusOK {
 		return nil, fmt.Errorf("HTTP %d: %s", status, snippet(body))
 	}
-	entries, err := ParseModels(body)
+	var entries []Entry
+	if req.FetcherType == "github" {
+		entries, err = ParseGitHubModels(body)
+	} else {
+		entries, err = ParseModels(body)
+	}
 	if err != nil {
 		if errors.Is(err, ErrUnexpectedFormat) {
 			return nil, fmt.Errorf("%w: %s", ErrUnexpectedFormat, snippet(body))
@@ -235,6 +240,51 @@ func listFrom(req Request, base string) ([]Entry, error) {
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].ID < entries[j].ID })
 	return entries, nil
+}
+
+// ParseGitHubModels reads Copilot's live catalogue. Copilot returns rich
+// capability and policy metadata, so the generic OpenAI parser cannot tell a
+// disabled or embedding entry from a usable chat model. Claude and Codex
+// variants are omitted until RouteNest can speak their required upstream
+// protocols (/v1/messages and /responses); advertising them would create
+// route-eligible models that the existing adapter cannot serve.
+func ParseGitHubModels(body []byte) ([]Entry, error) {
+	var payload struct {
+		Data []map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil || len(payload.Data) == 0 {
+		return nil, ErrUnexpectedFormat
+	}
+	var out []Entry
+	seen := map[string]bool{}
+	for _, item := range payload.Data {
+		id, _ := item["id"].(string)
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		if caps, ok := item["capabilities"].(map[string]any); ok {
+			if kind, _ := caps["type"].(string); kind != "" && kind != "chat" {
+				continue
+			}
+		}
+		if policy, ok := item["policy"].(map[string]any); ok {
+			if state, _ := policy["state"].(string); state != "" && state != "enabled" {
+				continue
+			}
+		}
+		lower := strings.ToLower(id)
+		if strings.Contains(lower, "claude") || strings.Contains(lower, "codex") {
+			continue
+		}
+		seen[id] = true
+		name, _ := item["name"].(string)
+		out = append(out, Entry{ID: id, Name: strings.TrimSpace(name)})
+	}
+	if len(out) == 0 {
+		return nil, ErrNoModels
+	}
+	return out, nil
 }
 
 // fetchCatalog performs one GET with the request's auth and headers.

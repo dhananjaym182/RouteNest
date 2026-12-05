@@ -33,6 +33,7 @@ async function loadProviders() {
     refreshProvDetailIfOpen();
     if (typeof refreshProviderInventory === 'function') refreshProviderInventory();
     observeProviderSyncDelistings(list, _provSync);
+    if (typeof renderConnectionProviders === 'function') renderConnectionProviders();
     if (list.some(p => (_provSync[p.id] || {}).delistedMarked)) await checkModelDelistings();
   } catch (e) {
     if (generation !== _provLoadGeneration) return;

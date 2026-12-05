@@ -23,6 +23,7 @@ import (
 	"routenest/internal/platform"
 	"routenest/internal/provideradapters"
 	clineadapter "routenest/internal/provideradapters/cline"
+	codebuddyadapter "routenest/internal/provideradapters/codebuddy"
 	openaicompatadapter "routenest/internal/provideradapters/openaicompat"
 	opencodezenadapter "routenest/internal/provideradapters/opencodezen"
 	qoderadapter "routenest/internal/provideradapters/qoder"
@@ -77,8 +78,10 @@ func configure() {
 	qoderAdapter := qoderadapter.New()
 	clineAdapter := clineadapter.New()
 	openCodeAdapter := opencodezenadapter.New()
+	codeBuddyAdapter := codebuddyadapter.New(openAIAdapter)
 	adapterRegistry, err := provideradapters.NewRegistry(
 		provideradapters.Bundle{ID: "openaicompat", Invoker: openAIAdapter, FailureClassifier: openAIAdapter},
+		provideradapters.Bundle{ID: "codebuddy", Invoker: codeBuddyAdapter, FailureClassifier: codeBuddyAdapter},
 		provideradapters.Bundle{ID: "qoder", Invoker: qoderAdapter, FailureClassifier: qoderAdapter},
 		provideradapters.Bundle{ID: "cline", Invoker: clineAdapter, FailureClassifier: clineAdapter, ModelDiscoverer: clineAdapter},
 		provideradapters.Bundle{ID: "opencodezen", Invoker: openCodeAdapter, FailureClassifier: openCodeAdapter, ModelDiscoverer: openCodeAdapter},

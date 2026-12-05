@@ -407,7 +407,7 @@
         "baseURL": "https://api.githubcopilot.com",
         "modelsFetcher": {
           "url": "https://api.githubcopilot.com/models",
-          "type": "openai"
+          "type": "github"
         },
         "notes": "设备码登录 GitHub → 自动兑换 Copilot 作业票（免 Key）；Copilot Free 计划含少量高级请求配额",
         "freeTier": true,
@@ -517,6 +517,10 @@
         "key": "kilocode",
         "name": "Kilo Code (Free)",
         "baseURL": "https://api.kilo.ai/api/openrouter",
+        "modelsFetcher": {
+          "url": "https://api.kilo.ai/api/gateway/models",
+          "type": "openai"
+        },
         "notes": "设备码登录（无需 API Key）；登录后在编辑器「账号连接」选连接，组织头自动注入",
         "freeTier": true,
         "kind": "freeTier",

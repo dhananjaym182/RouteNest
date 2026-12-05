@@ -35,6 +35,7 @@ func TestRegistryLookupAndDefinitionValidation(t *testing.T) {
 	wantErr := errors.New("called")
 	reg, err := NewRegistry(
 		Bundle{ID: "openaicompat", Invoker: testInvoker{err: wantErr}},
+		Bundle{ID: "codebuddy", Invoker: testInvoker{}},
 		Bundle{ID: "qoder", Invoker: testInvoker{}},
 		Bundle{ID: "cline", Invoker: testInvoker{}},
 		Bundle{ID: "opencodezen", Invoker: testInvoker{}},

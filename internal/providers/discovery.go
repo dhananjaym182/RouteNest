@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -10,8 +11,13 @@ import (
 	"routenest/internal/connections"
 	"routenest/internal/egress"
 	"routenest/internal/modelcatalog"
+	"routenest/internal/providerreg"
 	"routenest/internal/upstream/qoder"
 )
+
+// ErrDeclaredCatalog reports a provider whose upstream exposes no usable model
+// catalogue. Its preset's model IDs are declarations, not live verification.
+var ErrDeclaredCatalog = errors.New("upstream exposes no model catalogue; models are declared, not verified")
 
 // discoveryTimeout bounds one catalogue read, matching the previous probes.
 const discoveryTimeout = 15 * time.Second
@@ -72,6 +78,8 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 		}
 	}
 
+	preset, hasPreset := presetForProvider(&p)
+	declared := hasPreset && isDeclaredCatalogPreset(preset)
 	var connToken string
 	if len(connections.ProviderConnIDs(&p)) > 0 {
 		conn := connections.PickConnectionForProvider(&p)
@@ -80,14 +88,9 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 		}
 		if spec, hasSpec := connections.ProviderDeviceFlows[conn.Provider]; hasSpec {
 			apiKey = connections.ConnectionBearer(conn, spec)
-			if spec.OrgHeader != "" {
-				if oid := conn.ProviderSpecificData["orgId"]; oid != "" {
-					headers[spec.OrgHeader] = oid
-				}
+			for key, value := range connections.ProviderRequestHeaders(conn, spec) {
+				headers[key] = value
 			}
-			// Some upstreams only answer their catalogue endpoint for their own
-			// client identity (CodeBuddy/WorkBuddy CLI). The connection probe
-			// sends this User-Agent; the catalogue read must send it too.
 			if spec.UserAgent != "" && headers["User-Agent"] == "" {
 				headers["User-Agent"] = spec.UserAgent
 			}
@@ -95,6 +98,12 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 			apiKey = conn.AccessToken
 		}
 		connToken = apiKey
+	} else if declared {
+		return nil, fmt.Errorf("%s", errConnectionUnavailable)
+	}
+
+	if declared {
+		return nil, ErrDeclaredCatalog
 	}
 
 	fetcherBase, fetcherType := modelcatalog.CatalogueSourceFor(p.BaseURL)
@@ -116,6 +125,46 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 		return nil, fmt.Errorf("%s", modelcatalog.Redact(err.Error(), secrets...))
 	}
 	return entries, nil
+}
+
+// presetForProvider resolves the built-in definition that owns p's base URL.
+func presetForProvider(p *CustomProvider) (providerreg.Preset, bool) {
+	ids := providerreg.Builtin().ByBaseURL(p.BaseURL)
+	if len(ids) == 0 {
+		return providerreg.Preset{}, false
+	}
+	return providerreg.Builtin().Get(ids[0])
+}
+
+// isDeclaredCatalogPreset reports a login preset with static model IDs and no
+// usable catalogue endpoint. The IDs remain declarations, not live evidence.
+func isDeclaredCatalogPreset(p providerreg.Preset) bool {
+	return p.AuthFlow != "" && p.ModelsFetcher == nil && len(p.ModelIDs) > 0
+}
+
+// DeclaredModelEntries returns a provider's static preset models, for callers
+// that need a clearly-labelled declared fallback. ok is false when no preset
+// declares models for the base URL.
+func DeclaredModelEntries(p CustomProvider) ([]upstreamModelEntry, bool) {
+	preset, ok := presetForProvider(&p)
+	if !ok || !isDeclaredCatalogPreset(preset) {
+		return nil, false
+	}
+	seen := map[string]bool{}
+	out := make([]upstreamModelEntry, 0, len(preset.ModelIDs)+len(p.ModelIDs))
+	for _, id := range preset.ModelIDs {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			out = append(out, upstreamModelEntry{ID: id})
+		}
+	}
+	for _, id := range p.ModelIDs {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			out = append(out, upstreamModelEntry{ID: id})
+		}
+	}
+	return out, true
 }
 
 // connectionSecrets returns the bound connection's tokens, for redaction.

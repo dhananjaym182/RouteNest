@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -97,6 +98,53 @@ func TestDiscoverOverridesReplaceStoredValues(t *testing.T) {
 	}
 	if seen.Get("Authorization") != "Bearer typed-key" || seen.Get("X-Typed") != "2" || seen.Get("X-Stored") != "" {
 		t.Fatalf("headers = %v, want the overrides only", seen)
+	}
+}
+
+func TestDiscoverForwardsProviderClientIdentityHeaders(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		flow     string
+		required string
+	}{
+		{name: "github", flow: "github", required: "copilot-integration-id"},
+		{name: "kimi", flow: "kimi-coding", required: "X-Msh-Device-Id"},
+		{name: "codebuddy", flow: "codebuddy-cn", required: "X-Conversation-ID"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var seen http.Header
+			srv := bearerCatalogServer(t, http.StatusOK, `{"data":[{"id":"m1"}]}`, &seen)
+			defer srv.Close()
+			conn := connections.UpsertConnection(&connections.Connection{
+				Provider: tc.flow, AccessToken: "token", Status: "active",
+				ProviderSpecificData: map[string]string{"deviceId": "device-1", "orgId": "org-1"},
+			})
+			t.Cleanup(func() { connections.RemoveConnection(conn.ID) })
+
+			p := CustomProvider{ID: "oauth-headers-" + tc.name, Name: tc.name, BaseURL: srv.URL, ConnectionID: conn.ID}
+			if _, err := DiscoverModels(p, DiscoveryOverrides{}); err != nil {
+				t.Fatal(err)
+			}
+			if seen.Get(tc.required) == "" {
+				t.Fatalf("%s was not forwarded: %v", tc.required, seen)
+			}
+		})
+	}
+}
+
+func TestDiscoverDeclaredCatalogueIsLabeledNotFetched(t *testing.T) {
+	conn := connections.UpsertConnection(&connections.Connection{
+		Provider: "qwen", AccessToken: "token", Status: "active",
+	})
+	t.Cleanup(func() { connections.RemoveConnection(conn.ID) })
+	p := CustomProvider{ID: "qwen-static", Name: "Qwen", BaseURL: "https://portal.qwen.ai/v1", ConnectionID: conn.ID}
+	_, err := DiscoverModels(p, DiscoveryOverrides{})
+	if !errors.Is(err, ErrDeclaredCatalog) {
+		t.Fatalf("err = %v, want ErrDeclaredCatalog", err)
+	}
+	entries, ok := DeclaredModelEntries(p)
+	if !ok || len(entries) == 0 {
+		t.Fatalf("declared entries = %v ok=%v", entries, ok)
 	}
 }
 

@@ -49,7 +49,16 @@ var (
 	connectionsLoaded bool
 	FilePath          string
 	qoderRefreshMu    sync.Mutex
+	refreshLocks      sync.Map // connection ID -> *sync.Mutex
 )
+
+func connectionRefreshLock(id string) *sync.Mutex {
+	if id == "" {
+		return &sync.Mutex{}
+	}
+	value, _ := refreshLocks.LoadOrStore(id, &sync.Mutex{})
+	return value.(*sync.Mutex)
+}
 
 // filePathMu guards first-use resolution of FilePath. Tests that assign FilePath
 // keep their value.
@@ -95,26 +104,51 @@ func newConnectionID() string {
 	return "conn_" + hex.EncodeToString(b)
 }
 
-// UpsertConnection 按 provider+email 去重（无 email 时按 token 指纹）；替换时保留原 ID/CreatedAt。
+// connectionIdentityKeys survive re-login when the new result omits them.
+// Secrets are deliberately excluded; the refresh token is handled separately.
+var connectionIdentityKeys = []string{
+	"accountId", "orgId", "orgName", "userId", "userType", "deviceId", "authMethod",
+}
+
+// UpsertConnection deduplicates by provider+email, provider+accountId, or the
+// access-token fingerprint. A replacement keeps its ID, usage history, a valid
+// refresh token when the new login did not return one, and stable account
+// identity. A new login never overwrites a stored refresh token with "".
 func UpsertConnection(c *Connection) *Connection {
 	LoadConnections()
 	ConnectionsMu.Lock()
 	defer ConnectionsMu.Unlock()
+	if c.ProviderSpecificData == nil {
+		c.ProviderSpecificData = map[string]string{}
+	}
+	accountID := c.ProviderSpecificData["accountId"]
 	fingerprint := ""
-	if c.Email == "" && c.AccessToken != "" {
+	if c.AccessToken != "" {
 		sum := sha256.Sum256([]byte(c.AccessToken))
 		fingerprint = hex.EncodeToString(sum[:])[:12]
 	}
 	for i, old := range connections {
+		oldAccount := old.ProviderSpecificData["accountId"]
 		same := old.Provider == c.Provider && ((c.Email != "" && old.Email == c.Email) ||
+			(accountID != "" && oldAccount == accountID) ||
 			(fingerprint != "" && old.ProviderSpecificData["tokenFp"] == fingerprint))
 		if same {
 			c.ID, c.CreatedAt = old.ID, old.CreatedAt
-			// Usage history survives re-login/re-import replacements.
 			c.UsageCount, c.PromptTokens, c.CompletionTokens = old.UsageCount, old.PromptTokens, old.CompletionTokens
 			c.TotalTokens, c.CachedTokens, c.ModelStats = old.TotalTokens, old.CachedTokens, old.ModelStats
-			if c.ProviderSpecificData == nil {
-				c.ProviderSpecificData = map[string]string{}
+			if c.Email == "" {
+				c.Email = old.Email
+			}
+			if c.RefreshToken == "" {
+				c.RefreshToken = old.RefreshToken
+			}
+			for _, key := range connectionIdentityKeys {
+				if c.ProviderSpecificData[key] == "" && old.ProviderSpecificData[key] != "" {
+					c.ProviderSpecificData[key] = old.ProviderSpecificData[key]
+				}
+			}
+			if c.Status == "" {
+				c.Status = "active"
 			}
 			if fingerprint != "" {
 				c.ProviderSpecificData["tokenFp"] = fingerprint
@@ -126,8 +160,8 @@ func UpsertConnection(c *Connection) *Connection {
 	}
 	c.ID = newConnectionID()
 	c.CreatedAt = time.Now()
-	if c.ProviderSpecificData == nil {
-		c.ProviderSpecificData = map[string]string{}
+	if c.Status == "" {
+		c.Status = "active"
 	}
 	if fingerprint != "" {
 		c.ProviderSpecificData["tokenFp"] = fingerprint
@@ -209,11 +243,11 @@ func jsonPathString(body map[string]any, path string) string {
 
 // deviceLoginResult 两种轮询模式（kilo / rfc8628）的统一成功形态。
 type deviceLoginResult struct {
-	token, refreshToken, email, orgID string
-	orgName, userID, name, userType   string
-	expiresAtMs                       int64 // 0 = 不过期（Kilo 语义）
-	exchangedToken                    string
-	exchangedExpMs                    int64
+	token, refreshToken, email, accountID, orgID string
+	orgName, userID, name, userType, deviceID    string
+	expiresAtMs                                  int64 // 0 = 不过期（Kilo 语义）
+	exchangedToken                               string
+	exchangedExpMs                               int64
 }
 
 func newUUIDv4() (string, error) { return deviceflow.NewUUIDv4() }
@@ -278,6 +312,12 @@ func startProviderDeviceLogin(provider string) (*providerLoginSession, error) {
 				ExpiresAt: res.expiresAtMs, Status: "active",
 			})
 			psd := map[string]string{}
+			if res.accountID != "" {
+				psd["accountId"] = res.accountID
+			}
+			if res.deviceID != "" {
+				psd["deviceId"] = res.deviceID
+			}
 			if res.orgID != "" {
 				psd["orgId"] = res.orgID
 			}
@@ -332,9 +372,9 @@ func pollProviderDeviceToken(spec deviceFlowSpec, code string, expiresIn int, ve
 		return nil, err
 	}
 	return &deviceLoginResult{
-		token: res.Token, refreshToken: res.RefreshToken, email: res.Email,
+		token: res.Token, refreshToken: res.RefreshToken, email: res.Email, accountID: res.AccountID,
 		orgID: res.OrgID, orgName: res.OrgName, userID: res.UserID, name: res.Name,
-		userType: res.UserType, expiresAtMs: res.ExpiresAtMs,
+		userType: res.UserType, deviceID: res.DeviceID, expiresAtMs: res.ExpiresAtMs,
 		exchangedToken: res.ExchangedToken, exchangedExpMs: res.ExchangedExpMs,
 	}, nil
 }
@@ -360,24 +400,122 @@ func updateConnectionPSD(id string, kv map[string]string) {
 
 // connectionBearer 派发/测试用：默认 OAuth access token；带二段兑换的（Copilot）
 // 优先用短期作业票，临期自动重兑换并回存。
-// refreshRFC8628Connection performs a standard OAuth refresh via deviceflow and
-// persists the new tokens. Returns false when the upstream cannot refresh.
-func refreshRFC8628Connection(conn *Connection, spec deviceFlowSpec) bool {
-	at, rt, expMs, ok := deviceflow.RefreshRFC8628(
-		context.Background(), OAuthHTTPClient(15*time.Second), spec, conn.RefreshToken, conn.ExpiresAt)
-	if !ok {
-		return false
-	}
+func copyStoredConnection(conn *Connection) {
 	ConnectionsMu.Lock()
-	for _, c := range connections {
-		if c.ID == conn.ID {
-			c.AccessToken, c.RefreshToken, c.ExpiresAt, c.Status = at, rt, expMs, "active"
-			break
+	defer ConnectionsMu.Unlock()
+	for _, stored := range connections {
+		if stored.ID == conn.ID {
+			conn.AccessToken, conn.RefreshToken, conn.ExpiresAt = stored.AccessToken, stored.RefreshToken, stored.ExpiresAt
+			if conn.ProviderSpecificData == nil {
+				conn.ProviderSpecificData = map[string]string{}
+			}
+			for k, v := range stored.ProviderSpecificData {
+				conn.ProviderSpecificData[k] = v
+			}
+			return
 		}
+	}
+}
+
+func saveRefreshedConnection(id, accessToken, refreshToken string, expiresAt int64) {
+	ConnectionsMu.Lock()
+	for _, stored := range connections {
+		if stored.ID != id {
+			continue
+		}
+		stored.AccessToken = accessToken
+		sum := sha256.Sum256([]byte(accessToken))
+		if stored.ProviderSpecificData == nil {
+			stored.ProviderSpecificData = map[string]string{}
+		}
+		stored.ProviderSpecificData["tokenFp"] = hex.EncodeToString(sum[:])[:12]
+		if refreshToken != "" {
+			stored.RefreshToken = refreshToken
+		}
+		stored.ExpiresAt = expiresAt
+		stored.Status = "active"
+		break
 	}
 	saveConnectionsLocked()
 	ConnectionsMu.Unlock()
+}
+
+// refreshRFC8628Connection performs a standard OAuth refresh via deviceflow and
+// persists the new tokens. Concurrent callers for one connection serialize and
+// re-check after the lock, so a rotated refresh token is never replayed.
+func refreshRFC8628Connection(conn *Connection, spec deviceFlowSpec) bool {
+	lock := connectionRefreshLock(conn.ID)
+	lock.Lock()
+	defer lock.Unlock()
+
+	copyStoredConnection(conn)
+	if conn.RefreshToken == "" {
+		return false
+	}
+	if conn.ExpiresAt == 0 || conn.ExpiresAt > time.Now().Add(time.Minute).UnixMilli() {
+		return true
+	}
+	at, rt, expMs, ok := deviceflow.RefreshRFC8628WithMetadata(
+		context.Background(), OAuthHTTPClient(15*time.Second), spec, conn.RefreshToken, conn.ExpiresAt, conn.ProviderSpecificData)
+	if !ok {
+		return false
+	}
+	saveRefreshedConnection(conn.ID, at, rt, expMs)
+	conn.AccessToken = at
+	if rt != "" {
+		conn.RefreshToken = rt
+	}
+	conn.ExpiresAt = expMs
 	return true
+}
+
+// refreshStatePollConnection refreshes a CodeBuddy-family token with its
+// X-Refresh-Token exchange. It uses the same per-connection lock.
+func refreshStatePollConnection(conn *Connection, spec deviceFlowSpec) bool {
+	if spec.RefreshMode != "codebuddy" || spec.RefreshURL == "" {
+		return false
+	}
+	lock := connectionRefreshLock(conn.ID)
+	lock.Lock()
+	defer lock.Unlock()
+
+	copyStoredConnection(conn)
+	if conn.RefreshToken == "" {
+		return false
+	}
+	if conn.ExpiresAt == 0 || conn.ExpiresAt > time.Now().Add(5*time.Minute).UnixMilli() {
+		return true
+	}
+	at, rt, expMs, ok := deviceflow.RefreshCodeBuddy(
+		context.Background(), OAuthHTTPClient(15*time.Second), spec, conn.RefreshToken)
+	if !ok {
+		return false
+	}
+	saveRefreshedConnection(conn.ID, at, rt, expMs)
+	conn.AccessToken = at
+	if rt != "" {
+		conn.RefreshToken = rt
+	}
+	conn.ExpiresAt = expMs
+	return true
+}
+
+// ProviderRequestHeaders returns the provider-specific identity headers for a
+// bound connection. Catalogue reads, probes and inference all use this one
+// source, so a provider cannot see a different client identity on one path.
+func ProviderRequestHeaders(conn *Connection, spec deviceFlowSpec) map[string]string {
+	if conn == nil {
+		return nil
+	}
+	deviceID := conn.ProviderSpecificData["deviceId"]
+	headers := deviceflow.ExpandHeaders(spec.RequestHeaders, deviceflow.RequestHeaderVars(spec, deviceID, conn.ProviderSpecificData))
+	if headers == nil {
+		headers = map[string]string{}
+	}
+	if spec.OrgHeader != "" && conn.ProviderSpecificData["orgId"] != "" {
+		headers[spec.OrgHeader] = conn.ProviderSpecificData["orgId"]
+	}
+	return headers
 }
 
 func refreshQoderDeviceConnection(conn *Connection, spec deviceFlowSpec) bool {
@@ -456,6 +594,12 @@ func ConnectionBearer(conn *Connection, spec deviceFlowSpec) string {
 	if spec.Mode == "qoder" && strings.HasPrefix(conn.RefreshToken, "drt-") &&
 		conn.ExpiresAt > 0 && time.Now().UnixMilli() >= conn.ExpiresAt-5*60_000 {
 		if refreshQoderDeviceConnection(conn, spec) {
+			return conn.AccessToken
+		}
+	}
+	if spec.RefreshMode == "codebuddy" && conn.RefreshToken != "" &&
+		conn.ExpiresAt > 0 && time.Now().UnixMilli() >= conn.ExpiresAt-5*60_000 {
+		if refreshStatePollConnection(conn, spec) {
 			return conn.AccessToken
 		}
 	}

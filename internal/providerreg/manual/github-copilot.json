@@ -6,7 +6,7 @@
   "freeTier": true,
   "modelsFetcher": {
     "url": "https://api.githubcopilot.com/models",
-    "type": "openai"
+    "type": "github"
   },
   "authFlow": "github",
   "logo": "/admin/assets/providers/github.png"

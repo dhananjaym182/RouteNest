@@ -138,6 +138,7 @@ const jsArg = value => escAttr(JSON.stringify(String(value == null ? '' : value)
 const _tierSignals = {
   'pricing-zero': '定价为 0', 'flag-free': '上游 free 标志', 'suffix-free': 'id 后缀 free', 'name-token-free': 'id 含 free 段', 'allowlist': '免费标签/白名单',
   'provider-free': '整源免费', 'display-name-free': '模型名含 free', 'pricing-paid': '上游定价非零', 'paid-default': '无免费信号 → 付费',
+  'declared-unverified': '静态声明（未验证）',
 };
 
 // Merge ids into a picker's checked-order array, skipping ids already present

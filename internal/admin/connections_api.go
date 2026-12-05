@@ -173,7 +173,9 @@ func handleConnectionTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if result.Error != "" {
-		httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Data: map[string]any{"ok": false, "error": result.Error}})
+		httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Data: map[string]any{
+			"ok": false, "unsupported": result.Unsupported, "error": result.Error,
+		}})
 		return
 	}
 	httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Data: map[string]any{

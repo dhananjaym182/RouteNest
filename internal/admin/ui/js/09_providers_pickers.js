@@ -5,6 +5,7 @@ let _provPickerOrder = [];    // 勾选顺序（确认后即追加顺序）
 let _provPickerExisting = {}; // 编辑器中已有的模型 id（预勾选且禁用，确认时跳过）
 let _provPickerTests = {};   // id → 行内测试结果（添加前试用；重绘列表时保留）
 let _provPickerStats = null;  // 本批次服务端 stats（免费/付费全量口径，与导入预览同一批次）
+let _provPickerDeclared = false; // 批次来自静态声明（上游无目录），非实时验证
 
 // 已有 Provider 用 {id}（服务端补全 baseURL/key/headers）；新建直接传表单未保存值。
 // 登录型草稿同时传选中的 connectionIds 与认证 flow，使服务端使用该账号的实时目录。
@@ -65,6 +66,7 @@ async function fetchProviderModels(btn) {
     _provPickerTiers = {};
     items.forEach(it => { _provPickerTiers[it.modelId] = it.tier; });
     _provPickerStats = importStatsFromBatch(batch);
+    _provPickerDeclared = !!(batch && batch.declared);
     _provPickerOrder = [];
     _provPickerExisting = {};
     _('provModels').value.split(',').map(s => s.trim()).filter(Boolean).forEach(id => { _provPickerExisting[id] = true; });
@@ -152,7 +154,10 @@ function renderProvPickerList() {
   const st = _provPickerStats || {};
   const totalFree = Number.isFinite(Number(st.free)) ? Number(st.free) : localFree;
   const totalPaid = Number.isFinite(Number(st.paid)) ? Number(st.paid) : localPaid;
-  box.innerHTML =
+  const declaredNote = _provPickerDeclared
+    ? '<div class="system-note" role="note">' + esc(t('该上游未提供可验证的模型目录。以下模型来自静态声明，保存并批准后才会进入路由，需自行确认账号可用性。')) + '</div>'
+    : '';
+  box.innerHTML = declaredNote +
     (freeIds.length ? groupTitle(t('免费'), freeIds.length, 'free', totalFree) + freeIds.map(row).join('') : '') +
     (paidIds.length ? groupTitle(t('付费'), paidIds.length, 'pass', totalPaid) + paidIds.map(row).join('') : '');
   box.scrollTop = scrollTop;
@@ -306,7 +311,10 @@ function applyPreset(key) {
   _('provName').value = p.name;
   _('provBaseURL').value = p.baseURL;
   _('provHeaders').value = Object.entries(p.headers || {}).map(([k, v]) => k + ': ' + v).join('\n');
-  _('provModels').value = (p.modelIDs || []).join(', ');
+  // Login presets: models are added only after the account is connected and
+  // the administrator approves the discovered/declared list. Static preset
+  // lists are declarations, not evidence the account can serve them.
+  _('provModels').value = p.loginFlow ? '' : (p.modelIDs || []).join(', ');
   renderProvModelChips();
   // hasFree/other 是混合目录：整源标 free 会把付费模型误标为免费（审计 §9.2 缺口），默认标为付费。
   // 混合目录（freeTier/hasFree/other）整源标 free 会把付费模型误标为免费（审计 §9.2 缺口），

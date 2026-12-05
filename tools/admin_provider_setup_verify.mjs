@@ -412,7 +412,9 @@ try {
       await page.waitForFunction(() => !document.getElementById('providerEditor').classList.contains('open'));
       const saved = captured.find(request => request.path === '/providers/save');
       check(saved && JSON.stringify(saved.body.connectionIds) === JSON.stringify([fixtureConnection.id]) && saved.body.connectionId === '', 'user save retains original connectionIds contract');
-      check(saved && saved.body.baseURL === fixturePreset.baseURL && saved.body.name === fixturePreset.name && JSON.stringify(saved.body.modelIds) === JSON.stringify(fixturePreset.modelIDs), 'user save preserves preset endpoint/name/model contract');
+      check(saved && saved.body.baseURL === fixturePreset.baseURL && saved.body.name === fixturePreset.name &&
+        (fixturePreset.loginFlow ? Array.isArray(saved.body.modelIds) && saved.body.modelIds.length === 0 : JSON.stringify(saved.body.modelIds) === JSON.stringify(fixturePreset.modelIDs)),
+        'user save preserves preset endpoint/name and does not seed unverified login-preset models');
       check(saved && saved.body.free === false, 'provider free-tier hint does not mark all models free');
       step = label + ': late completion after editor closes';
       await page.evaluate(session => providerSetupLoginComplete({ id: 'verification-after-close', provider: 'github' }, session), fixtureSession);

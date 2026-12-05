@@ -26,6 +26,7 @@ type Initiation struct {
 	ExpiresIn       int // seconds
 	Verifier        string
 	MachineID       string // qoder only
+	DeviceID        string // generated per-login client identity
 }
 
 // Result is a successful login result. The caller is responsible for mapping it
@@ -34,6 +35,7 @@ type Result struct {
 	Token          string
 	RefreshToken   string
 	Email          string
+	AccountID      string // stable upstream subject used for re-login deduplication
 	OrgID          string
 	OrgName        string
 	UserID         string // qoder upstream user_id, used when email is absent
@@ -42,6 +44,7 @@ type Result struct {
 	ExpiresAtMs    int64 // 0 = non-expiring (Kilo semantics)
 	ExchangedToken string
 	ExchangedExpMs int64
+	DeviceID       string
 }
 
 // Initiate starts a device authorization flow against the provider described by
@@ -116,12 +119,21 @@ func initiateRFC8628(ctx context.Context, client *http.Client, spec Spec) (*Init
 		form.Set("code_challenge", challenge)
 		form.Set("code_challenge_method", "S256")
 	}
+	deviceID := ""
+	if spec.GenerateDeviceID {
+		var err error
+		deviceID, err = NewUUIDv4()
+		if err != nil {
+			return nil, err
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, spec.InitiateURL, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
+	applyHeaderMap(req.Header, spec.AuthHeaders, authHeaderVars(spec, deviceID, ""))
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, dialHintError("initiate", err)
@@ -148,7 +160,7 @@ func initiateRFC8628(ctx context.Context, client *http.Client, spec Spec) (*Init
 	if userDisp == "" {
 		userDisp = code
 	}
-	return &Initiation{Code: code, UserCode: userDisp, VerificationURL: verifURL, ExpiresIn: expiresIn, Verifier: verifier}, nil
+	return &Initiation{Code: code, UserCode: userDisp, VerificationURL: verifURL, ExpiresIn: expiresIn, Verifier: verifier, DeviceID: deviceID}, nil
 }
 
 func initiateStatePoll(ctx context.Context, client *http.Client, spec Spec) (*Initiation, error) {
@@ -163,6 +175,7 @@ func initiateStatePoll(ctx context.Context, client *http.Client, spec Spec) (*In
 	for k, v := range StatePollHeaders(spec, false) {
 		req.Header.Set(k, v)
 	}
+	applyHeaderMap(req.Header, spec.AuthHeaders, authHeaderVars(spec, "", ""))
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, dialHintError("initiate", err)
@@ -195,6 +208,7 @@ func initiateKilo(ctx context.Context, client *http.Client, spec Spec) (*Initiat
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	applyHeaderMap(req.Header, spec.AuthHeaders, authHeaderVars(spec, "", ""))
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, dialHintError("initiate", err)
@@ -262,6 +276,7 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 			}
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.Header.Set("Accept", "application/json")
+			applyHeaderMap(req.Header, spec.AuthHeaders, authHeaderVars(spec, in.DeviceID, ""))
 			resp, err := client.Do(req)
 			if err != nil {
 				return nil, fmt.Errorf("poll failed: %v", err)
@@ -277,6 +292,7 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 			for k, v := range StatePollHeaders(spec, true) {
 				req.Header.Set(k, v)
 			}
+			applyHeaderMap(req.Header, spec.AuthHeaders, authHeaderVars(spec, "", ""))
 			resp, err := client.Do(req)
 			if err != nil {
 				return nil, fmt.Errorf("poll failed: %v", err)
@@ -318,6 +334,7 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 			if err != nil {
 				return nil, fmt.Errorf("poll failed: %v", err)
 			}
+			applyHeaderMap(req.Header, spec.AuthHeaders, authHeaderVars(spec, in.DeviceID, ""))
 			resp, err := client.Do(req)
 			if err != nil {
 				return nil, fmt.Errorf("poll failed: %v", err)
@@ -346,7 +363,7 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 			continue // non-JSON transitional state (proxy/rate-limit page): keep waiting
 		}
 
-		res := &Result{}
+		res := &Result{DeviceID: in.DeviceID}
 		switch spec.Mode {
 		case "state-poll":
 			if statusCode != http.StatusOK {
@@ -372,6 +389,17 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 				msg, _ := data["msg"].(string)
 				return nil, fmt.Errorf("poll failed: %s", platform.Truncate(msg, 160))
 			}
+			if inner != nil {
+				if res.UserID == "" {
+					res.UserID, _ = inner["userId"].(string)
+				}
+				if res.Email == "" {
+					res.Email, _ = inner["email"].(string)
+				}
+				if res.AccountID == "" {
+					res.AccountID, _ = inner["accountId"].(string)
+				}
+			}
 		case "rfc8628":
 			switch errCode, _ := data["error"].(string); errCode {
 			case "authorization_pending", "slow_down", "":
@@ -386,6 +414,13 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 			if res.Token == "" {
 				continue // not approved yet
 			}
+			res.AccountID = JSONPathString(data, "account_id")
+			if res.AccountID == "" {
+				res.AccountID = JSONPathString(data, "user_id")
+			}
+			if res.Email == "" {
+				res.Email = JSONPathString(data, "email")
+			}
 			if n, ok := data["expires_in"].(float64); ok && n > 0 {
 				res.ExpiresAtMs = time.Now().Add(time.Duration(n) * time.Second).UnixMilli()
 			}
@@ -399,6 +434,7 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 			}
 			res.RefreshToken, _ = data["refresh_token"].(string)
 			res.UserID, _ = data["user_id"].(string)
+			res.AccountID = res.UserID
 			res.ExpiresAtMs = QoderExpiryMs(data)
 		default:
 			if s, _ := data["status"].(string); s != "approved" {
@@ -411,6 +447,14 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 			res.Email, _ = data["userEmail"].(string)
 		}
 
+		if subject, email := TokenIdentity(res.Token); subject != "" || email != "" {
+			if res.AccountID == "" {
+				res.AccountID = subject
+			}
+			if res.Email == "" {
+				res.Email = email
+			}
+		}
 		if spec.ProfileURL != "" {
 			preq, _ := http.NewRequestWithContext(ctx, http.MethodGet, spec.ProfileURL, nil)
 			preq.Header.Set("Authorization", "Bearer "+res.Token)
@@ -452,6 +496,9 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 				}
 			}
 		}
+		if res.AccountID == "" && res.UserID != "" {
+			res.AccountID = res.UserID
+		}
 		if spec.Mode == "qoder" && res.Email == "" && res.UserID != "" {
 			res.Email = "qoder-user-" + res.UserID
 		}
@@ -476,6 +523,7 @@ func ExchangeJobToken(ctx context.Context, client *http.Client, spec Spec, acces
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	applyHeaderMap(req.Header, spec.ExchangeHeaders, RequestHeaderVars(spec, "", nil))
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", 0, fmt.Errorf("token exchange failed: %v", err)
@@ -553,6 +601,12 @@ func RefreshQoder(ctx context.Context, client *http.Client, spec Spec, refreshTo
 // ok=false when the spec/token cannot refresh or the upstream rejects it; the
 // caller keeps its existing expiry in that case.
 func RefreshRFC8628(ctx context.Context, client *http.Client, spec Spec, refreshToken string, currentExpiresAt int64) (accessToken, newRefresh string, expiresAtMs int64, ok bool) {
+	return RefreshRFC8628WithMetadata(ctx, client, spec, refreshToken, currentExpiresAt, nil)
+}
+
+// RefreshRFC8628WithMetadata is RefreshRFC8628 with the connection metadata
+// needed by providers that bind a client identity to the OAuth session (Kimi).
+func RefreshRFC8628WithMetadata(ctx context.Context, client *http.Client, spec Spec, refreshToken string, currentExpiresAt int64, metadata map[string]string) (accessToken, newRefresh string, expiresAtMs int64, ok bool) {
 	if spec.TokenURL == "" || refreshToken == "" {
 		return "", "", 0, false
 	}
@@ -568,6 +622,11 @@ func RefreshRFC8628(ctx context.Context, client *http.Client, spec Spec, refresh
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
+	deviceID := ""
+	if metadata != nil {
+		deviceID = metadata["deviceId"]
+	}
+	applyHeaderMap(req.Header, spec.AuthHeaders, authHeaderVars(spec, deviceID, refreshToken))
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", "", 0, false
@@ -594,4 +653,51 @@ func RefreshRFC8628(ctx context.Context, client *http.Client, spec Spec, refresh
 		expMs = time.Now().Add(time.Duration(n) * time.Second).UnixMilli()
 	}
 	return at, rt, expMs, true
+}
+
+// RefreshCodeBuddy refreshes a CodeBuddy-family token. The refresh token rides
+// in X-Refresh-Token, not the body, and the response wraps the new pair in
+// {code:0,data:{accessToken,refreshToken,expiresIn}}.
+func RefreshCodeBuddy(ctx context.Context, client *http.Client, spec Spec, refreshToken string) (accessToken, newRefresh string, expiresAtMs int64, ok bool) {
+	if spec.RefreshURL == "" || refreshToken == "" {
+		return "", "", 0, false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, spec.RefreshURL, strings.NewReader("{}"))
+	if err != nil {
+		return "", "", 0, false
+	}
+	vars := authHeaderVars(spec, "", refreshToken)
+	applyHeaderMap(req.Header, spec.RefreshHeaders, vars)
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", 0, false
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if resp.StatusCode != http.StatusOK {
+		return "", "", 0, false
+	}
+	var data map[string]any
+	if json.Unmarshal(body, &data) != nil {
+		return "", "", 0, false
+	}
+	if code, _ := data["code"].(float64); code != 0 {
+		return "", "", 0, false
+	}
+	inner, _ := data["data"].(map[string]any)
+	if inner == nil {
+		return "", "", 0, false
+	}
+	accessToken, _ = inner["accessToken"].(string)
+	if accessToken == "" {
+		return "", "", 0, false
+	}
+	newRefresh, _ = inner["refreshToken"].(string)
+	if newRefresh == "" {
+		newRefresh = refreshToken
+	}
+	if n, ok := inner["expiresIn"].(float64); ok && n > 0 {
+		expiresAtMs = time.Now().Add(time.Duration(n) * time.Second).UnixMilli()
+	}
+	return accessToken, newRefresh, expiresAtMs, true
 }

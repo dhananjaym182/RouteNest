@@ -239,6 +239,7 @@
     "id": "codebuddy-cn",
     "name": "CodeBuddy CN (Free)",
     "baseURL": "https://copilot.tencent.com/v2",
+    "adapter": "codebuddy",
     "notes": "浏览器授权轮询登录（state-poll，无需 API Key）；腾讯 CodeBuddy 国内站 /v2/chat/completions",
     "freeTier": true,
     "modelIds": [
@@ -257,6 +258,7 @@
     "id": "codebuddy-intl",
     "name": "CodeBuddy Intl (Free)",
     "baseURL": "https://www.codebuddy.ai/v2",
+    "adapter": "codebuddy",
     "notes": "浏览器授权轮询登录（state-poll，无需 API Key）；CodeBuddy 国际站 /v2/chat/completions",
     "freeTier": true,
     "modelIds": [
@@ -471,7 +473,7 @@
     "freeTier": true,
     "modelsFetcher": {
       "url": "https://api.githubcopilot.com/models",
-      "type": "openai"
+      "type": "github"
     },
     "authFlow": "github",
     "loginFlow": true,
@@ -589,6 +591,10 @@
     "baseURL": "https://api.kilo.ai/api/openrouter",
     "notes": "设备码登录（无需 API Key）；登录后在编辑器「账号连接」选连接，组织头自动注入",
     "freeTier": true,
+    "modelsFetcher": {
+      "url": "https://api.kilo.ai/api/gateway/models",
+      "type": "openai"
+    },
     "authFlow": "kilocode",
     "loginFlow": true,
     "provenance": "manual",
@@ -1178,6 +1184,7 @@
     "id": "workbuddy",
     "name": "WorkBuddy (Free)",
     "baseURL": "https://www.workbuddy.ai/v2",
+    "adapter": "codebuddy",
     "notes": "浏览器授权轮询登录（state-poll，无需 API Key）；WorkBuddy /v2/chat/completions，含混元预览模型",
     "freeTier": true,
     "modelIds": [

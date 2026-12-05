@@ -14,6 +14,7 @@ package providers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"math/rand"
@@ -96,6 +97,12 @@ func recheckProviderModels(p CustomProvider) providerRecheckState {
 	savedAtStart := Find(p.ID) != nil
 	st := providerRecheckState{}
 	entries, err := DiscoverModels(p, DiscoveryOverrides{})
+	declaredCatalog := false
+	if errors.Is(err, ErrDeclaredCatalog) {
+		if declared, ok := DeclaredModelEntries(p); ok {
+			entries, err, declaredCatalog = declared, nil, true
+		}
+	}
 	if err != nil {
 		st.LastError = err.Error()
 		if savedAtStart && Find(p.ID) == nil {
@@ -205,12 +212,13 @@ func recheckProviderModels(p CustomProvider) providerRecheckState {
 
 	delistedCount, delistedModels := providerDelistedSnapshot(p.ID, p.ModelIDs)
 	st = providerRecheckState{
-		LastCheckedMs:  time.Now().UnixMilli(),
-		DelistedMarked: delistedCount,
-		DelistedModels: delistedModels,
-		MissCounting:   presence.MissingCounting,
-		NewQueued:      queued,
-		BatchID:        batchID,
+		LastCheckedMs:   time.Now().UnixMilli(),
+		DelistedMarked:  delistedCount,
+		DelistedModels:  delistedModels,
+		MissCounting:    presence.MissingCounting,
+		NewQueued:       queued,
+		BatchID:         batchID,
+		DeclaredCatalog: declaredCatalog,
 	}
 	setProviderRecheckState(p.ID, st)
 	if marked > 0 || queued > 0 {
@@ -240,6 +248,7 @@ func setProviderRecheckState(providerID string, st providerRecheckState) {
 			cp.MissCounting = prev.MissCounting
 			cp.NewQueued = prev.NewQueued
 			cp.BatchID = prev.BatchID
+			cp.DeclaredCatalog = prev.DeclaredCatalog
 		}
 	}
 	providerRecheckStat[providerID] = &cp

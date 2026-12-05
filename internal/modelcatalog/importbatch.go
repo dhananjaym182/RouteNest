@@ -41,6 +41,7 @@ type ImportBatch struct {
 	ProviderName string       `json:"providerName"`
 	CreatedAt    time.Time    `json:"createdAt"`
 	Auto         bool         `json:"auto,omitempty"`
+	Declared     bool         `json:"declared,omitempty"`
 	Items        []ImportItem `json:"items"`
 	Stats        BatchStats   `json:"stats"`
 }

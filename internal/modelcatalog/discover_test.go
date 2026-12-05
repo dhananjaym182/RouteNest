@@ -232,3 +232,20 @@ func TestFetcherBaseFor(t *testing.T) {
 		t.Errorf("unknown fetcher base = %q", got)
 	}
 }
+
+func TestParseGitHubModelsFiltersUnsupportedAndDisabled(t *testing.T) {
+	body := []byte(`{"data":[
+		{"id":"gpt-5.4","name":"GPT-5.4","capabilities":{"type":"chat"},"policy":{"state":"enabled"}},
+		{"id":"claude-sonnet-5","name":"Claude","capabilities":{"type":"chat"},"policy":{"state":"enabled"}},
+		{"id":"gpt-5.3-codex","name":"Codex","capabilities":{"type":"chat"},"policy":{"state":"enabled"}},
+		{"id":"text-embedding-3-small","capabilities":{"type":"embedding"},"policy":{"state":"enabled"}},
+		{"id":"gpt-disabled","capabilities":{"type":"chat"},"policy":{"state":"disabled"}}
+	]}`)
+	entries, err := ParseGitHubModels(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].ID != "gpt-5.4" {
+		t.Fatalf("entries = %+v", entries)
+	}
+}

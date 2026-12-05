@@ -98,6 +98,7 @@ const _tierSignalWhy = {
   'provider-free': '整个 Provider 标记为免费',
   'pricing-paid': '上游定价非零 → 付费',
   'paid-default': '没有任何免费信号，保守归为付费',
+  'declared-unverified': '上游没有可验证的模型目录，此条目来自静态预设声明',
 };
 function tierBasisTitle(it) {
   const why = _tierSignalWhy[it.signal];
@@ -210,8 +211,11 @@ function renderImportPreviewList() {
   const items = (_importBatch && _importBatch.items) || [];
   const st = importStatsFromBatch(_importBatch);
   _('importPreviewProv').textContent = _importBatch ? _importBatch.providerName : '';
+  const declaredNote = _importBatch && _importBatch.declared
+    ? '<div class="system-note" role="note">' + esc(t('该上游未提供可验证的模型目录。以下模型来自静态声明，批准后进入路由，需自行确认账号可用性。')) + '</div>'
+    : '';
   _('importPreviewSummary').innerHTML = items.length
-    ? importSummaryHTML(st)
+    ? declaredNote + importSummaryHTML(st)
     : '<div class="empty">' + t('没有可导入的模型') + '</div>';
   _importActionFilter = '';
   _importTierFilter = '';

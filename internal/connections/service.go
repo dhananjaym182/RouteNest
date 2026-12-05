@@ -150,10 +150,11 @@ func ProviderLoginStatus(sessionID string) (status LoginStatus, ok bool) {
 // did not reach a verdict; otherwise OK, Status and Body describe the upstream
 // answer. Body is redacted and shortened.
 type ProbeResult struct {
-	OK     bool
-	Status int
-	Body   string
-	Error  string
+	OK          bool
+	Unsupported bool
+	Status      int
+	Body        string
+	Error       string
 }
 
 // TestConnection probes the connection's model-list endpoint with its bearer
@@ -176,7 +177,7 @@ func TestConnection(id string) (result ProbeResult, found bool) {
 	}
 	spec, ok := ProviderDeviceFlows[conn.Provider]
 	if !ok || spec.ModelsTestURL == "" {
-		return ProbeResult{Error: "no test endpoint for provider " + conn.Provider}, true
+		return ProbeResult{Unsupported: true, Error: "this provider exposes no automatic connection-test endpoint; reconnect or use Test Model instead"}, true
 	}
 	if conn.ExpiresAt > 0 && time.Now().UnixMilli() >= conn.ExpiresAt && conn.RefreshToken == "" {
 		MarkConnectionReauth(conn.ID)
@@ -185,11 +186,11 @@ func TestConnection(id string) (result ProbeResult, found bool) {
 	bearer := ConnectionBearer(conn, spec)
 	hreq, _ := http.NewRequest(http.MethodGet, spec.ModelsTestURL, nil)
 	hreq.Header.Set("Authorization", "Bearer "+bearer)
-	if spec.UserAgent != "" {
-		hreq.Header.Set("User-Agent", spec.UserAgent)
+	for key, value := range ProviderRequestHeaders(conn, spec) {
+		hreq.Header.Set(key, value)
 	}
-	if spec.OrgHeader != "" && conn.ProviderSpecificData["orgId"] != "" {
-		hreq.Header.Set(spec.OrgHeader, conn.ProviderSpecificData["orgId"])
+	if spec.UserAgent != "" && hreq.Header.Get("User-Agent") == "" {
+		hreq.Header.Set("User-Agent", spec.UserAgent)
 	}
 	resp, err := OAuthHTTPClient(20 * time.Second).Do(hreq)
 	if err != nil {

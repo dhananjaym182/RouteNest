@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"routenest/internal/domain"
+	"routenest/internal/modelcatalog"
 	"routenest/internal/models"
 	"routenest/internal/providers"
 	"routenest/internal/zen"
@@ -119,6 +120,9 @@ func ProviderModelListingEntries(onlyFree bool) []map[string]any {
 		}
 		if len(offering.OutputModalities) > 0 {
 			entry["output_modalities"] = append([]string(nil), offering.OutputModalities...)
+		}
+		if offering.TierSignal == modelcatalog.TierSignalDeclared {
+			entry["verification"] = "declared"
 		}
 		out = append(out, entry)
 	}

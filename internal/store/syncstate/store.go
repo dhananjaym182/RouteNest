@@ -21,15 +21,16 @@ var ErrInvalidDocument = errors.New("syncstate: invalid provider state document"
 
 // State is the persisted sync, offering, and runtime state for one provider.
 type State struct {
-	LastCheckedMs  int64                                `json:"lastCheckedMs"`
-	LastError      string                               `json:"lastError,omitempty"`
-	DelistedMarked int                                  `json:"delistedMarked,omitempty"`
-	DelistedModels []string                             `json:"delistedModels"`
-	MissCounting   int                                  `json:"missCounting,omitempty"`
-	NewQueued      int                                  `json:"newQueued,omitempty"`
-	BatchID        string                               `json:"batchId,omitempty"`
-	Offerings      map[string]domain.ModelOfferingState `json:"offerings,omitempty"`
-	Runtime        *RuntimeState                        `json:"runtime,omitempty"`
+	LastCheckedMs   int64                                `json:"lastCheckedMs"`
+	LastError       string                               `json:"lastError,omitempty"`
+	DelistedMarked  int                                  `json:"delistedMarked,omitempty"`
+	DelistedModels  []string                             `json:"delistedModels"`
+	MissCounting    int                                  `json:"missCounting,omitempty"`
+	NewQueued       int                                  `json:"newQueued,omitempty"`
+	BatchID         string                               `json:"batchId,omitempty"`
+	DeclaredCatalog bool                                 `json:"declaredCatalog,omitempty"`
+	Offerings       map[string]domain.ModelOfferingState `json:"offerings,omitempty"`
+	Runtime         *RuntimeState                        `json:"runtime,omitempty"`
 }
 
 // CloneState protects the live provider state from aliasing through snapshots

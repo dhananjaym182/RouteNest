@@ -566,3 +566,45 @@ func TestDecodeJSONBodyHTMLHint(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestRFC8628DeviceIdentityHeadersAndJWTSubject(t *testing.T) {
+	const token = "e30.eyJzdWIiOiJ1c2VyLTkiLCJlbWFpbCI6ImtpbWlAdGVzdCJ9.sig"
+	var seenDeviceID string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		deviceID := r.Header.Get("X-Msh-Device-Id")
+		if deviceID == "" {
+			t.Errorf("missing device header on %s", r.URL.Path)
+		}
+		if seenDeviceID == "" {
+			seenDeviceID = deviceID
+		} else if deviceID != seenDeviceID {
+			t.Errorf("device id changed: %q vs %q", seenDeviceID, deviceID)
+		}
+		if r.URL.Path == "/device" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"device_code": "d1", "user_code": "u1", "verification_uri": "https://verify.test", "expires_in": 30})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": token, "refresh_token": "rt", "expires_in": 3600})
+	}))
+	defer server.Close()
+
+	spec := Spec{
+		Mode: "rfc8628", InitiateURL: server.URL + "/device", TokenURL: server.URL + "/token",
+		ClientID: "cid", IntervalSec: 1, GenerateDeviceID: true,
+		AuthHeaders: map[string]string{"X-Msh-Device-Id": "$deviceId"},
+	}
+	init, err := Initiate(context.Background(), server.Client(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Poll(context.Background(), server.Client(), spec, init)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.DeviceID == "" || result.DeviceID != seenDeviceID {
+		t.Fatalf("device id = %q, seen=%q", result.DeviceID, seenDeviceID)
+	}
+	if result.AccountID != "user-9" || result.Email != "kimi@test" {
+		t.Fatalf("identity = %+v", result)
+	}
+}

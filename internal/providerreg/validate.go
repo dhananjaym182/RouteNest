@@ -20,6 +20,7 @@ var knownProtocols = map[string]bool{
 
 var knownAdapters = map[string]bool{
 	"openaicompat": true,
+	"codebuddy":    true,
 	"qoder":        true,
 	"cline":        true,
 	"opencodezen":  true,
@@ -52,6 +53,7 @@ var builtInCredentialFlows = map[string]bool{
 var knownFetcherTypes = map[string]bool{
 	"":              true,
 	"openai":        true,
+	"github":        true,
 	"agentrouter":   true,
 	"bynara":        true,
 	"hcnsec":        true,

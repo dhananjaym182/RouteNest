@@ -19,6 +19,9 @@ const (
 	TierSignalProviderFree = "provider-free"     // provider-level free flag (metadata, not per-model)
 	TierSignalPricingPaid  = "pricing-paid"      // explicit nonzero pricing outranks provider-free
 	TierSignalPaidDefault  = "paid-default"      // no free signal: never guessed
+	// TierSignalDeclared marks a model taken from a preset's static list when
+	// the upstream exposes no catalogue. It is declared, not live-verified.
+	TierSignalDeclared = "declared-unverified"
 )
 
 // Entry is one parsed /models item (OpenAI list plus OpenRouter-style pricing).

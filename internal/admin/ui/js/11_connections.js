@@ -26,6 +26,26 @@ async function loadConnections(fresh) {
   finally { if (_connLoadPromise === pending) _connLoadPromise = null; }
 }
 
+let _connProviderStatePromise = null;
+
+// The OAuth tiles are the first place an operator sees "connected but no
+// models". Load the provider/sync projection once without forcing the whole
+// Providers page to re-render, then refresh only the tiles.
+async function loadConnectionProviderState() {
+  if (typeof _provCache === 'undefined') return;
+  if (Object.keys(_provCache || {}).length) return;
+  if (_connProviderStatePromise) return _connProviderStatePromise;
+  _connProviderStatePromise = Promise.all([
+    api('GET', '/providers'),
+    api('GET', '/providers/sync-status').catch(() => ({ data: {} })),
+  ]).then(([providers, sync]) => {
+    ((providers.data && providers.data.providers) || []).forEach(p => { if (p && p.id) _provCache[p.id] = p; });
+    _provSync = (sync.data && sync.data.providers) || {};
+    renderConnectionProviders();
+  }).catch(() => {}).finally(() => { _connProviderStatePromise = null; });
+  return _connProviderStatePromise;
+}
+
 async function loadConnectionSnapshot() {
   _connLoadFailed = false;
   _connLoadError = '';
@@ -50,6 +70,7 @@ async function loadConnectionSnapshot() {
   }
   renderConnectionProviders();
   renderConnectionsList();
+  loadConnectionProviderState();
   if (typeof renderCredentialSummary === 'function') renderCredentialSummary();
   // 导入弹窗的 Provider 下拉随连接列表刷新（流程 / 已有连接分组可能变化）
   const imp = _('connImportModal');
@@ -75,6 +96,40 @@ function flowIcon(provider) {
   const logo = _flowLogos[provider];
   if (!logo) return monogram;
   return '<img class="conn-tile-logo" src="' + escAttr(logo) + '" alt="" aria-hidden="true" onerror="this.parentElement.classList.add(\'logo-error\')">' + monogram;
+}
+
+// Connected credentials are not usable models by themselves. Derive the model
+// state from the provider record and its persisted recheck state already loaded
+// for the Providers page; on pages without that data, fall back to token state.
+function providerForConnectedFlow(flow, list) {
+  if (typeof _provCache === 'undefined') return null;
+  const entries = Object.values(_provCache || {});
+  if (!entries.length) return null;
+  const ids = (list || []).filter(c => c.status === 'active').map(c => c.id);
+  const byConnection = entries.find(p => (p.connectionIds || []).some(id => ids.includes(id)) || ids.includes(p.connectionId));
+  if (byConnection) return byConnection;
+  const presets = typeof _presetList === 'undefined' ? [] : (_presetList || []);
+  const preset = presets.find(p => p.authFlow === flow);
+  if (!preset) return null;
+  const want = String(preset.baseURL || '').replace(/\/+$/, '').toLowerCase();
+  return entries.find(p => String(p.baseURL || '').replace(/\/+$/, '').toLowerCase() === want) || null;
+}
+
+function connectionModelState(flow, list) {
+  const provider = providerForConnectedFlow(flow, list);
+  if (!provider) return null;
+  if (provider.enabled === false) return { text: t('Provider 已停用'), tone: 'warn', provider: provider };
+  const st = (typeof _provSync === 'undefined' ? {} : _provSync)[provider.id] || {};
+  if (st.lastError) return { text: t(st.lastCheckedMs ? '发现失败，沿用上次结果' : '发现失败'), tone: 'warn', provider: provider };
+  if (st.newQueued) return { text: st.newQueued + t(' 个模型待审批'), tone: 'warn', provider: provider };
+  if (!(provider.modelIds || []).length) return { text: t('模型未发现'), tone: 'warn', provider: provider };
+  let count = provider.modelIds.length;
+  if (typeof _globalData !== 'undefined' && _globalData && _globalData.offerings) {
+    count = _globalData.offerings.filter(o => String(o.providerId) === String(provider.id) && !o.disabled && !o.delisted).length;
+    if (!count) return { text: t('模型未启用'), tone: 'warn', provider: provider };
+  }
+  if (st.declaredCatalog) return { text: t('声明模型（未验证）') + ' · ' + count, tone: 'warn', provider: provider };
+  return { text: t('已就绪') + ' · ' + count + t(' 个模型'), tone: 'ok', provider: provider };
 }
 
 function renderConnectionProviders() {
@@ -107,19 +162,31 @@ function renderConnectionProviders() {
       if (reauth) state += ' · <span class="warn-txt">' + reauth + ' ' + t('需重新登录') + '</span>';
       state += '</span>';
     }
+    const modelState = has ? connectionModelState(p, list) : null;
+    const providerKnown = typeof _provCache !== 'undefined' && Object.keys(_provCache || {}).length > 0;
+    const shownState = modelState || (has && providerKnown ? { text: t('模型未发现'), tone: 'warn' } : null);
+    const manage = modelState && modelState.provider
+      ? '<button class="btn btn-sm" onclick="editProvider(' + jsArg(modelState.provider.id) + ')">' + t('管理模型') + '</button>'
+      : (has && providerKnown
+        ? '<button class="btn btn-sm" onclick="openProviderSetup(\'oauth\',' + jsArg(p) + ')">' + t('配置 Provider') + '</button>'
+        : '');
     const action = '<button class="btn btn-sm' + (has ? '' : ' btn-primary') + '" onclick="openProviderSetup(\'oauth\',\'' + escAttr(p) + '\')">' +
       t(has ? '添加账号' : '连接') + '</button>';
+    const modelLine = shownState
+      ? '<div class="conn-tile-sub ' + (shownState.tone === 'warn' ? 'warn-txt' : '') + '">' + esc(shownState.text) + '</div>'
+      : '';
     return '<div class="conn-provider-tile' + (has ? ' connected' : '') + '">' +
       '<div class="conn-tile-main">' +
         '<div class="conn-tile-icon">' + flowIcon(p) + '</div>' +
         '<div class="conn-tile-body">' +
           '<div class="conn-tile-name">' + esc(flowLabel(p)) + '</div>' +
           '<div class="conn-tile-sub mono">' + esc(p) + '</div>' +
+          modelLine +
         '</div>' + state +
       '</div>' +
       '<div class="conn-tile-foot">' +
         '<span class="conn-tile-meta">' + (has ? list.length + ' ' + t('个连接') : t('设备码登录')) + '</span>' +
-        '<div class="conn-tile-actions">' + action + '</div>' +
+        '<div class="conn-tile-actions">' + manage + action + '</div>' +
       '</div>' +
     '</div>';
   };
@@ -296,6 +363,7 @@ async function pollDeviceLogin() {
       closeDeviceLogin();
       await loadConnections(true);
       if (typeof providerSetupLoginComplete === 'function') await providerSetupLoginComplete(r.connection, sessionId, setupContext);
+      if (!setupContext) toast(t('账号已连接。请创建并绑定 Provider，然后发现并批准模型。'), 'info');
     } else {
       _('connLoginStatus').innerHTML = renderTestResultHTML(false, r.error || t('登录失败'));
     }
@@ -739,7 +807,9 @@ async function testConnection(id, cell) {
   try {
     const d = await api('POST', '/connections/test', { id });
     const r = d.data || {};
-    if (out) out.innerHTML = renderTestResultHTML(r.ok, r.ok ? (t('可用') + ' · HTTP ' + r.status) : (r.error || t('失败')));
+    if (out) out.innerHTML = r.unsupported
+      ? '<span class="hint-mut">' + esc(t('自动检测不可用，请使用「测试模型」验证')) + '</span>'
+      : renderTestResultHTML(r.ok, r.ok ? (t('可用') + ' · HTTP ' + r.status) : (r.error || t('失败')));
     loadConnections(true);
   } catch (e) {
     if (out) out.innerHTML = renderTestResultHTML(false, friendlyTestError(e));

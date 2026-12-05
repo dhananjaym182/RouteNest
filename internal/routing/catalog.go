@@ -7,6 +7,7 @@ import (
 
 	"routenest/internal/dispatch"
 	"routenest/internal/domain"
+	"routenest/internal/modelcatalog"
 	"routenest/internal/models"
 	"routenest/internal/providers"
 	"routenest/internal/zen"
@@ -131,6 +132,9 @@ func BuildModelsList(onlyFree bool) []map[string]any {
 		}
 		if len(m.OutputModalities) > 0 {
 			entry["output_modalities"] = m.OutputModalities
+		}
+		if m.TierSignal == modelcatalog.TierSignalDeclared {
+			entry["verification"] = "declared"
 		}
 		seen[m.ID] = len(list)
 		list = append(list, entry)

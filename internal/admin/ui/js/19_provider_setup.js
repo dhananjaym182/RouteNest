@@ -263,13 +263,30 @@ function setupProviderInstance(id) {
 
 function prepareProviderLogin(preset) {
   _providerSetupAuthContext = { flow: preset.authFlow || '', sessionId: null };
+  const flow = preset.authFlow || '';
+  const existing = (_connList || []).filter(connection => connection.provider === flow && connection.status === 'active');
   const box = _('providerAuthSetup');
   box.hidden = false;
-  box.innerHTML = '<strong>' + esc(t('连接登录账号')) + ' · ' + esc(preset.name || flowLabel(preset.authFlow)) + '</strong>' +
-    '<p id="providerAuthSetupStatus">' + esc(t('先登录或导入 Token，再确认模型并保存 Provider。')) + '</p>' +
-    '<div class="action-row">' + (_connFlows.includes(preset.authFlow)
-      ? '<button type="button" id="providerAuthLoginBtn" class="btn btn-sm btn-primary" onclick="startProviderLogin(' + globalJS(preset.authFlow) + ',this)">' + esc(t('登录账号')) + '</button>' : '') +
-    '<button type="button" class="btn btn-sm" onclick="importProviderSetupToken(' + globalJS(preset.authFlow || '') + ')">' + esc(t('导入 Token')) + '</button></div>';
+  box.innerHTML = '<strong>' + esc(t('连接登录账号')) + ' · ' + esc(preset.name || flowLabel(flow)) + '</strong>' +
+    '<p id="providerAuthSetupStatus">' + esc(existing.length
+      ? t('检测到该服务已有账号。可读取现有账号的模型，或登录/导入另一个账号。')
+      : t('先登录或导入 Token，再确认模型并保存 Provider。')) + '</p>' +
+    '<div class="action-row">' +
+    (existing.length ? '<button type="button" class="btn btn-sm btn-primary" onclick="useExistingProviderConnections(' + globalJS(flow) + ')">' + esc(t('读取已连接账号模型')) + '</button>' : '') +
+    (_connFlows.includes(flow)
+      ? '<button type="button" id="providerAuthLoginBtn" class="btn btn-sm' + (existing.length ? '' : ' btn-primary') + '" onclick="startProviderLogin(' + globalJS(flow) + ',this)">' + esc(t(existing.length ? '添加账号' : '登录账号')) + '</button>' : '') +
+    '<button type="button" class="btn btn-sm" onclick="importProviderSetupToken(' + globalJS(flow) + ')">' + esc(t('导入 Token')) + '</button></div>';
+}
+
+function useExistingProviderConnections(flow) {
+  const ids = (_connList || []).filter(connection => connection.provider === flow && connection.status === 'active').map(connection => connection.id);
+  if (!ids.length) return;
+  initConnPick(ids);
+  renderConnPick();
+  refreshSaveBar();
+  const status = _('providerAuthSetupStatus');
+  if (status) status.textContent = t('已选择该服务现有账号。请读取模型并保存 Provider，或添加另一个账号。');
+  fetchProviderModels(_('provFetchModelsBtn'));
 }
 
 function providerSetupLoginStarted(flow, sessionId, expectedContext) {
@@ -287,6 +304,15 @@ async function providerSetupLoginComplete(connection, sessionId, expectedContext
   if (status) status.textContent = t('账号已连接并选中。正在读取此账号可用的模型…');
   const fetchButton = _('provFetchModelsBtn');
   if (fetchButton && typeof fetchProviderModels === 'function') await fetchProviderModels(fetchButton);
+  if (!status) return;
+  const picker = _('provPickerModal');
+  if (picker && picker.style.display === 'flex') {
+    status.textContent = _provPickerDeclared
+      ? t('账号已连接。该上游只提供静态模型声明；请确认所选模型后保存 Provider。')
+      : t('账号已连接，模型已读取；请选择模型并保存 Provider。');
+  } else {
+    status.textContent = t('账号已连接，但自动发现模型失败。可重试，或保存后手动添加模型。');
+  }
 }
 
 async function importProviderSetupToken(flow) {

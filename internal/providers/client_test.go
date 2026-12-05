@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"routenest/internal/connections"
 	"routenest/internal/domain"
 	"routenest/internal/provideradapters"
 	"routenest/internal/providerstate"
@@ -226,5 +227,31 @@ func TestCallAPIKeepsProviderAttribution(t *testing.T) {
 	response.Body.Close()
 	if !attempted || name != "Attributed" || params[ProviderIDParam] != "attributed" {
 		t.Fatalf("attempted=%v name=%q providerID=%v", attempted, name, params[ProviderIDParam])
+	}
+}
+
+func TestCallForwardsOAuthClientIdentityHeaders(t *testing.T) {
+	invoker := &recordingInvoker{responses: []*http.Response{adapterResponse(http.StatusOK, `{}`)}}
+	publishAdapterRegistry(t,
+		provideradapters.Bundle{ID: "openaicompat", Invoker: invoker},
+		provideradapters.Bundle{ID: "qoder", Invoker: &recordingInvoker{}},
+	)
+	conn := connections.UpsertConnection(&connections.Connection{
+		Provider: "kimi-coding", AccessToken: "token", Status: "active",
+		ProviderSpecificData: map[string]string{"deviceId": "device-1"},
+	})
+	t.Cleanup(func() { connections.RemoveConnection(conn.ID) })
+	response, err := Call(&CustomProvider{
+		ID: "kimi-call", Name: "Kimi", BaseURL: "https://api.kimi.com/coding/v1", ConnectionID: conn.ID,
+	}, map[string]any{"model": "k3", "messages": []any{}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if len(invoker.inputs) != 1 {
+		t.Fatalf("invocations = %d", len(invoker.inputs))
+	}
+	if got := invoker.inputs[0].Credential.Headers["X-Msh-Device-Id"]; got != "device-1" {
+		t.Fatalf("device header = %q, headers=%v", got, invoker.inputs[0].Credential.Headers)
 	}
 }

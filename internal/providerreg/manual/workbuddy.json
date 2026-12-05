@@ -12,5 +12,6 @@
     "minimax-m3"
   ],
   "authFlow": "workbuddy",
-  "logo": "/admin/assets/providers/workbuddy.png"
+  "logo": "/admin/assets/providers/workbuddy.png",
+  "adapter": "codebuddy"
 }

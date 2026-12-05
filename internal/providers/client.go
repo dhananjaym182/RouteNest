@@ -105,9 +105,9 @@ func call(p *CustomProvider, params map[string]any, stream bool, options callOpt
 			} else {
 				token = conn.AccessToken
 			}
-			if hasSpec && spec.OrgHeader != "" {
-				if oid := conn.ProviderSpecificData["orgId"]; oid != "" {
-					extra[spec.OrgHeader] = oid
+			if hasSpec {
+				for key, value := range connections.ProviderRequestHeaders(conn, spec) {
+					extra[key] = value
 				}
 			}
 			metadata := make(map[string]string, len(conn.ProviderSpecificData))

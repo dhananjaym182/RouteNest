@@ -8,12 +8,123 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
 	"routenest/internal/platform"
 )
+
+const appVersion = "1.0.0"
+
+// DeviceVars builds the identity placeholders shared by auth, catalogue and
+// inference headers. Empty values are omitted by ExpandHeaders.
+func DeviceVars(deviceID string) map[string]string {
+	name, err := os.Hostname()
+	if err != nil || name == "" {
+		name = "unknown"
+	}
+	return map[string]string{
+		"$deviceId":    deviceID,
+		"$appVersion":  appVersion,
+		"$deviceName":  name,
+		"$deviceModel": runtime.GOOS + " " + runtime.GOARCH,
+	}
+}
+
+// ExpandHeaders resolves the supported $placeholders and generates fresh
+// request/conversation ids. Unknown placeholders are left untouched.
+func ExpandHeaders(template map[string]string, extra map[string]string) map[string]string {
+	if len(template) == 0 {
+		return nil
+	}
+	requestID, _ := NewUUIDv4()
+	conversationID, _ := NewUUIDv4()
+	vars := map[string]string{
+		"$requestId":      requestID,
+		"$conversationId": conversationID,
+	}
+	for k, v := range extra {
+		vars[k] = v
+	}
+	out := make(map[string]string, len(template))
+	for key, value := range template {
+		for name, replacement := range vars {
+			value = strings.ReplaceAll(value, name, replacement)
+		}
+		if strings.TrimSpace(value) != "" {
+			out[key] = value
+		}
+	}
+	return out
+}
+
+// TokenIdentity reads the unverified subject and email claims from a JWT-shaped
+// access token. It is used only to deduplicate re-login attempts, never to
+// authenticate the token.
+func TokenIdentity(token string) (subject, email string) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return "", ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return "", ""
+	}
+	var claims map[string]any
+	if json.Unmarshal(raw, &claims) != nil {
+		return "", ""
+	}
+	for _, key := range []string{"sub", "user_id", "userId", "uid", "account_id"} {
+		if value, ok := claims[key].(string); ok && value != "" {
+			subject = value
+			break
+		}
+	}
+	for _, key := range []string{"email", "preferred_username"} {
+		if value, ok := claims[key].(string); ok && strings.Contains(value, "@") {
+			email = value
+			break
+		}
+	}
+	return subject, email
+}
+
+// RequestHeaderVars builds the substitutions for provider catalogue/inference
+// headers. The caller may add fields such as $machineId.
+func RequestHeaderVars(spec Spec, deviceID string, metadata map[string]string) map[string]string {
+	vars := DeviceVars(deviceID)
+	vars["$userAgent"] = spec.UserAgent
+	if host := ""; spec.StateURL != "" {
+		if u, err := url.Parse(spec.StateURL); err == nil {
+			host = u.Host
+		}
+		vars["$host"] = host
+	}
+	for key, value := range metadata {
+		if key == "machineId" {
+			vars["$machineId"] = value
+		}
+		if key == "deviceId" && deviceID == "" {
+			vars["$deviceId"] = value
+		}
+	}
+	return vars
+}
+
+func authHeaderVars(spec Spec, deviceID, refreshToken string) map[string]string {
+	vars := RequestHeaderVars(spec, deviceID, nil)
+	vars["$refreshToken"] = refreshToken
+	return vars
+}
+
+func applyHeaderMap(dst http.Header, template map[string]string, vars map[string]string) {
+	for key, value := range ExpandHeaders(template, vars) {
+		dst.Set(key, value)
+	}
+}
 
 // JSONPathString resolves a dotted path (with numeric array indexes) in a
 // decoded JSON object, returning "" when the path is missing or not a string.

@@ -65,13 +65,17 @@ function provDetailSectionsHTML(p) {
   const totalModes = (p.modelIds || []).length;
   const delistedSet = {};
   ((_provDelisted && _provDelisted[p.id]) || []).forEach(r => { delistedSet[r.id] = true; });
+  const declaredSet = {};
+  Object.entries(st.offerings || {}).forEach(([id, offering]) => {
+    if (offering && offering.tierSignal === 'declared-unverified') declaredSet[id] = true;
+  });
   const models = '<div class="model-chips model-chips-all">' +
       (p.modelIds || []).map(m => delistedSet[m]
         ? '<span class="model-tag chip-clip delisted-chip" title="' + escAttr(t('已从上游官方列表移除，实测可能仍可用；同步只标记不删除，上游报模型不存在时自动清理')) + '">' +
             esc(m) + ' <span class="delisted-badge">' + t('已下架') + '</span>' +
             '<a href="javascript:void(0)" class="delist-inline-x" onclick="removeProvDelistedModel(\'' + escAttrJS(p.id) + '\',\'' + escAttrJS(m) + '\')" title="' + escAttr(t('移除')) + '" aria-label="' + escAttr(t('移除') + ' ' + m) + '">' + uiIcon('close') + '</a>' +
           '</span>'
-        : '<span class="model-tag chip-clip" title="' + escAttr(m) + '">' + esc(m) + '</span>').join('') +
+        : '<span class="model-tag chip-clip" title="' + escAttr(m) + '">' + esc(m) + (declaredSet[m] ? ' <span class="delisted-badge">' + t('声明（未验证）') + '</span>' : '') + '</span>').join('') +
     '</div>' +
     '<div class="detail-meta">' +
       '<span class="hint-xs">' + totalModes + t(' 个模型') + '</span>' +
@@ -105,6 +109,7 @@ function provDetailSectionsHTML(p) {
   const sync =
     '<div class="detail-meta">' +
       '<span class="hint-xs">' + t('最近检测') + '</span> ' + (st.lastCheckedMs ? '<span class="hint-sm">' + fmtAgo(st.lastCheckedMs) + '</span>' : '<span class="hint-sm">' + t('未检测') + '</span>') +
+      (st.declaredCatalog ? ' <span class="pending-pill" title="' + escAttr(t('该上游未提供可验证的模型目录')) + '">' + t('声明模型（未验证）') + '</span>' : '') +
       (st.newQueued ? ' <span class="pending-pill"><span class="pp-num mono">' + st.newQueued + '</span>' + t('待同步模型') + '</span>' : '') +
       (st.delistedMarked ? ' <span class="pending-pill"><span class="pp-num mono">' + st.delistedMarked + '</span>' + t('已下架') + '</span>' : '') +
     '</div>' +

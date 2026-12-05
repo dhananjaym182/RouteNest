@@ -71,10 +71,8 @@ func providerCredential(connection *connections.Connection) provideradapters.Cre
 	headers := map[string]string{}
 	if spec, ok := connections.ProviderDeviceFlows[connection.Provider]; ok {
 		token = connections.ConnectionBearer(connection, spec)
-		if spec.OrgHeader != "" {
-			if orgID := connection.ProviderSpecificData["orgId"]; orgID != "" {
-				headers[spec.OrgHeader] = orgID
-			}
+		for key, value := range connections.ProviderRequestHeaders(connection, spec) {
+			headers[key] = value
 		}
 	}
 	metadata := make(map[string]string, len(connection.ProviderSpecificData))

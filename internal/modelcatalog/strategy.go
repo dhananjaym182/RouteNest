@@ -37,6 +37,8 @@ var strategies = map[string]Strategy{
 		Note: "OpenAI-compatible list; fixtures cover data and models envelopes"},
 	"openai": {Type: "openai", Status: StatusVerified,
 		Note: "OpenAI-compatible list; fixtures cover data and models envelopes"},
+	"github": {Type: "github", Status: StatusVerified,
+		Note: "Copilot /models: keeps chat models the account policy enables; Claude/Responses-only variants are excluded until their protocol adapters exist"},
 	"bynara": {Type: "bynara", Status: StatusVerified,
 		Note: "captured /v1/models payload parses; context_window and capability flags are not read"},
 	"hcnsec": {Type: "hcnsec", Status: StatusGeneric,

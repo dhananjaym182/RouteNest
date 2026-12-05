@@ -158,6 +158,7 @@ provider-a:model-x
 == .routenest-providers-sync.json
 provider-a
 provider-a.batchId
+provider-a.declaredCatalog
 provider-a.delistedMarked
 provider-a.delistedModels
 provider-a.lastCheckedMs
