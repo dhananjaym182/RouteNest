@@ -57,6 +57,7 @@
 /admin/api/connections/test	POST	routes.go	wrap=security[credential.write,csrf=session]	handler=registry
 /admin/api/credentials	GET	routes.go	wrap=security[credential.write,csrf=safe]	handler=registry
 /admin/api/dashboard/overview	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
+/admin/api/diagnostics	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
 /admin/api/egress-profiles	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
 /admin/api/keys	GET	routes.go	wrap=security[credential.write,csrf=safe]	handler=registry
 /admin/api/keys/delete	POST	routes.go	wrap=security[credential.write+dangerous.execute,csrf=session]	handler=registry
@@ -104,6 +105,7 @@
 /admin/api/request-logs/clear	POST	routes.go	wrap=security[security.write+dangerous.execute,csrf=session]	handler=registry
 /admin/api/routenest/config	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
 /admin/api/routenest/config/update	POST	routes.go	wrap=security[provider.write,csrf=session]	handler=registry
+/admin/api/routing/preview	POST	routes.go	wrap=security[admin.view,csrf=session]	handler=registry
 /admin/api/sso/import	POST	routes.go	wrap=security[credential.write,csrf=session]	handler=registry
 /admin/api/stats	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
 /admin/api/version-check	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry

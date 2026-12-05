@@ -27,6 +27,8 @@ adminPasswordHash
 adminPasswordSalt
 currentIdx
 defaultModel
+keyNames
+keyNames.fixture-key
 keys
 listenHost
 modelCatalogInitialized

@@ -109,6 +109,8 @@ var routeMethods = map[string]string{
 	"/admin/api/connections/login/status":        "GET",
 	"/admin/api/connections/test":                "POST",
 	"/admin/api/dashboard/overview":              "GET",
+	"/admin/api/diagnostics":                     "GET",
+	"/admin/api/routing/preview":                 "POST",
 	"/admin/api/onboarding/status":               "GET",
 	"/admin/api/keys":                            "GET",
 	"/admin/api/keys/delete":                     "POST",
@@ -333,6 +335,7 @@ var probeRoutes = []string{
 var unprobedGETRoutes = map[string]string{
 	"/admin/api/connections/login/status": "requires a live login session id",
 	"/admin/api/dashboard/overview":       "covered by internal/admin dashboard tests; reads mutable counters",
+	"/admin/api/diagnostics":              "covered by internal/admin diagnostics tests; aggregates mutable runtime evidence",
 	"/admin/api/onboarding/status":        "covered by onboarding status tests; reads mutable provider and request state",
 	"/admin/api/models/import/batch":      "requires a staged import id",
 	"/admin/api/models/import/pending":    "returns staged import state",
