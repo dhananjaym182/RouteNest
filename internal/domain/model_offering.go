@@ -43,3 +43,88 @@ func (offering ModelOffering) FreeOnlyDecision() FreeOnlyDecision {
 func (offering ModelOffering) FreeOnlyEligible() bool {
 	return offering.FreeOnlyDecision().Eligible
 }
+
+// CapabilityEvidenceClass records where a capability value came from. A value
+// present in a registry or discovery response is not automatically verified.
+type CapabilityEvidenceClass string
+
+const (
+	CapabilityEvidenceVerified CapabilityEvidenceClass = "verified"
+	CapabilityEvidenceDeclared CapabilityEvidenceClass = "declared"
+	CapabilityEvidenceManual   CapabilityEvidenceClass = "manual"
+	CapabilityEvidenceUnknown  CapabilityEvidenceClass = "unknown"
+)
+
+// CapabilityFact is one read-only capability value and its provenance. EvidenceAt
+// is Unix seconds and is populated only where the source actually records a time.
+type CapabilityFact struct {
+	Values     []string                `json:"values,omitempty"`
+	Value      string                  `json:"value,omitempty"`
+	Limit      int                     `json:"limit,omitempty"`
+	Evidence   CapabilityEvidenceClass `json:"evidence"`
+	EvidenceAt int64                   `json:"evidenceAt,omitempty"`
+}
+
+// ModelCapabilityEvidence is the administrative evidence projection for one
+// provider-scoped model offering. It does not alter routing or free-only policy.
+type ModelCapabilityEvidence struct {
+	InputModalities  CapabilityFact `json:"inputModalities"`
+	OutputModalities CapabilityFact `json:"outputModalities"`
+	ThinkingLevels   CapabilityFact `json:"thinkingLevels"`
+	ContextLimit     CapabilityFact `json:"contextLimit"`
+	OutputLimit      CapabilityFact `json:"outputLimit"`
+	ToolUse          CapabilityFact `json:"toolUse"`
+	Access           CapabilityFact `json:"access"`
+}
+
+// CapabilityEvidence classifies existing metadata conservatively:
+//   - modality and thinking values are Manual because only an administrator can
+//     set them; upstream discovery currently does not provide them;
+//   - context/output limits are Manual when locked by an administrator,
+//     otherwise Declared (registry/seed/default metadata, not runtime proof);
+//   - access is Verified only with an explicit allowance verification signal,
+//     Manual for an administrator-set tier, Declared for detected tier signals,
+//     and Unknown otherwise. Tool-use support has no reliable source, so it stays
+//     Unknown rather than being guessed.
+func (offering ModelOffering) CapabilityEvidence() ModelCapabilityEvidence {
+	manualValues := func(values []string) CapabilityFact {
+		if len(values) == 0 {
+			return CapabilityFact{Evidence: CapabilityEvidenceUnknown}
+		}
+		return CapabilityFact{Values: append([]string(nil), values...), Evidence: CapabilityEvidenceManual}
+	}
+	limit := func(value int) CapabilityFact {
+		if value <= 0 {
+			return CapabilityFact{Evidence: CapabilityEvidenceUnknown}
+		}
+		evidence := CapabilityEvidenceDeclared
+		if offering.MetaLocked {
+			evidence = CapabilityEvidenceManual
+		}
+		return CapabilityFact{Limit: value, Evidence: evidence}
+	}
+	access := CapabilityFact{Evidence: CapabilityEvidenceUnknown}
+	if offering.Access != "" && offering.Access != AccessUnknown {
+		access.Value = string(offering.Access)
+		switch {
+		case offering.TierSignal == "manual":
+			access.Evidence = CapabilityEvidenceManual
+		case offering.AllowanceVerified:
+			access.Evidence = CapabilityEvidenceVerified
+		case offering.TierSignal != "":
+			access.Evidence = CapabilityEvidenceDeclared
+		}
+		if access.Evidence != CapabilityEvidenceUnknown && offering.TierDecidedAt > 0 {
+			access.EvidenceAt = offering.TierDecidedAt
+		}
+	}
+	return ModelCapabilityEvidence{
+		InputModalities:  manualValues(offering.InputModalities),
+		OutputModalities: manualValues(offering.OutputModalities),
+		ThinkingLevels:   manualValues(offering.ThinkingLevels),
+		ContextLimit:     limit(offering.Context),
+		OutputLimit:      limit(offering.Output),
+		ToolUse:          CapabilityFact{Evidence: CapabilityEvidenceUnknown},
+		Access:           access,
+	}
+}

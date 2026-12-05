@@ -72,6 +72,15 @@ func TestProviderHealthSnapshot(t *testing.T) {
 	if a.Samples != 3 || a.Rate < 0.66 || a.Rate > 0.67 {
 		t.Fatalf("provA samples/rate = %d/%v", a.Samples, a.Rate)
 	}
+	if a.Successes != 2 || a.Failures != 1 || a.LatencySamples != 2 {
+		t.Fatalf("provA success/failure/latency samples = %d/%d/%d", a.Successes, a.Failures, a.LatencySamples)
+	}
+	if a.P50LatencyMs != 100 || a.P95LatencyMs != 100 || a.AvgLatencyMs != 100 {
+		t.Fatalf("provA latency stats = p50 %v p95 %v avg %v", a.P50LatencyMs, a.P95LatencyMs, a.AvgLatencyMs)
+	}
+	if a.LatencyEvidence != ProviderLatencyEvidenceLimited || a.LastSampleAt == "" || a.LastFailureAt == "" {
+		t.Fatalf("provA evidence = %q last=%q failure=%q", a.LatencyEvidence, a.LastSampleAt, a.LastFailureAt)
+	}
 	if len(a.Recent) != 3 || a.Recent[0] != 0 || a.Recent[2] != 1 {
 		t.Fatalf("provA recent = %v (want ascending: oldest=failed first, newest=success last)", a.Recent)
 	}

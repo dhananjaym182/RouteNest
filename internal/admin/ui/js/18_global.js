@@ -44,6 +44,11 @@ const _globalCapabilities = [
 ];
 const _globalCapabilityStates = { supported: '支持', unsupported: '不支持', unknown: '未知' };
 const _globalAccess = { free: '免费', free_tier: '免费额度', subscription: '订阅', paid_api: '付费 API', trial: '试用', unknown: '未知' };
+const _globalEvidenceStates = { verified: '已验证', declared: '已声明', manual: '手动设置', unknown: '未知' };
+const _globalCapabilityEvidenceFields = [
+  ['inputModalities', '输入模态'], ['outputModalities', '输出模态'], ['thinkingLevels', '推理等级'],
+  ['contextLimit', '上下文上限'], ['outputLimit', '输出上限'], ['access', '访问类别'],
+];
 const _globalCredentialKinds = { api_key: 'API 密钥', oauth_account: 'OAuth 账号', refresh_token: '刷新令牌', imported_token: '导入令牌', session: '会话', public: '公共身份' };
 const _globalStatuses = { active: '活跃', expired: '已过期', cooldown: '冷却', disabled: '已停用' };
 const _globalObservations = { rate_limited: '限流', quota_exhausted: '配额耗尽', quota_reset: '配额恢复', auth_expired: '认证过期', model_gone: '模型下架', transient_failure: '瞬时故障', recovered: '已恢复' };
@@ -370,6 +375,24 @@ function accessTone(access) {
   return 'warning';
 }
 
+function globalCapabilityEvidenceHTML(evidence) {
+  if (!evidence || typeof evidence !== 'object') return '<span class="hint-xs">' + esc(t('无能力证据')) + '</span>';
+  const rows = _globalCapabilityEvidenceFields.map(([key, label]) => {
+    const fact = evidence[key];
+    if (!fact || typeof fact !== 'object') return '';
+    let value = fact.value || '';
+    if (Array.isArray(fact.values) && fact.values.length) value = fact.values.join(', ');
+    else if (fact.limit) value = formatNumber(fact.limit);
+    if (key === 'access' && fact.value) value = t(_globalAccess[fact.value] || fact.value);
+    const state = _globalEvidenceStates[fact.evidence] ? fact.evidence : 'unknown';
+    const at = Number(fact.evidenceAt) > 0 ? globalDate(new Date(Number(fact.evidenceAt) * 1000).toISOString()) : '';
+    return '<div class="capability-evidence-row"><span>' + esc(t(label)) + '</span><strong>' + esc(value || t('未知')) + '</strong>' +
+      globalBadge(_globalEvidenceStates[state], state === 'verified' ? 'positive' : (state === 'unknown' ? 'unknown' : 'neutral')) +
+      (at ? '<small>' + esc(t('证据时间') + ' ' + at) + '</small>' : '') + '</div>';
+  }).join('');
+  return rows ? '<div class="capability-evidence-list">' + rows + '</div>' : '<span class="hint-xs">' + esc(t('无能力证据')) + '</span>';
+}
+
 function renderGlobalOfferings(data) {
   const el = _('globalOfferings');
   if (!el) return;
@@ -392,7 +415,7 @@ function renderGlobalOfferings(data) {
     : '';
   // 展开后按页渲染；表格区域可聚焦滚动，表头固定
   el.innerHTML = previewNote + '<div class="offerings-table-wrap" tabindex="0" role="region" aria-label="' + escAttr(t('Provider 模型授权')) + '"><table class="offerings-table"><thead><tr>' +
-    '<th>' + esc(t('客户端模型名')) + '</th><th>Provider</th><th>' + esc(t('上游模型')) + '</th><th>' + esc(t('访问类别')) + '</th><th>' + esc(t('授权')) + '</th><th>' + esc(t('上下文')) + '</th><th>' + esc(t('状态')) + '</th></tr></thead><tbody>' + shown.map(o => {
+    '<th>' + esc(t('客户端模型名')) + '</th><th>Provider</th><th>' + esc(t('上游模型')) + '</th><th>' + esc(t('访问类别')) + '</th><th>' + esc(t('授权')) + '</th><th>' + esc(t('上下文')) + '</th><th>' + esc(t('状态')) + '</th><th>' + esc(t('能力证据')) + '</th></tr></thead><tbody>' + shown.map(o => {
     const signal = o.tierSignal ? (_tierSignals[o.tierSignal] || o.tierSignal) : '';
     const rawStatus = o.status || 'active';
     const state = o.disabled ? '已停用' : (o.delisted ? '已下架' : (_globalStatuses[rawStatus] || rawStatus));
@@ -402,7 +425,8 @@ function renderGlobalOfferings(data) {
       '<td title="' + escAttr(o.upstreamModelId || o.modelId) + '">' + esc(o.upstreamModelId || o.modelId) + '</td>' +
       '<td>' + globalBadge(_globalAccess[o.access] || '未知', accessTone(o.access || 'unknown')) + (signal ? '<div class="hint-xs mt-4">' + esc(t(signal)) + '</div>' : '') + '</td>' +
       '<td>' + globalBadge(o.allowanceVerified ? '授权已验证' : '授权未验证', o.allowanceVerified ? 'positive' : 'unknown') + '</td>' +
-      '<td>' + (o.context ? formatNumber(o.context) : '—') + '</td><td class="offering-status-cell">' + globalBadge(state, stateTone) + '</td></tr>';
+      '<td>' + (o.context ? formatNumber(o.context) : '—') + '</td><td class="offering-status-cell">' + globalBadge(state, stateTone) + '</td>' +
+      '<td class="offering-capability-cell"><details class="offering-capabilities"><summary>' + esc(t('能力证据')) + '</summary>' + globalCapabilityEvidenceHTML(o.capabilityEvidence) + '</details></td></tr>';
   }).join('') + '</tbody></table></div>' +
     (hiddenCount && _globalOfferingsExpanded
       ? '<div class="offerings-more"><span class="hint-xs">' + esc(t('已显示')) + ' ' + shown.length + ' / ' + offerings.length + '</span>' +
@@ -701,6 +725,7 @@ function renderGlobalHealth(data) {
   if (kind) kind.value = _globalHealthKind;
   renderGlobalHealthSummary(data);
   renderGlobalState(data);
+  renderGlobalHealthPerformance(data);
   renderGlobalHealthCredentials(data);
   renderGlobalHealthRuntime(data);
   renderGlobalHealthStatus();
@@ -746,6 +771,8 @@ async function loadGlobalHealth() {
     if (summary) summary.innerHTML = ['已启用 Providers', '观察涉及 Provider', '有效冷却', '需关注凭据'].map(label => '<div class="health-stat"><span>' + esc(t(label)) + '</span><strong class="health-stat-unknown">' + esc(t('加载中…')) + '</strong></div>').join('');
     const state = _('globalState');
     if (state) state.innerHTML = globalSkeleton();
+    const performance = _('globalHealthPerformance');
+    if (performance) performance.innerHTML = globalSkeleton();
   }
   try {
     const canReadCredentials = typeof adminHasPermission !== 'function' || adminHasPermission('credential.write');
@@ -755,6 +782,7 @@ async function loadGlobalHealth() {
     const nextData = {
       instances: globalHealthResponseList(instances, 'instances'),
       state: globalHealthResponseList(state, 'observations'),
+      providerPerformance: globalHealthPerformanceList(state),
       runtimeState: globalHealthResponseRuntime(state),
       credentials: credentials.credentials,
       credentialsState: credentials.state,
@@ -767,7 +795,7 @@ async function loadGlobalHealth() {
     if (generation !== _globalHealthLoadGeneration) return;
     _globalHealthError = error.message;
     if (!_globalHealthData) {
-      ['globalHealthSummary', 'globalState', 'globalHealthRuntime', 'globalHealthObservationCount'].forEach(id => {
+      ['globalHealthSummary', 'globalState', 'globalHealthRuntime', 'globalHealthPerformance', 'globalHealthObservationCount'].forEach(id => {
         const el = _(id);
         if (el) el.innerHTML = '';
       });

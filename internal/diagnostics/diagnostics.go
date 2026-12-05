@@ -116,6 +116,18 @@ type RoutingPolicy struct {
 	SessionAffinity bool
 }
 
+// ProviderPerformance is the bounded, in-memory quality evidence supplied by the
+// provider quality ring. It is observational only and never changes routing.
+type ProviderPerformance struct {
+	ProviderID     string
+	TotalSamples   int
+	SuccessSamples int
+	LatencySamples int
+	P95LatencyMS   float64
+	LastSampleAt   time.Time
+	LastFailureAt  time.Time
+}
+
 // Input is a read-only capture assembled by the HTTP adapter. Errors are used
 // only to select an explicit unknown/unavailable diagnostic; they are never
 // copied into the response.
@@ -140,6 +152,7 @@ type Input struct {
 	PreviewErrCode      string
 	RequestLogs         []domain.RequestLog
 	RequestLogsErr      error
+	ProviderPerformance []ProviderPerformance
 	Routing             RoutingPolicy
 }
 
@@ -161,6 +174,7 @@ func Analyze(in Input) Result {
 	a.gateway()
 	a.clientAuthentication()
 	a.providers()
+	a.providerReliability()
 	a.offerings()
 	a.credentials()
 	a.routingPolicy()
@@ -305,6 +319,123 @@ func (a *analyzer) providers() {
 	}
 }
 
+func (a *analyzer) providerReliability() {
+	performance := make(map[string]ProviderPerformance, len(a.in.ProviderPerformance))
+	for _, item := range a.in.ProviderPerformance {
+		if item.ProviderID != "" {
+			performance[item.ProviderID] = item
+		}
+	}
+	state := EvidenceObserved
+	if a.in.Runtime.Stale || a.in.Runtime.Degraded || !a.in.Runtime.Ready {
+		state = EvidenceStale
+	}
+
+	// A documented screening rule: at least three recent outcomes and fewer than
+	// half successful is an elevated failure rate. It is evidence, not a routing
+	// exclusion, and never changes provider ordering.
+	failing := map[string]bool{}
+	for id, item := range performance {
+		if item.TotalSamples >= 3 && item.SuccessSamples*2 < item.TotalSamples {
+			failing[id] = true
+		}
+	}
+	if len(failing) > 0 {
+		a.add(Diagnostic{
+			Code: "providers_reliability_failure_rate", Severity: SeverityWarning, Component: ComponentProviders,
+			Title:         "Recent provider failure rate is elevated",
+			Message:       "One or more providers have at least three recent outcomes and fewer than half succeeded. This is observed quality evidence, not a routing exclusion.",
+			EvidenceState: state,
+			Evidence: map[string]string{
+				"providers": listText(sortedSet(failing)),
+				"rule":      "at least 3 outcomes and success rate below 50%",
+				"window":    "1h",
+			},
+			Action: "Review Provider Health and request logs, then check cooldowns, quotas and credentials.", Destination: DestinationProviders,
+		})
+	}
+
+	// Zero samples are explicitly unknown, never healthy.
+	insufficient := map[string]bool{}
+	for _, instance := range a.in.Instances {
+		if !instance.Enabled {
+			continue
+		}
+		id := string(instance.ID)
+		if performance[id].TotalSamples < 3 {
+			insufficient[id] = true
+		}
+	}
+	if len(insufficient) > 0 {
+		a.add(Diagnostic{
+			Code: "providers_reliability_samples_insufficient", Severity: SeverityInformation, Component: ComponentProviders,
+			Title:         "Reliability samples are insufficient",
+			Message:       "Some enabled providers have fewer than three recent outcomes. Their health is unknown rather than proven healthy.",
+			EvidenceState: EvidenceUnknown,
+			Evidence: map[string]string{
+				"providers":         listText(sortedSet(insufficient)),
+				"minimumSamples":    "3",
+				"measurementWindow": "1h",
+			},
+			Action: "Request the affected models or test the provider before treating its reliability as verified.", Destination: DestinationProviders,
+		})
+	}
+
+	stale := map[string]bool{}
+	for id, item := range performance {
+		if item.TotalSamples == 0 && !item.LastSampleAt.IsZero() {
+			stale[id] = true
+		}
+	}
+	if len(stale) > 0 {
+		a.add(Diagnostic{
+			Code: "providers_performance_stale", Severity: SeverityInformation, Component: ComponentProviders,
+			Title:         "Provider performance evidence is stale",
+			Message:       "Some providers have no outcome in the current one-hour window; the last observed activity is older than that window.",
+			EvidenceState: EvidenceStale, Evidence: map[string]string{"providers": listText(sortedSet(stale)), "window": "1h"},
+			Action: "Send a request before relying on these timing or success-rate observations.", Destination: DestinationProviders,
+		})
+	}
+
+	// Relative latency rule: only when at least three providers have five or more
+	// successful latency samples, compare each p95 with twice the cross-provider
+	// median p95. With too few comparable providers no "slow" claim is made.
+	comparable := make([]ProviderPerformance, 0, len(performance))
+	for _, item := range performance {
+		if item.LatencySamples >= 5 && item.P95LatencyMS > 0 {
+			comparable = append(comparable, item)
+		}
+	}
+	if len(comparable) >= 3 {
+		sort.Slice(comparable, func(i, j int) bool { return comparable[i].P95LatencyMS < comparable[j].P95LatencyMS })
+		median := comparable[len(comparable)/2].P95LatencyMS
+		threshold := median * 2
+		high := map[string]bool{}
+		for _, item := range comparable {
+			if item.P95LatencyMS > threshold {
+				high[item.ProviderID] = true
+			}
+		}
+		if len(high) > 0 {
+			a.add(Diagnostic{
+				Code: "providers_latency_high", Severity: SeverityInformation, Component: ComponentProviders,
+				Title:         "Some providers are slower than their peers",
+				Message:       "A provider's p95 successful-call latency exceeds twice the cross-provider median p95. This is informational only; RouteNest has no universal latency threshold and does not exclude routes for it.",
+				EvidenceState: state,
+				Evidence: map[string]string{
+					"providers":       listText(sortedSet(high)),
+					"comparison":      "p95 above 2x the cross-provider median p95",
+					"medianP95Ms":     fmt.Sprintf("%.0f", median),
+					"thresholdP95Ms":  fmt.Sprintf("%.0f", threshold),
+					"comparableCount": intText(len(comparable)),
+					"window":          "1h",
+				},
+				Action: "Compare the provider's recent timings with request logs before changing routing.", Destination: DestinationProviders,
+			})
+		}
+	}
+}
+
 func (a *analyzer) offerings() {
 	if a.in.OfferingsErr != nil {
 		a.add(Diagnostic{
@@ -369,6 +500,38 @@ func (a *analyzer) offerings() {
 				Action: "Review model and provider state if these offerings should be routable.", Destination: DestinationModels,
 			})
 		}
+	}
+	if active == 0 {
+		return
+	}
+	evidenceCounts := map[domain.CapabilityEvidenceClass]int{}
+	unverified := 0
+	for _, offering := range a.in.Offerings {
+		if !(offering.ProviderEnabled && !offering.Disabled && !offering.Delisted && (offering.Status == "" || offering.Status == "active")) {
+			continue
+		}
+		evidence := offering.CapabilityEvidence().Access.Evidence
+		evidenceCounts[evidence]++
+		if evidence != domain.CapabilityEvidenceVerified {
+			unverified++
+		}
+	}
+	if unverified > 0 {
+		a.add(Diagnostic{
+			Code: "offerings_capability_evidence_unverified", Severity: SeverityInformation, Component: ComponentModels,
+			Title:         "Some model capability evidence is unverified",
+			Message:       "Some active offerings have access/capability metadata that is declared, set manually or unknown. Only verified evidence should be treated as proven; unknown pricing or allowance is never treated as free.",
+			EvidenceState: EvidenceObserved,
+			Evidence: map[string]string{
+				"active":     intText(active),
+				"unverified": intText(unverified),
+				"verified":   intText(evidenceCounts[domain.CapabilityEvidenceVerified]),
+				"declared":   intText(evidenceCounts[domain.CapabilityEvidenceDeclared]),
+				"manual":     intText(evidenceCounts[domain.CapabilityEvidenceManual]),
+				"unknown":    intText(evidenceCounts[domain.CapabilityEvidenceUnknown]),
+			},
+			Action: "Review capability evidence on Models before relying on free-tier or modality claims.", Destination: DestinationModels,
+		})
 	}
 }
 

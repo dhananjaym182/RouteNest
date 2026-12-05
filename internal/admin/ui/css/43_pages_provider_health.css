@@ -131,3 +131,31 @@
   #tab-health .btn,#tab-health .text-action,#tab-health summary,#tab-health .health-filter select,#tab-health .health-filter input{min-height:40px;min-width:40px}
   #tab-health .health-evidence>summary{min-height:40px;padding:10px 0}
 }
+
+/* Provider performance: bounded process-local quality evidence. No sample is a
+   health claim; unavailable timings stay visually muted. */
+#tab-health .health-performance{margin-bottom:10px;overflow:hidden}
+#tab-health .health-performance-note{margin:0;padding:0 14px 12px;color:var(--text3);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+#tab-health .health-performance-wrap{overflow-x:auto;scrollbar-width:thin}
+#tab-health .health-performance-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#tab-health .health-performance-table{width:100%;min-width:900px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#tab-health .health-performance-table th,#tab-health .health-performance-table td{padding:9px 12px;text-align:left;font-size:12.5px;line-height:1.4;vertical-align:top}
+#tab-health .health-performance-table th{background:var(--surface2);font-size:12px;font-weight:600;white-space:nowrap}
+#tab-health .health-performance-table td{border-top:1px solid var(--border2);overflow-wrap:anywhere}
+#tab-health .health-performance-provider strong{display:block;font-size:13px;font-weight:600}
+#tab-health .health-performance-rate strong{font-size:13px}
+#tab-health .health-performance-evidence .system-badge{white-space:nowrap}
+#tab-health .health-performance-status .system-badge{white-space:nowrap}
+#tab-health .health-performance-table time{font-weight:600}
+@media (max-width:760px){
+  #tab-health .health-performance-table{min-width:0}
+  #tab-health .health-performance-table thead{display:none}
+  #tab-health .health-performance-table tbody{display:grid}
+  #tab-health .health-performance-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px;border-top:1px solid var(--border2)}
+  #tab-health .health-performance-table td{display:block;min-width:0;padding:0;border:0}
+  #tab-health .health-performance-provider{grid-column:1}
+  #tab-health .health-performance-status{grid-column:2;grid-row:1;text-align:right}
+  #tab-health .health-performance-table td[data-label]::before{content:attr(data-label);display:block;margin-bottom:2px;color:var(--text3);font-size:11.5px;font-weight:400}
+  #tab-health .health-performance-provider::before,#tab-health .health-performance-status::before{display:none!important}
+  #tab-health .health-performance-evidence,#tab-health .health-performance-activity{grid-column:1/-1}
+}

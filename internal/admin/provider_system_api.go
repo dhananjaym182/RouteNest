@@ -64,8 +64,9 @@ func handleProviderCredentials(w http.ResponseWriter, r *http.Request) {
 // upstream model identities remain unchanged.
 type modelOfferingView struct {
 	domain.ModelOffering
-	QualifiedID  string `json:"qualifiedId,omitempty"`
-	ProviderName string `json:"providerName,omitempty"`
+	QualifiedID        string                         `json:"qualifiedId,omitempty"`
+	ProviderName       string                         `json:"providerName,omitempty"`
+	CapabilityEvidence domain.ModelCapabilityEvidence `json:"capabilityEvidence"`
 }
 
 // GET /admin/api/model-offerings
@@ -90,7 +91,10 @@ func handleModelOfferings(w http.ResponseWriter, r *http.Request) {
 	cfg := config.Live()
 	views := make([]modelOfferingView, len(offerings))
 	for i, offering := range offerings {
-		views[i] = modelOfferingView{ModelOffering: offering, ProviderName: names[offering.ProviderID]}
+		views[i] = modelOfferingView{
+			ModelOffering: offering, ProviderName: names[offering.ProviderID],
+			CapabilityEvidence: offering.CapabilityEvidence(),
+		}
 		if prefix := cfg.ProviderModelPrefix(string(offering.ProviderID)); prefix != "" {
 			views[i].QualifiedID = prefix + "/" + offering.ModelID
 		}
@@ -114,8 +118,9 @@ func handleProviderState(w http.ResponseWriter, r *http.Request) {
 		observations = providerstate.Default().Snapshot("")
 	}
 	httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Data: map[string]any{
-		"observations": observations,
-		"runtimeState": providers.RuntimeStateHealth(),
+		"observations":        observations,
+		"runtimeState":        providers.RuntimeStateHealth(),
+		"providerPerformance": providers.SnapshotProviderPerformance(),
 	}})
 }
 

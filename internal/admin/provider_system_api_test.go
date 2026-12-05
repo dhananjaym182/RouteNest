@@ -156,6 +156,9 @@ func TestProviderStateHandlerSeparatesResetFromCooldown(t *testing.T) {
 	}
 	var observations []domain.AvailabilityObservation
 	data := decodeProviderSystemData(t, rec)
+	if _, ok := data["providerPerformance"]; !ok {
+		t.Fatal("provider-state envelope has no providerPerformance key")
+	}
 	if err := json.Unmarshal(data["observations"], &observations); err != nil {
 		t.Fatalf("decode observations: %v", err)
 	}

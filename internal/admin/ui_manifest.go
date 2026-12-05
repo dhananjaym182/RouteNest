@@ -34,6 +34,7 @@ var adminUIJSAssets = []string{
 	"ui/js/15_dashboard.js",
 	"ui/js/17_quota.js",
 	"ui/js/18_global.js",
+	"ui/js/18_provider_performance.js",
 	"ui/js/18_provider_table.js",
 	"ui/js/19_provider_setup.js",
 	"ui/js/20_routing_inspector.js",

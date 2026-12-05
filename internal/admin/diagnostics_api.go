@@ -98,6 +98,7 @@ func handleGatewayDiagnostics(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	input.RequestLogs = requestLogSnapshot()
+	input.ProviderPerformance = diagnosticsProviderPerformance(providers.SnapshotProviderPerformance())
 	cfg := config.Live()
 	input.Routing = diagnostics.RoutingPolicy{
 		Strategy:        cfg.Strategy,
@@ -186,4 +187,23 @@ func diagnosticsClientAuth() (int, error) {
 // it explicit that diagnostics never load, prune or persist request logs.
 var requestLogSnapshot = func() []domain.RequestLog {
 	return requestlog.Snapshot()
+}
+
+func diagnosticsProviderPerformance(performance []providers.ProviderPerformance) []diagnostics.ProviderPerformance {
+	out := make([]diagnostics.ProviderPerformance, 0, len(performance))
+	for _, item := range performance {
+		entry := diagnostics.ProviderPerformance{
+			ProviderID: item.ProviderID, TotalSamples: item.TotalSamples,
+			SuccessSamples: item.SuccessSamples, LatencySamples: item.LatencySamples,
+			P95LatencyMS: item.P95LatencyMs,
+		}
+		if item.LastSampleAt != "" {
+			entry.LastSampleAt, _ = time.Parse(time.RFC3339, item.LastSampleAt)
+		}
+		if item.LastFailureAt != "" {
+			entry.LastFailureAt, _ = time.Parse(time.RFC3339, item.LastFailureAt)
+		}
+		out = append(out, entry)
+	}
+	return out
 }

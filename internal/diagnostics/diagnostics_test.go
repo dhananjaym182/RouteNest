@@ -288,3 +288,93 @@ func mustJSON(t *testing.T, value any) string {
 	}
 	return string(data)
 }
+
+func TestProviderReliabilityDiagnostics(t *testing.T) {
+	input := healthyInput()
+	input.ProviderPerformance = []diagnostics.ProviderPerformance{
+		{ProviderID: "p", TotalSamples: 4, SuccessSamples: 1, LatencySamples: 1, P95LatencyMS: 100, LastSampleAt: input.Now.Add(-time.Minute)},
+	}
+	result := diagnostics.Analyze(input)
+	byCode := codes(result)
+	failure := byCode["providers_reliability_failure_rate"]
+	if failure.Severity != diagnostics.SeverityWarning || failure.EvidenceState != diagnostics.EvidenceObserved {
+		t.Fatalf("failure-rate diagnostic = %+v", failure)
+	}
+	if failure.Evidence["providers"] != "p" {
+		t.Fatalf("failure-rate evidence = %+v", failure.Evidence)
+	}
+
+	input = healthyInput()
+	input.Instances = append(input.Instances, domain.ProviderInstance{ID: "q", Name: "Provider Q", Enabled: true})
+	input.ProviderPerformance = []diagnostics.ProviderPerformance{
+		{ProviderID: "p", TotalSamples: 4, SuccessSamples: 4, LastSampleAt: input.Now.Add(-time.Minute)},
+	}
+	result = diagnostics.Analyze(input)
+	byCode = codes(result)
+	if byCode["providers_reliability_samples_insufficient"].Severity != diagnostics.SeverityInformation {
+		t.Fatalf("insufficient samples = %+v", result.Diagnostics)
+	}
+	if byCode["providers_reliability_samples_insufficient"].Evidence["providers"] != "q" {
+		t.Fatalf("insufficient evidence = %+v", byCode["providers_reliability_samples_insufficient"].Evidence)
+	}
+
+	input = healthyInput()
+	input.ProviderPerformance = []diagnostics.ProviderPerformance{
+		{ProviderID: "p", TotalSamples: 0, LastSampleAt: input.Now.Add(-2 * time.Hour)},
+	}
+	result = diagnostics.Analyze(input)
+	byCode = codes(result)
+	stale := byCode["providers_performance_stale"]
+	if stale.Severity != diagnostics.SeverityInformation || stale.EvidenceState != diagnostics.EvidenceStale || stale.Evidence["providers"] != "p" {
+		t.Fatalf("stale performance = %+v", stale)
+	}
+}
+
+func TestProviderLatencyComparisonIsRelativeAndInformational(t *testing.T) {
+	input := healthyInput()
+	input.Instances = append(input.Instances,
+		domain.ProviderInstance{ID: "q", Name: "Provider Q", Enabled: true},
+		domain.ProviderInstance{ID: "r", Name: "Provider R", Enabled: true},
+	)
+	input.ProviderPerformance = []diagnostics.ProviderPerformance{
+		{ProviderID: "p", TotalSamples: 6, SuccessSamples: 6, LatencySamples: 6, P95LatencyMS: 100, LastSampleAt: input.Now.Add(-time.Minute)},
+		{ProviderID: "q", TotalSamples: 6, SuccessSamples: 6, LatencySamples: 6, P95LatencyMS: 100, LastSampleAt: input.Now.Add(-time.Minute)},
+		{ProviderID: "r", TotalSamples: 6, SuccessSamples: 6, LatencySamples: 6, P95LatencyMS: 500, LastSampleAt: input.Now.Add(-time.Minute)},
+	}
+	result := diagnostics.Analyze(input)
+	byCode := codes(result)
+	latency := byCode["providers_latency_high"]
+	if latency.Severity != diagnostics.SeverityInformation || latency.Evidence["providers"] != "r" {
+		t.Fatalf("latency comparison = %+v", latency)
+	}
+	if latency.Evidence["comparison"] == "" || latency.Evidence["medianP95Ms"] != "100" || latency.Evidence["thresholdP95Ms"] != "200" {
+		t.Fatalf("latency comparison evidence = %+v", latency.Evidence)
+	}
+
+	input.ProviderPerformance = input.ProviderPerformance[:2]
+	result = diagnostics.Analyze(input)
+	if _, ok := codes(result)["providers_latency_high"]; ok {
+		t.Fatalf("two comparable providers should not produce a latency comparison: %+v", result.Diagnostics)
+	}
+}
+
+func TestCapabilityEvidenceDiagnosticsRemainExplicit(t *testing.T) {
+	input := healthyInput()
+	input.Offerings = []domain.ModelOffering{
+		{ProviderID: "p", ModelID: "m", ProviderEnabled: true, Status: "active", Access: domain.AccessFree},
+	}
+	result := diagnostics.Analyze(input)
+	unverified := codes(result)["offerings_capability_evidence_unverified"]
+	if unverified.Severity != diagnostics.SeverityInformation || unverified.Evidence["unknown"] != "1" {
+		t.Fatalf("unknown capability evidence = %+v", unverified)
+	}
+
+	input.Offerings = []domain.ModelOffering{
+		{ProviderID: "p", ModelID: "m", ProviderEnabled: true, Status: "active", Access: domain.AccessFreeTier, AllowanceVerified: true, TierSignal: "allowlist"},
+	}
+	result = diagnostics.Analyze(input)
+	byCode := codes(result)
+	if _, ok := byCode["offerings_capability_evidence_unverified"]; ok {
+		t.Fatalf("verified-only offerings should not report unverified capability evidence: %+v", result.Diagnostics)
+	}
+}

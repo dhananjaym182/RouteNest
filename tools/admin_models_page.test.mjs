@@ -47,7 +47,7 @@ function createUI({
   const context = vm.createContext({
     TextEncoder, Date, structuredClone,
     _: id => elements.get(id) || null,
-    t: value => value, tx: value => value, esc: escapeHTML, escAttr: escapeHTML, uiIcon: () => '',
+    t: value => value, tx: value => value, esc: escapeHTML, escAttr: escapeHTML, uiIcon: () => '', LC: () => 'zh-CN',
     listEmptyState: (_icon, message, action) => message + '|' + (action || ''), ICON_MODELS: '',
     formatTokenCount: value => String(value), formatNumber: value => String(value), formatDateTime: value => String(value || ''),
     fmtAgo: ms => 'ago:' + ms, _tierSignals: {},
@@ -629,4 +629,39 @@ test('the search box is smaller and "更多操作" stays on the row\'s right edg
   assert.match(css, /\.toolbar-more\.align-left \.toolbar-more-menu\{left:0;right:auto\}/);
   const html = asset('html/pages/models.html');
   assert.match(html, /id="modelSearch" placeholder="搜索模型…" title="搜索模型 ID 或 Provider 模型名…"/, 'short placeholder, full hint on hover');
+});
+
+test('offerings show capability evidence labels and omit unsupported tool-use claims', () => {
+  const ui = createUI({ offerings: [{
+    modelId: 'cap-model', providerId: 'acme', providerName: 'Acme', access: 'free', status: 'active',
+    capabilityEvidence: {
+      inputModalities: { values: ['text'], evidence: 'manual' },
+      outputModalities: { evidence: 'unknown' },
+      thinkingLevels: { values: ['low', 'high'], evidence: 'manual' },
+      contextLimit: { limit: 128000, evidence: 'manual' },
+      outputLimit: { evidence: 'unknown' },
+      toolUse: { evidence: 'unknown' },
+      access: { value: 'free', evidence: 'declared', evidenceAt: 1700000000 },
+    },
+  }] });
+  ui.run('renderGlobalOfferings(_globalData)');
+  const html = ui.elements.get('globalOfferings').innerHTML;
+  assert.match(html, /能力证据/);
+  assert.match(html, /输入模态/);
+  assert.match(html, /输出模态/);
+  assert.match(html, /推理等级/);
+  assert.match(html, /上下文上限/);
+  assert.match(html, /访问类别/);
+  assert.match(html, /text/);
+  assert.match(html, /128000/);
+  assert.match(html, /手动设置/);
+  assert.match(html, /已声明/);
+  assert.match(html, /证据时间/);
+  assert.doesNotMatch(html, /工具调用/, 'tool use has no reliable source and stays hidden');
+});
+
+test('an offering without capability evidence shows an explicit empty state', () => {
+  const ui = createUI({ offerings: [{ modelId: 'plain', providerId: 'acme', providerName: 'Acme', access: 'free', status: 'active' }] });
+  ui.run('renderGlobalOfferings(_globalData)');
+  assert.match(ui.elements.get('globalOfferings').innerHTML, /无能力证据/);
 });

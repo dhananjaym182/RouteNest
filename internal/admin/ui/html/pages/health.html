@@ -71,6 +71,15 @@
   <div id="globalHealthCredentialNote" class="health-note" role="status" hidden></div>
   <div id="globalHealthRuntime" class="health-runtime" aria-live="polite"></div>
 
+  <section class="section health-performance" aria-labelledby="globalHealthPerformanceTitle">
+    <div class="health-section-head">
+      <h2 id="globalHealthPerformanceTitle">Provider 响应与可靠性</h2>
+      <span id="globalHealthPerformanceCount" class="health-muted" role="status"></span>
+    </div>
+    <p class="health-performance-note">样本只来自当前进程内最近一小时的调度结果；重启后清空。无样本或样本有限时不会给出确定性的性能结论。</p>
+    <div id="globalHealthPerformance" aria-live="polite"></div>
+  </section>
+
   <details id="globalHealthCredentialIssues" class="health-credential-issues" hidden>
     <summary><span>需关注凭据</span><span id="globalHealthCredentialCount" class="health-issue-count" data-numeric></span></summary>
     <div id="globalHealthCredentials"></div>

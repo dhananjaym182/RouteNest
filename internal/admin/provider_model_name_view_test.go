@@ -192,6 +192,7 @@ func TestModelOfferingsDisplayNamesPreserveExistingFieldsAndOrder(t *testing.T) 
 	for _, row := range actualFields {
 		delete(row, "qualifiedId")
 		delete(row, "providerName")
+		delete(row, "capabilityEvidence")
 	}
 	if !reflect.DeepEqual(actualFields, expectedFields) {
 		t.Fatalf("display fields changed legacy offering fields, count, or order: got=%+v want=%+v", actualFields, expectedFields)

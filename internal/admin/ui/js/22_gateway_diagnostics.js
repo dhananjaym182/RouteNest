@@ -95,7 +95,23 @@ const _gatewayDiagnosticEvidenceKeyLabels = {
   until: '截止',
   provider: 'Provider',
   omitted: '省略数量',
-  reasons: '排除原因'
+  reasons: '排除原因',
+  successSamples: '成功样本',
+  failureSamples: '失败样本',
+  latencySamples: '延迟样本',
+  rule: '判定规则',
+  window: '统计窗口',
+  minimumSamples: '最少样本',
+  measurementWindow: '测量窗口',
+  comparison: '比较规则',
+  medianP95Ms: '中位 p95 (ms)',
+  thresholdP95Ms: '阈值 p95 (ms)',
+  comparableCount: '可比 Provider 数',
+  verified: '已验证',
+  declared: '已声明',
+  manual: '手动设置',
+  unknown: '未知',
+  unverified: '未验证'
 };
 
 // The API returns stable English fallback text. Chinese mode uses the stable
@@ -162,6 +178,11 @@ const _gatewayDiagnosticZh = {
   request_logs_recent_failure: { title: '最近一次请求失败', message: '最新样本请求未成功完成。记录的失败可能可重试，也可能需要配置更改。', action: '打开请求日志检查记录，不暴露提示、响应或原始凭据。' },
   request_logs_failure_history: { title: '较早的样本请求失败', message: '最新样本请求成功，但近期请求日志样本中仍有失败。', action: '如失败模式持续，请检查请求日志。' },
   request_logs_recent_success: { title: '最近样本请求成功', message: '近期请求日志样本中没有失败请求。这是已观察证据，不保证下一次请求成功。' },
+  providers_reliability_failure_rate: { title: '近期 Provider 失败率偏高', message: '一个或多个 Provider 有至少三次近期结果且成功率低于一半。这是已观察的质量证据，不是路由排除。', action: '检查 Provider 健康页和请求日志，再核对冷却、配额和凭据。' },
+  providers_reliability_samples_insufficient: { title: '可靠性样本不足', message: '部分启用的 Provider 少于三次近期结果。它们的健康状态未知，而不是已被证明健康。', action: '请求受影响模型或测试 Provider 后，再将可靠性视为已验证。' },
+  providers_performance_stale: { title: 'Provider 性能证据已陈旧', message: '部分 Provider 在当前一小时内没有结果；最近一次观察已超出该窗口。', action: '在依赖这些时延或成功率观察之前，先发送请求。' },
+  providers_latency_high: { title: '部分 Provider 延迟高于同类中位数', message: '某 Provider 的成功调用 p95 超过跨 Provider 中位 p95 的两倍。这仅是信息性观察；RouteNest 不使用统一延迟阈值，也不会因此排除路由。', action: '在改变路由之前，将近期时延与请求日志对照。' },
+  offerings_capability_evidence_unverified: { title: '部分模型能力证据未验证', message: '部分可用模型的访问或能力元数据为已声明、手动设置或未知。只有已验证证据才应视为已证明；未知定价或额度不会按免费处理。', action: '在依赖免费额度或模态声明之前，检查模型页的能力证据。' },
   diagnostics_truncated: { title: '诊断输出已截断', message: '发现的诊断信号超过有界响应上限。其余信号已被省略以保持响应有界。', action: '缩小模型选择或先处理最高严重级别问题，然后重新运行诊断。' }
 };
 

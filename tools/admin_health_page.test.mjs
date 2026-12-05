@@ -14,7 +14,7 @@ const at = minutes => new Date(now + minutes * 60000).toISOString();
 const zero = '0001-01-01T00:00:00Z';
 const instances = [{ id: 'a', name: 'Alpha', enabled: true }, { id: 'b', name: 'Beta', enabled: true }, { id: 'c', name: 'Disabled', enabled: false }];
 const observation = (kind, providerId = 'a', extra = {}) => ({ kind, scope: { providerId }, source: 'status', confidence: 'explicit', ...extra });
-const snapshot = extra => ({ instances, state: [], credentials: [], credentialsState: 'ok', fetchedAt: at(0), ...extra });
+const snapshot = extra => ({ instances, state: [], credentials: [], providerPerformance: [], credentialsState: 'ok', fetchedAt: at(0), ...extra });
 
 function createUI({ permission = true, api: apiImpl, lang = 'zh' } = {}) {
   const elements = new Map();
@@ -23,7 +23,7 @@ function createUI({ permission = true, api: apiImpl, lang = 'zh' } = {}) {
     setAttribute(name, value) { this.attributes[name] = value; },
     classList: { toggle() {} },
   });
-  for (const id of ['tab-health', 'globalHealthRefresh', 'globalHealthUpdated', 'globalHealthError', 'globalHealthSummary', 'globalState', 'globalHealthRuntime', 'globalHealthCredentialNote', 'globalHealthCredentialIssues', 'globalHealthCredentials', 'globalHealthCredentialCount', 'globalHealthObservationCount', 'globalHealthProviderFilter', 'globalHealthKindFilter']) {
+  for (const id of ['tab-health', 'globalHealthRefresh', 'globalHealthUpdated', 'globalHealthError', 'globalHealthSummary', 'globalState', 'globalHealthRuntime', 'globalHealthPerformance', 'globalHealthPerformanceCount', 'globalHealthCredentialNote', 'globalHealthCredentialIssues', 'globalHealthCredentials', 'globalHealthCredentialCount', 'globalHealthObservationCount', 'globalHealthProviderFilter', 'globalHealthKindFilter']) {
     const element = field();
     element.classList.toggle = (name, active) => active ? element.classes.add(name) : element.classes.delete(name);
     elements.set(id, element);
@@ -47,6 +47,7 @@ function createUI({ permission = true, api: apiImpl, lang = 'zh' } = {}) {
     renderGlobalInstances() {}, renderGlobalCredentials() {}, renderGlobalOfferings() {}, renderGlobalEgress() {}, renderGlobalSummary() {},
   });
   vm.runInContext(ui('js/18_global.js'), context, { filename: '18_global.js' });
+  vm.runInContext(ui('js/18_provider_performance.js'), context, { filename: '18_provider_performance.js' });
   const run = source => vm.runInContext(source, context);
   return {
     context, elements, calls, run,
@@ -58,7 +59,7 @@ function createUI({ permission = true, api: apiImpl, lang = 'zh' } = {}) {
 
 function response(path, data = snapshot()) {
   if (path === '/provider-instances') return { data: { instances: data.instances } };
-  if (path === '/provider-state') return { data: { observations: data.state, runtimeState: data.runtimeState } };
+  if (path === '/provider-state') return { data: { observations: data.state, runtimeState: data.runtimeState, providerPerformance: data.providerPerformance } };
   if (path === '/credentials') return { data: { credentials: data.credentials } };
   throw new Error('Unexpected health request: ' + path);
 }
@@ -415,10 +416,85 @@ test('every new health label has English text and the route calls the independen
     const text = match[1].trim();
     if (/[\u4e00-\u9fff]/.test(text)) assert.ok(dictionary[text], 'missing English label: ' + text);
   }
-  assert.match(ui('js/02_nav.js'), /name === 'health'\) \{ loadGlobalHealth\(\); \}/);
+  assert.match(ui('js/02_nav.js'), /name === 'health'\).*loadGlobalHealth\(\)/);
   assert.match(markup, /id="globalHealthRefresh"[^>]*onclick="loadGlobalHealth\(\)"/);
   assert.match(markup, /aria-labelledby="globalHealthObservationTitle"/);
   assert.match(ui('css/43_pages_provider_health.css'), /#tab-health \.health-summary-grid\{[^}]*repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(ui('css/43_pages_provider_health.css'), /@media \(max-width:760px\)[\s\S]*#tab-health \.health-summary-grid\{grid-template-columns:repeat\(2/);
   assert.match(ui('css/43_pages_provider_health.css'), /@media \(pointer:coarse\)[\s\S]*min-height:40px;min-width:40px/);
+});
+
+test('provider performance shows percentiles, sample limits and last activity without inventing values', () => {
+  const performance = [{
+    providerId: 'a', totalSamples: 10, successSamples: 9, failureSamples: 1, latencySamples: 9,
+    successRate: 0.9, avgLatencyMs: 120, p50LatencyMs: 100, p95LatencyMs: 400,
+    latencyEvidence: 'sufficient', windowMs: 3600000, lastSampleAt: at(-1), lastFailureAt: at(-2),
+    activeCooldowns: 0, budgetBlocked: false, budgetBlocks: 0,
+  }, {
+    providerId: 'b', totalSamples: 0, successSamples: 0, failureSamples: 0, latencySamples: 0,
+    successRate: 0, avgLatencyMs: 0, p50LatencyMs: 0, p95LatencyMs: 0,
+    latencyEvidence: 'none', windowMs: 3600000, lastSampleAt: at(-180),
+    activeCooldowns: 0, budgetBlocked: false, budgetBlocks: 0,
+  }];
+  const page = createUI();
+  page.load(snapshot({ providerPerformance: performance }));
+  const html = page.html('globalHealthPerformance');
+  assert.match(html, /Alpha/);
+  assert.match(html, /90%|90 %/);
+  assert.match(html, /120 ms/);
+  assert.match(html, /100 ms/);
+  assert.match(html, /400 ms/);
+  assert.match(html, /9 \/ 10 · 1 失败数/);
+  assert.match(html, /样本足够/);
+  assert.match(html, /近期有样本/);
+  assert.match(html, /Beta/);
+  assert.match(html, /证据陈旧/);
+  assert.doesNotMatch(html, /Beta[\s\S]*?正常/, 'a stale provider is not called healthy');
+  assert.match(html, /已停用/);
+  assert.equal(page.elements.get('globalHealthPerformanceCount').textContent, '3 个 Provider');
+});
+
+test('a provider with no samples is never presented as healthy', () => {
+  const page = createUI();
+  page.load(snapshot({ providerPerformance: [] }));
+  const html = page.html('globalHealthPerformance');
+  assert.match(html, /无样本/);
+  assert.match(html, /无数据/);
+  assert.doesNotMatch(html, /正常/);
+});
+
+test('provider performance respects the existing provider filter and lists restrictions', () => {
+  const page = createUI();
+  page.load(snapshot({
+    providerPerformance: [{
+      providerId: 'a', totalSamples: 3, successSamples: 1, failureSamples: 2, latencySamples: 1,
+      successRate: 0.333, avgLatencyMs: 50, p50LatencyMs: 50, p95LatencyMs: 50,
+      latencyEvidence: 'limited', windowMs: 3600000, lastSampleAt: at(-1),
+      activeCooldowns: 1, budgetBlocked: false, budgetBlocks: 0,
+    }],
+    state: [observation('rate_limited', 'a', { until: at(5) })],
+  }));
+  const pageAll = page.html('globalHealthPerformance');
+  assert.match(pageAll, /冷却中/);
+  assert.match(pageAll, /限流/);
+  page.run("_globalFilter = 'b'; renderGlobalHealth(_globalHealthData)");
+  const filtered = page.html('globalHealthPerformance');
+  assert.doesNotMatch(filtered, /Alpha/);
+  assert.match(filtered, /Beta/);
+});
+
+test('malformed provider performance is rejected instead of shown as zero evidence', async () => {
+  const page = createUI({ api: (_method, path) => path === '/provider-state'
+    ? { data: { observations: [], providerPerformance: [{ providerId: 'a', totalSamples: 'many' }] } }
+    : response(path) });
+  await page.run('loadGlobalHealth()');
+  assert.match(page.html('globalHealthError'), /健康快照格式无效/);
+  assert.equal(page.html('globalHealthPerformance'), '');
+});
+
+test('the health page documents that performance samples are process-local', () => {
+  const markup = ui('html/pages/health.html');
+  assert.match(markup, /id="globalHealthPerformance"/);
+  assert.match(markup, /重启后清空/);
+  assert.match(markup, /样本有限/);
 });

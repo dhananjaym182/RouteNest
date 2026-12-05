@@ -29,17 +29,26 @@ type providerBlock struct {
 }
 
 type providerHealth struct {
-	Daily        int64           `json:"daily"`
-	Rpm          int             `json:"rpm"`
-	Tokens       int64           `json:"tokens"` // 本配额窗口（月/日）已归集 token 数
-	Cooldowns    []modelCooldown `json:"cooldowns"`
-	Blocks       []providerBlock `json:"blocks"`               // 已用尽的配置上限；与冷却不同，由额度窗口重置解除
-	RecoveryAt   string          `json:"recoveryAt,omitempty"` // 最早恢复（排序用）
-	Rate         float64         `json:"rate"`
-	Samples      int             `json:"samples"`
-	AvgLatencyMs float64         `json:"avgLatencyMs"`
-	Recent       []int           `json:"recent"` // 时间升序的最近成败 1/0
-	Limits       map[string]any  `json:"limits"`
+	Daily           int64           `json:"daily"`
+	Rpm             int             `json:"rpm"`
+	Tokens          int64           `json:"tokens"` // 本配额窗口（月/日）已归集 token 数
+	Cooldowns       []modelCooldown `json:"cooldowns"`
+	Blocks          []providerBlock `json:"blocks"`               // 已用尽的配置上限；与冷却不同，由额度窗口重置解除
+	RecoveryAt      string          `json:"recoveryAt,omitempty"` // 最早恢复（排序用）
+	Rate            float64         `json:"rate"`
+	Samples         int             `json:"samples"`
+	Successes       int             `json:"successes"`
+	Failures        int             `json:"failures"`
+	LatencySamples  int             `json:"latencySamples"`
+	AvgLatencyMs    float64         `json:"avgLatencyMs"`
+	P50LatencyMs    float64         `json:"p50LatencyMs"`
+	P95LatencyMs    float64         `json:"p95LatencyMs"`
+	LatencyEvidence string          `json:"latencyEvidence"`
+	WindowMs        int64           `json:"windowMs"`
+	LastSampleAt    string          `json:"lastSampleAt,omitempty"`
+	LastFailureAt   string          `json:"lastFailureAt,omitempty"`
+	Recent          []int           `json:"recent"` // 时间升序的最近成败 1/0
+	Limits          map[string]any  `json:"limits"`
 }
 
 const providerRecentWindow = 16
@@ -71,7 +80,10 @@ func providerHealthSnapshot() map[string]*providerHealth {
 
 	out := map[string]*providerHealth{}
 	for _, id := range ids {
-		out[id] = &providerHealth{Cooldowns: []modelCooldown{}, Blocks: []providerBlock{}, Recent: []int{}, Limits: limits[id]}
+		out[id] = &providerHealth{
+			Cooldowns: []modelCooldown{}, Blocks: []providerBlock{}, Recent: []int{}, Limits: limits[id],
+			LatencyEvidence: ProviderLatencyEvidenceNone, WindowMs: providerScoreWindow.Milliseconds(),
+		}
 	}
 	health := func(id string) *providerHealth {
 		if h := out[id]; h != nil {
@@ -127,63 +139,46 @@ func providerHealthSnapshot() map[string]*providerHealth {
 	}
 
 	scoreMu.Lock()
-	cut := now.Add(-providerScoreWindow)
-	type sample struct {
-		at  time.Time
-		ok  bool
-		lat int64
-	}
-	recent := map[string][]sample{}
+	samplesByProvider := map[string][]providerQualitySample{}
 	for key, s := range providerScores {
+		if s == nil {
+			continue
+		}
 		id := strings.SplitN(key, ":", 2)[0]
-		h := health(id)
-		if h == nil {
+		if health(id) == nil {
 			continue
 		}
 		for _, o := range s.ring {
-			if o.at.IsZero() || o.at.Before(cut) {
+			if o.at.IsZero() {
 				continue
 			}
-			h.Samples++
-			if o.ok {
-				recent[id] = append(recent[id], sample{at: o.at, ok: true, lat: o.latMS})
-			} else {
-				recent[id] = append(recent[id], sample{at: o.at, ok: false})
-			}
+			samplesByProvider[id] = append(samplesByProvider[id], providerQualitySample{at: o.at, ok: o.ok, latMS: o.latMS})
 		}
 	}
 	scoreMu.Unlock()
 
-	for id, samples := range recent {
+	for id, samples := range samplesByProvider {
 		h := health(id)
-		sort.Slice(samples, func(i, j int) bool { return samples[i].at.Before(samples[j].at) })
-		var okN, latSum, latN int64
-		for _, sm := range samples {
-			if sm.ok {
-				okN++
-				latSum += sm.lat
-				latN++
-			}
+		if h == nil {
+			continue
 		}
-		h.Samples = len(samples)
-		if len(samples) > 0 {
-			h.Rate = float64(okN) / float64(len(samples))
-		} else {
-			h.Rate = providerNeutralSuccess
+		summary := summarizeProviderQuality(samples, now)
+		h.Samples = summary.TotalSamples
+		h.Successes = summary.SuccessSamples
+		h.Failures = summary.FailureSamples
+		h.LatencySamples = summary.LatencySamples
+		h.Rate = summary.SuccessRate
+		h.AvgLatencyMs = summary.AvgLatencyMS
+		h.P50LatencyMs = summary.P50LatencyMS
+		h.P95LatencyMs = summary.P95LatencyMS
+		h.LatencyEvidence = summary.LatencyEvidence
+		if !summary.LastSampleAt.IsZero() {
+			h.LastSampleAt = summary.LastSampleAt.UTC().Format(time.RFC3339)
 		}
-		if latN > 0 {
-			h.AvgLatencyMs = float64(latSum) / float64(latN)
+		if !summary.LastFailureAt.IsZero() {
+			h.LastFailureAt = summary.LastFailureAt.UTC().Format(time.RFC3339)
 		}
-		if len(samples) > providerRecentWindow {
-			samples = samples[len(samples)-providerRecentWindow:]
-		}
-		for _, sm := range samples {
-			v := 0
-			if sm.ok {
-				v = 1
-			}
-			h.Recent = append(h.Recent, v)
-		}
+		h.Recent = append(h.Recent, summary.Recent...)
 	}
 	return out
 }
