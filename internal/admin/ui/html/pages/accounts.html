@@ -137,11 +137,14 @@
   <div class="page-subpage" data-subpage="client-keys" style="display:none" data-admin-permission="credential.write">
     <div class="section credential-client-keys">
       <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>客户端 API 密钥</span>
-        <span class="title-tools"><button class="btn btn-sm btn-primary" onclick="generateKey(this)">生成新密钥</button></span>
+        <span class="title-tools">
+          <input id="keyNameInput" class="key-name-input" type="text" maxlength="120" autocomplete="off" placeholder="密钥名称（可选）" aria-label="密钥名称（可选）" onkeydown="if(event.key==='Enter'){event.preventDefault();generateKey(document.getElementById('genKeyButton'));}">
+          <button id="genKeyButton" class="btn btn-sm btn-primary" onclick="generateKey(this)">生成新密钥</button>
+        </span>
       </div>
       <div class="section-desc">用于客户端访问 RouteNest 的 OpenAI 与 Anthropic 兼容 API。可通过 <code>x-api-key</code> 或 <code>Authorization</code> 请求头发送。</div>
       <div class="section-body">
-        <div class="security-note mb-12">已保存密钥在列表中仅脱敏显示，点击「复制」会复制完整密钥。当前后端未提供别名、创建时间或最后使用时间。</div>
+        <div class="security-note mb-12">已保存密钥在列表中仅脱敏显示，点击「复制」会复制完整密钥。创建时间与最后使用时间暂不支持；未命名密钥显示为旧版密钥。</div>
         <div id="keysList"></div>
         <div id="keyGenResult" class="mt-8" aria-live="polite"></div>
       </div>

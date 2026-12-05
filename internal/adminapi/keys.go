@@ -6,12 +6,16 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 
 	"routenest/internal/accounts"
 	"routenest/internal/httpx"
 )
 
-const FinalKeyDeletionConfirmation = "disable-client-authentication"
+const (
+	FinalKeyDeletionConfirmation = "disable-client-authentication"
+	maxKeyGenerateBodyBytes      = 4096
+)
 
 type KeyAuditKind string
 
@@ -29,8 +33,8 @@ type KeyAuditEvent struct {
 // KeyManager serves the admin API-key endpoints. Storage lives in the account
 // pool; callbacks keep this package independent of pool locking and persistence.
 type KeyManager struct {
-	ListKeys       func() ([]string, error)
-	GenerateKey    func() (string, error)
+	ListKeys       func() ([]string, map[string]string, error)
+	GenerateKey    func(string) (string, error)
 	DeleteKey      func(string, bool, bool) (accounts.ClientKeyDeleteResult, error)
 	CanDeleteFinal func(*http.Request) bool
 	Audit          func(*http.Request, KeyAuditEvent) error
@@ -47,28 +51,50 @@ func (m *KeyManager) msg(r *http.Request, key string) string {
 // Get handles GET /admin/api/keys.
 func (m *KeyManager) Get(w http.ResponseWriter, r *http.Request) {
 	var keys []string
+	names := map[string]string{}
 	if m.ListKeys != nil {
 		var err error
-		keys, err = m.ListKeys()
+		keys, names, err = m.ListKeys()
 		if err != nil {
 			httpx.WriteAPI(w, http.StatusServiceUnavailable, httpx.Response{Error: "key_store_unavailable"})
 			return
 		}
 	}
-	httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Data: map[string]any{"keys": keys}})
+	if names == nil {
+		names = map[string]string{}
+	}
+	httpx.WriteAPI(w, http.StatusOK, httpx.Response{Success: true, Data: map[string]any{"keys": keys, "keyNames": names}})
 }
 
-// Generate handles POST /admin/api/keys/generate.
+// Generate handles POST /admin/api/keys/generate with an optional {"name": "..."}.
 func (m *KeyManager) Generate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		httpx.WriteAPI(w, http.StatusMethodNotAllowed, httpx.Response{Error: m.msg(r, "method_not_allowed")})
 		return
 	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxKeyGenerateBodyBytes+1))
+	if err != nil {
+		httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: "invalid_request"})
+		return
+	}
+	if len(body) > maxKeyGenerateBodyBytes {
+		httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: "invalid_request"})
+		return
+	}
+	var req struct {
+		Name string `json:"name"`
+	}
+	if strings.TrimSpace(string(body)) != "" {
+		if err := json.Unmarshal(body, &req); err != nil {
+			httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: m.msg(r, "invalid_json")})
+			return
+		}
+	}
 	if m.GenerateKey == nil {
 		httpx.WriteAPI(w, http.StatusInternalServerError, httpx.Response{Error: "key store unavailable"})
 		return
 	}
-	key, err := m.GenerateKey()
+	key, err := m.GenerateKey(req.Name)
 	if err != nil {
 		m.audit(r, KeyAuditEvent{Kind: KeyAuditCreate, Outcome: "failed"})
 		httpx.WriteAPI(w, keyMutationErrorStatus(err), httpx.Response{Error: keyMutationErrorCode(err)})
@@ -137,6 +163,8 @@ func keyMutationErrorStatus(err error) int {
 		return http.StatusConflict
 	case errors.Is(err, accounts.ErrFinalClientKeyAuthorizationRequired):
 		return http.StatusForbidden
+	case errors.Is(err, accounts.ErrInvalidClientKeyName):
+		return http.StatusBadRequest
 	case errors.Is(err, accounts.ErrClientKeyGeneration):
 		return http.StatusInternalServerError
 	case errors.Is(err, accounts.ErrPoolStorageUnavailable):
@@ -156,6 +184,8 @@ func keyMutationErrorCode(err error) string {
 		return "final_key_confirmation_required"
 	case errors.Is(err, accounts.ErrFinalClientKeyAuthorizationRequired):
 		return "permission_denied"
+	case errors.Is(err, accounts.ErrInvalidClientKeyName):
+		return "invalid_key_name"
 	case errors.Is(err, accounts.ErrClientKeyGeneration):
 		return "key_generation_failed"
 	case errors.Is(err, accounts.ErrPoolStorageUnavailable):

@@ -372,6 +372,12 @@ func clonePool(pool *AccountPool) *AccountPool {
 	next := *pool
 	next.Accounts = append([]*Account(nil), pool.Accounts...)
 	next.Keys = append([]string(nil), pool.Keys...)
+	if pool.KeyNames != nil {
+		next.KeyNames = make(map[string]string, len(pool.KeyNames))
+		for key, name := range pool.KeyNames {
+			next.KeyNames[key] = name
+		}
+	}
 	next.Models = append([]Model(nil), pool.Models...)
 	next.RemovedModelOfferings = append([]domain.ModelRemovalRef(nil), pool.RemovedModelOfferings...)
 	return &next

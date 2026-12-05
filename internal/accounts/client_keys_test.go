@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -199,6 +200,65 @@ func TestDeleteClientKeyDoesNotPublishBeforePersistence(t *testing.T) {
 	}
 }
 
+func TestClientKeyNamePersistsAndIsRemovedWithItsKey(t *testing.T) {
+	seedClientKeyPool(t, &domain.AccountPool{Accounts: []*domain.Account{}, Keys: []string{"legacy"}, Models: []domain.Model{}})
+	randomBytes := bytes.Repeat([]byte{0x55}, clientKeyRandomBytes)
+
+	key, err := generateClientKeyNamed(bytes.NewReader(randomBytes), poolstore.SaveDurable, "  CI runner  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if Pool.KeyNames[key] != "CI runner" {
+		t.Fatalf("stored name = %q", Pool.KeyNames[key])
+	}
+	keys, names, err := ClientKeySnapshotWithNames()
+	if err != nil || !reflect.DeepEqual(keys, []string{"legacy", key}) || names[key] != "CI runner" {
+		t.Fatalf("snapshot keys=%v names=%v err=%v", keys, names, err)
+	}
+	if _, ok := names["legacy"]; ok {
+		t.Fatalf("legacy key unexpectedly named: %v", names)
+	}
+	authKeys, err := ClientAuthSnapshot()
+	if err != nil || !reflect.DeepEqual(authKeys, []string{"legacy", key}) {
+		t.Fatalf("client authentication keys changed: %v err=%v", authKeys, err)
+	}
+
+	Pool = nil
+	reloaded := LoadPool()
+	if err := PoolStorageError(); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(reloaded.Keys, []string{"legacy", key}) || reloaded.KeyNames[key] != "CI runner" {
+		t.Fatalf("reloaded pool keys=%v names=%v", reloaded.Keys, reloaded.KeyNames)
+	}
+
+	if _, err := DeleteClientKey(key, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Pool.KeyNames[key]; ok {
+		t.Fatalf("name metadata survived key deletion: %v", Pool.KeyNames)
+	}
+	persisted, err := poolstore.Load(PoolPath)
+	if err != nil || !reflect.DeepEqual(persisted.Keys, []string{"legacy"}) {
+		t.Fatalf("persisted keys=%v err=%v", persisted.Keys, err)
+	}
+	if _, ok := persisted.KeyNames[key]; ok {
+		t.Fatalf("persisted name metadata survived key deletion: %v", persisted.KeyNames)
+	}
+}
+
+func TestClientKeyNameValidation(t *testing.T) {
+	if name, err := normalizeClientKeyName("  "); err != nil || name != "" {
+		t.Fatalf("blank name = %q, err = %v", name, err)
+	}
+	if _, err := normalizeClientKeyName("bad\nname"); !errors.Is(err, ErrInvalidClientKeyName) {
+		t.Fatalf("control character error = %v", err)
+	}
+	if _, err := normalizeClientKeyName(strings.Repeat("x", maxClientKeyNameLength+1)); !errors.Is(err, ErrInvalidClientKeyName) {
+		t.Fatalf("oversized name error = %v", err)
+	}
+}
+
 func TestConcurrentClientKeyWritesDoNotLoseUpdates(t *testing.T) {
 	seedClientKeyPool(t, &domain.AccountPool{Accounts: []*domain.Account{}, Keys: []string{"stable"}, Models: []domain.Model{}})
 	const writers = 8
@@ -209,7 +269,7 @@ func TestConcurrentClientKeyWritesDoNotLoseUpdates(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			key, err := GenerateClientKey()
+			key, err := GenerateClientKey("")
 			if err != nil {
 				errs <- err
 				return
@@ -275,7 +335,7 @@ func TestConcurrentAuthenticationKeyMutationAndAccountDeletion(t *testing.T) {
 		defer wg.Done()
 		<-start
 		for i := 0; i < 20; i++ {
-			key, err := GenerateClientKey()
+			key, err := GenerateClientKey("")
 			if err != nil {
 				errs <- err
 				return

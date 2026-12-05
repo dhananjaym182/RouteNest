@@ -69,11 +69,14 @@ type ModelStat struct {
 
 // AccountPool is the persisted pool and proxy settings.
 type AccountPool struct {
-	Accounts     []*Account `json:"accounts"`
-	CurrentIdx   int        `json:"currentIdx"`
-	Keys         []string   `json:"keys,omitempty"`
-	Models       []Model    `json:"models,omitempty"`
-	DefaultModel string     `json:"defaultModel,omitempty"`
+	Accounts   []*Account `json:"accounts"`
+	CurrentIdx int        `json:"currentIdx"`
+	Keys       []string   `json:"keys,omitempty"`
+	// KeyNames holds optional administrator labels keyed by the exact client key.
+	// Keys without an entry keep the existing legacy-key behavior.
+	KeyNames     map[string]string `json:"keyNames,omitempty"`
+	Models       []Model           `json:"models,omitempty"`
+	DefaultModel string            `json:"defaultModel,omitempty"`
 	// ModelCatalogInitialized distinguishes an intentionally emptied synced
 	// catalogue from an installation that still needs offline seed models.
 	ModelCatalogInitialized bool `json:"modelCatalogInitialized,omitempty"`

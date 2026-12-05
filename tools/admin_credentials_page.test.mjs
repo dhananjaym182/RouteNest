@@ -14,14 +14,14 @@ const escapeHTML = value => String(value == null ? '' : value).replace(/[&<>"']/
 
 function createUI({ permissions = ['credential.write'], api: apiImpl } = {}) {
   const elements = new Map();
-  const field = (extra = {}) => ({ innerHTML: '', textContent: '', hidden: false, style: {}, dataset: {}, children: [], appendChild() {}, querySelector: () => null, querySelectorAll: () => [], ...extra });
+  const field = (extra = {}) => ({ innerHTML: '', textContent: '', value: '', hidden: false, style: {}, dataset: {}, children: [], appendChild() {}, querySelector: () => null, querySelectorAll: () => [], ...extra });
   const subpages = ['conns', 'cline', 'inventory', 'client-keys'].map(name => field({ dataset: { subpage: name } }));
   const tabs = field();
   const panel = field({
     querySelector: selector => selector === '.credential-view-tabs' ? tabs : null,
     querySelectorAll: selector => selector === ':scope > .page-subpage' ? subpages : [],
   });
-  for (const id of ['credentialSummary', 'credentialAccessNote', 'connectionsList', 'dashAttention', 'keysList', 'keyGenResult', 'accountTableBody', 'accountCards', 'accountPager', 'accSearchCount', 'selCount', 'delCount', 'resetCount', 'accSelAll']) elements.set(id, field());
+  for (const id of ['credentialSummary', 'credentialAccessNote', 'connectionsList', 'dashAttention', 'keysList', 'keyGenResult', 'keyNameInput', 'accountTableBody', 'accountCards', 'accountPager', 'accSearchCount', 'selCount', 'delCount', 'resetCount', 'accSelAll']) elements.set(id, field());
   elements.set('tab-credentials', panel);
   elements.get('credentialAccessNote').hidden = true;
 
@@ -51,7 +51,7 @@ function createUI({ permissions = ['credential.write'], api: apiImpl } = {}) {
     setTimeout: (fn, ms) => { timers.push({ fn, ms, cleared: false }); return timers.length - 1; },
     clearTimeout: id => { if (timers[id]) timers[id].cleared = true; },
     Date, JSON, Math, Set, Object, Array, String, Number,
-    api: async (method, path) => { calls.push(method + ' ' + path); return apiImpl ? apiImpl(method, path) : { data: {} }; },
+    api: async (method, path, body) => { calls.push(method + ' ' + path); return apiImpl ? apiImpl(method, path, body) : { data: {} }; },
   });
   context.window = context;
   vm.runInContext([coreLine('const escAttr'), coreLine('const jsArg')].join('\n'), context, { filename: '01_core.js (escaping helpers)' });
@@ -174,6 +174,36 @@ test('a second generated key is not wiped by the first key\'s timer', async () =
   assert.equal(page.timers.length, 2);
   assert.equal(live.length, 1, 'the first timer was cancelled; only the latest one can clear the banner');
   assert.equal(page.timers[0].cleared, true);
+});
+
+test('the optional key name is sent when generating a key', async () => {
+  const bodies = [];
+  const page = createUI({
+    api: async (method, path, body) => {
+      bodies.push({ method, path, body });
+      if (path === '/keys/generate') return { data: { key: 'cline_named' } };
+      return { data: { keys: [] } };
+    },
+  });
+  page.elements.get('keyNameInput').value = '  CI  ';
+  await page.run('generateKey(null)');
+  const generated = bodies.find(call => call.path === '/keys/generate');
+  assert.equal(generated.body.name, 'CI');
+});
+
+test('named keys show their name and unnamed keys read as legacy', async () => {
+  const page = createUI({
+    api: async (method, path) => path === '/keys'
+      ? { data: { keys: ['cline_named', 'cline_legacy'], keyNames: { cline_named: 'CI' } } }
+      : { data: {} },
+  });
+  const list = page.elements.get('keysList');
+  list.appendChild = child => list.children.push(child);
+  await page.run('loadKeys()');
+  const rows = list.children;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].children[0].children[0].textContent, 'CI');
+  assert.equal(rows[1].children[0].children[0].textContent, '旧版密钥');
 });
 
 test('a failed key-list load shows the reason and a retry', async () => {

@@ -32,7 +32,7 @@ func writeAPI(w http.ResponseWriter, status int, resp apiResponse) {
 // adminKeys/adminMonitoring connect the root composition to adminapi handlers
 // without moving pool locking or persistence into the package.
 var adminKeys = &adminapi.KeyManager{
-	ListKeys:    accounts.ClientKeySnapshot,
+	ListKeys:    accounts.ClientKeySnapshotWithNames,
 	GenerateKey: accounts.GenerateClientKey,
 	DeleteKey:   accounts.DeleteClientKey,
 	CanDeleteFinal: func(r *http.Request) bool {

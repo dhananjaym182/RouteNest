@@ -24,42 +24,53 @@ func decodeResponse(t *testing.T, rec *httptest.ResponseRecorder) httpx.Response
 	return out
 }
 
-func TestKeyManagerGet(t *testing.T) {
-	m := &KeyManager{ListKeys: func() ([]string, error) { return []string{"k1", "k2"}, nil }}
+func TestKeyManagerGetIncludesOptionalNames(t *testing.T) {
+	m := &KeyManager{ListKeys: func() ([]string, map[string]string, error) {
+		return []string{"k1", "legacy"}, map[string]string{"k1": "CI"}, nil
+	}}
 	rec := httptest.NewRecorder()
 	m.Get(rec, httptest.NewRequest(http.MethodGet, "/admin/api/keys", nil))
 	resp := decodeResponse(t, rec)
-	keys, _ := resp.Data.(map[string]any)["keys"].([]any)
-	if !resp.Success || len(keys) != 2 || keys[0] != "k1" {
+	data, _ := resp.Data.(map[string]any)
+	keys, _ := data["keys"].([]any)
+	names, _ := data["keyNames"].(map[string]any)
+	if !resp.Success || len(keys) != 2 || keys[0] != "k1" || names["k1"] != "CI" {
 		t.Fatalf("response = %+v", resp)
+	}
+	if _, ok := names["legacy"]; ok {
+		t.Fatalf("legacy key unexpectedly has a name: %+v", names)
 	}
 }
 
-func TestKeyManagerGenerateStoresKey(t *testing.T) {
+func TestKeyManagerGenerateStoresKeyWithName(t *testing.T) {
 	var audits []KeyAuditEvent
+	var receivedName string
 	m := &KeyManager{
-		GenerateKey: func() (string, error) { return "cline_secure", nil },
+		GenerateKey: func(name string) (string, error) {
+			receivedName = name
+			return "cline_secure", nil
+		},
 		Audit: func(_ *http.Request, event KeyAuditEvent) error {
 			audits = append(audits, event)
 			return nil
 		},
 	}
 	rec := httptest.NewRecorder()
-	m.Generate(rec, httptest.NewRequest(http.MethodPost, "/admin/api/keys/generate", nil))
+	m.Generate(rec, httptest.NewRequest(http.MethodPost, "/admin/api/keys/generate", strings.NewReader(`{"name":"CI"}`)))
 	resp := decodeResponse(t, rec)
 	if !resp.Success {
 		t.Fatalf("response = %+v", resp)
 	}
 	key, _ := resp.Data.(map[string]any)["key"].(string)
-	if key != "cline_secure" || len(audits) != 1 || audits[0] != (KeyAuditEvent{Kind: KeyAuditCreate, Outcome: "success"}) {
-		t.Fatalf("key = %q audits = %+v", key, audits)
+	if key != "cline_secure" || receivedName != "CI" || len(audits) != 1 || audits[0] != (KeyAuditEvent{Kind: KeyAuditCreate, Outcome: "success"}) {
+		t.Fatalf("key = %q name = %q audits = %+v", key, receivedName, audits)
 	}
 }
 
 func TestKeyManagerGenerateFailureIsExplicitAndAudited(t *testing.T) {
 	var audits []KeyAuditEvent
 	m := &KeyManager{
-		GenerateKey: func() (string, error) { return "", errors.New("injected persistence failure") },
+		GenerateKey: func(string) (string, error) { return "", errors.New("injected persistence failure") },
 		Audit: func(_ *http.Request, event KeyAuditEvent) error {
 			audits = append(audits, event)
 			return nil

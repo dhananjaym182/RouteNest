@@ -3,7 +3,7 @@ function keyErrorMessage(code) {
   const messages = {
     key_required: '必须提供 API 密钥',
     key_not_found: '该 API 密钥已不存在',
-    key_generation_failed: '安全 API 密钥生成失败',
+    key_generation_failed: '安全 API 密钥生成失败', invalid_key_name: '密钥名称无效',
     key_persistence_failed: 'API 密钥变更无法持久化',
     key_store_unavailable: 'API 密钥存储不可用',
     permission_denied: '权限不足'
@@ -16,6 +16,7 @@ async function loadKeys() {
   try {
     const d = await api('GET', '/keys');
     const keys = d.data.keys;
+    const keyNames = d.data.keyNames || {};
     const el = _('keysList');
     if (!keys || keys.length === 0) {
       el.innerHTML = '<div class="empty-state"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div>' + t('暂无 API 密钥') + '<div class="empty-action"><button type="button" class="btn btn-sm btn-primary" onclick="generateKey(this)">' + t('生成新密钥') + '</button></div></div>';
@@ -23,13 +24,12 @@ async function loadKeys() {
     }
     el.textContent = '';
     keys.forEach(k => {
-      const row = document.createElement('div'); row.className = 'key-row';
+      const row = document.createElement('div'); row.className = 'key-row'; const identity = document.createElement('div'); identity.className = 'key-identity';
+      const savedName = keyNames[k] || ''; const name = document.createElement('span'); name.className = 'key-name' + (savedName ? '' : ' is-legacy'); name.textContent = savedName || t('旧版密钥');
       const masked = document.createElement('span'); masked.className = 'key-mask'; masked.textContent = maskAPIKey(k); masked.title = t('列表中已脱敏；点击「复制」获取完整密钥');
-      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn btn-sm'; copy.textContent = t('复制');
-      copy.addEventListener('click', () => copyText(k));
-      const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-danger'; del.innerHTML = uiIcon('close'); del.title = t('撤销'); del.setAttribute('aria-label', t('撤销'));
-      del.addEventListener('click', () => deleteKey(k, del));
-      row.appendChild(masked); row.appendChild(copy); row.appendChild(del); el.appendChild(row);
+      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn btn-sm'; copy.textContent = t('复制'); copy.addEventListener('click', () => copyText(k));
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-danger'; del.innerHTML = uiIcon('close'); del.title = t('撤销'); del.setAttribute('aria-label', t('撤销')); del.addEventListener('click', () => deleteKey(k, del));
+      identity.appendChild(name); identity.appendChild(masked); row.appendChild(identity); row.appendChild(copy); row.appendChild(del); el.appendChild(row);
     });
   } catch (e) {
     _('keysList').innerHTML = '<div class="empty">' + esc(t('加载失败')) + (e && e.message ? ': ' + esc(e.message) : '') +
@@ -48,10 +48,11 @@ let _keyGenTimer = null;
 
 async function generateKey(btn) {
   const orig = btn ? btn.innerHTML : '';
+  const nameInput = _('keyNameInput'); const name = nameInput ? nameInput.value.trim() : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('生成中...'); }
   try {
-    const d = await api('POST', '/keys/generate');
-    const key = d.data.key;
+    const d = await api('POST', '/keys/generate', name ? { name } : {});
+    const key = d.data.key; if (nameInput) nameInput.value = '';
     const result = _('keyGenResult');
     result.textContent = '';
     const banner = document.createElement('div'); banner.className = 'save-banner';
