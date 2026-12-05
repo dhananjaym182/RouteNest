@@ -309,6 +309,7 @@ func registerObservabilityRoutes(registry *adminRouteRegistry) {
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/stats", csrfSafe, handleAdminStats, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/dashboard/overview", csrfSafe, handleDashboardOverview, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/onboarding/status", csrfSafe, handleOnboardingStatus, adminauth.PermissionView)
+	registerProtectedRoute(registry, http.MethodGet, "/admin/api/diagnostics", csrfSafe, handleGatewayDiagnostics, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/request-logs", csrfSafe, handleAdminRequestLogs, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodPost, "/admin/api/request-logs/clear", csrfSession, handleRequestLogsClear, adminauth.PermissionSecurityWrite, adminauth.PermissionDangerousExecute)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/version-check", csrfSafe, handleAdminVersionCheck, adminauth.PermissionView)

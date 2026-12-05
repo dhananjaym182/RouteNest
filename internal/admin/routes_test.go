@@ -123,6 +123,21 @@ func TestRoutingPreviewRequiresViewAndSessionCSRF(t *testing.T) {
 	}
 }
 
+func TestGatewayDiagnosticsRequiresViewOnly(t *testing.T) {
+	registry := newAdminRouteRegistry()
+	registerObservabilityRoutes(registry)
+	policy, ok := registry.Policy(http.MethodGet, "/admin/api/diagnostics")
+	if !ok {
+		t.Fatal("gateway diagnostics policy missing")
+	}
+	if policy.Public || policy.CSRF != csrfSafe || !reflect.DeepEqual(policy.Permissions, []adminauth.Permission{adminauth.PermissionView}) {
+		t.Fatalf("policy = %+v", policy)
+	}
+	if methods := registry.AllowedMethods("/admin/api/diagnostics"); !reflect.DeepEqual(methods, []string{http.MethodGet}) {
+		t.Fatalf("allowed methods = %v", methods)
+	}
+}
+
 func TestKeyDeletionRequiresCredentialDangerousAndCSRF(t *testing.T) {
 	registry := newAdminRouteRegistry()
 	registerKeysRoutes(registry)

@@ -11,6 +11,39 @@
     </div>
   </div>
 
+  <section id="gatewayDiagnosticsSection" class="section diagnostics-panel" aria-labelledby="gatewayDiagnosticsTitle">
+    <div class="diagnostics-head">
+      <div>
+        <h2 id="gatewayDiagnosticsTitle" class="section-title-text">网关诊断</h2>
+        <p class="diagnostics-desc">基于现有运行状态、Provider、模型、凭据、预算和请求日志生成只读诊断；不会探测上游、消耗配额或改变路由。</p>
+      </div>
+      <div class="action-row diagnostics-actions">
+        <span id="gatewayDiagnosticsUpdated" class="health-updated" role="status"></span>
+        <button id="gatewayDiagnosticsRun" type="button" class="btn btn-sm btn-primary" onclick="loadGatewayDiagnostics(true)">运行诊断</button>
+      </div>
+    </div>
+    <div class="diagnostics-controls">
+      <div class="field diagnostics-model-field">
+        <label for="gatewayDiagnosticsModel">逻辑模型（可选）</label>
+        <input id="gatewayDiagnosticsModel" type="text" list="gatewayDiagnosticsModelList" maxlength="256" autocomplete="off" spellcheck="false" placeholder="模型、别名或组合 ID；留空检查整个网关">
+        <datalist id="gatewayDiagnosticsModelList"></datalist>
+      </div>
+      <p id="gatewayDiagnosticsHint" class="diagnostics-hint">留空时检查网关、客户端认证、Provider、模型、可用性证据和最近请求；填写模型后额外复用实时路由预览检查候选与排除原因。</p>
+    </div>
+    <div id="gatewayDiagnosticsError" class="health-error" role="alert" hidden></div>
+    <div id="gatewayDiagnosticsSummary" class="diagnostics-summary" aria-live="polite"></div>
+    <div id="gatewayDiagnosticsFilters" class="diagnostics-filters" role="group" aria-label="按严重级别筛选诊断"></div>
+    <div id="gatewayDiagnosticsList" class="diagnostics-list" aria-live="polite"></div>
+    <div id="gatewayDiagnosticsLimitations" class="diagnostics-limitations" role="status"></div>
+    <nav class="diagnostics-links" aria-label="诊断相关页面">
+      <button type="button" class="text-action" onclick="openDiagnosticsDestination('routing','inspect')">实时路由预览</button>
+      <button type="button" class="text-action" onclick="openDiagnosticsDestination('providers','')">Provider</button>
+      <button type="button" class="text-action" onclick="openDiagnosticsDestination('models','')">模型与授权</button>
+      <button type="button" class="text-action" onclick="openDiagnosticsDestination('quota','')">用量与配额</button>
+      <button type="button" class="text-action" onclick="openDiagnosticsDestination('logs','')">请求日志</button>
+    </nav>
+  </section>
+
   <div class="health-toolbar">
     <div class="health-filter">
       <label for="globalHealthProviderFilter">Provider 筛选</label>
