@@ -137,9 +137,10 @@
 #tab-security .security-card .access-card-head .access-refresh{width:40px;height:40px;min-height:40px}
 #tab-security .access-card-head .btn{min-height:40px}
 
-#tab-security .security-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:var(--sp-5);margin-bottom:var(--sp-5)}
-#tab-security .security-overview-left,#tab-security .security-overview-right{display:grid;gap:var(--sp-5);align-content:start}
-#tab-security .security-summary-card,#tab-security .security-quick-actions,#tab-security .security-status-card{padding:var(--sp-5);background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius)}
+#tab-security .security-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:var(--sp-5);margin-bottom:var(--sp-5);align-items:stretch}
+#tab-security .security-overview-left,#tab-security .security-overview-right{display:grid;gap:var(--sp-5);align-content:stretch}
+#tab-security .security-summary-card{display:flex;flex-direction:column}
+#tab-security .security-summary-card,#tab-security .security-status-card{padding:var(--sp-5);background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius)}
 #tab-security .security-summary-header,#tab-security .security-card-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-3);margin-bottom:var(--sp-4)}
 #tab-security .security-summary-header h3,#tab-security .security-status-card h3{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-md);font-weight:600;margin-bottom:var(--sp-4)}
 #tab-security .security-summary-header h3 svg,#tab-security .security-status-card h3 svg{width:18px;height:18px;flex:none;color:var(--text2)}
@@ -149,15 +150,7 @@
 #tab-security .security-admin-identity{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-3)}
 #tab-security .security-admin-name{font-size:24px;font-weight:650;line-height:1.3}
 #tab-security .security-badge,#tab-security .security-status-pill,#tab-security .access-badge{display:inline-flex;align-items:center;gap:var(--sp-1);padding:2px var(--sp-2);border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--surface2);color:var(--text2);font-size:var(--fs-xs);font-weight:500;line-height:1.5;white-space:nowrap}
-#tab-security .security-role-chips{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
-#tab-security .security-section-subtitle{margin-bottom:var(--sp-4);font-size:var(--fs-sm);font-weight:600;color:var(--text2)}
-#tab-security .security-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}
-#tab-security .security-action-tile{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);padding:var(--sp-4);border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);cursor:pointer;transition:border-color .15s var(--ease),background .15s var(--ease)}
-#tab-security .security-action-tile:hover{border-color:var(--accent);background:var(--accent-soft)}
-#tab-security .security-action-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#tab-security .security-action-icon{width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);background:var(--surface2)}
-#tab-security .security-action-icon svg{width:18px;height:18px;color:var(--text2)}
-#tab-security .security-action-tile span{font-size:var(--fs-sm);font-weight:500}
+#tab-security .security-role-chips{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:auto;padding-top:var(--sp-4);border-top:1px solid var(--border2)}
 #tab-security .security-status-items{display:grid;gap:var(--sp-2)}
 #tab-security .security-status-item{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-3);background:var(--surface2);border-radius:var(--radius-sm)}
 #tab-security .security-status-label{font-size:var(--fs-sm);color:var(--text2)}
@@ -236,8 +229,8 @@
   #tab-security .access-role-options{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:600px){
-  #tab-security .security-card,#tab-security .security-summary-card,#tab-security .security-quick-actions,#tab-security .security-status-card{padding:var(--sp-4)}
-  #tab-security .security-action-grid,#tab-security .access-form-grid,#tab-security .access-form-grid-three,#tab-security .access-reference-grid,#tab-security .access-role-options,#tab-security .desktop-signin-status{grid-template-columns:minmax(0,1fr)}
+  #tab-security .security-card,#tab-security .security-summary-card,#tab-security .security-status-card{padding:var(--sp-4)}
+  #tab-security .access-form-grid,#tab-security .access-form-grid-three,#tab-security .access-reference-grid,#tab-security .access-role-options,#tab-security .desktop-signin-status{grid-template-columns:minmax(0,1fr)}
   #tab-security input:not([type=checkbox],[type=hidden]),#tab-security select{min-height:44px}
   #tab-security .access-card-head .btn,#tab-security .access-row-actions .btn{min-height:44px}
   #tab-security .security-card .access-card-head .access-refresh{height:44px;min-height:44px}

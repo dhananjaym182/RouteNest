@@ -56,17 +56,27 @@ const group = (html, id) => html.split('<tbody ').slice(1).map(g => '<tbody ' + 
 
 test('one table, one tbody per provider, with the columns that used to be split across the card list', () => {
   const ui = createUI();
-  const html = load(ui, { managed: [{ ...custom, connectionIds: ['c1', 'c2'] }] });
-  for (const label of ['Provider', '状态', '类型', '凭据', '模型授权', '优先级', '最近检测', 'Base URL', '操作']) {
+  const html = load(ui, {
+    managed: [{ ...custom, connectionIds: ['c1', 'c2'] }],
+    offerings: [offering('prov_a', 'm1')],
+  });
+  for (const label of ['Provider', '状态', '类型与认证', '凭据', '模型授权', '最近检测', '操作']) {
     assert.ok(html.includes(label), 'header ' + label);
   }
   assert.equal((html.match(/<tbody /g) || []).length, 2);
   assert.equal((html.match(/<table /g) || []).length, 1);
   assert.doesNotMatch(html, /prov-card/);
+  assert.doesNotMatch(html, /header Base URL/);
   const alpha = group(html, 'prov_a');
   assert.match(alpha, />free</);
   assert.match(alpha, /token×2/);
-  assert.match(alpha, />10</, 'priority is a column');
+  assert.doesNotMatch(alpha, />10</, 'priority is not a main table column');
+
+  ui.set('_globalExpandedProviders', { prov_a: true });
+  ui.run('renderGlobalInstances(_globalData)');
+  const expanded = group(ui.html(), 'prov_a');
+  assert.match(expanded, /优先级[\s\S]*10/, 'priority lives in the expanded detail');
+  assert.match(expanded, /http:\/\/localhost:8379\/v1/, 'base URL lives in the expanded detail');
 });
 
 test('health shows in the status cell for managed providers only; built-ins keep a plain badge', () => {

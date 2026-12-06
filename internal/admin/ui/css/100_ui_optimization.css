@@ -51,6 +51,10 @@
    nearest darker step on the same hue is used for those. The text tiers are kept visibly apart
    (text > text2 > text3) so secondary copy does not read as one flat grey. */
 
+/* Screen-reader-only utility. Table captions use it to preserve a heading
+   without rendering a duplicate line above the table. */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+
 /* ---------- 3. Type rhythm ---------- */
 .large-title{font-size:var(--page-title);letter-spacing:-.02em}
 .section-title{font-size:var(--section-title);font-weight:650;letter-spacing:-.01em}

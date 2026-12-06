@@ -482,6 +482,42 @@ func TestAdminUISeparatesAdministratorSecurityFromClientKeys(t *testing.T) {
 	}
 }
 
+// Operational pages keep one navigation model per concern: Health separates
+// diagnosis, observations and reliability; Security uses its tabs instead of
+// duplicating them as quick-action tiles; Credentials states the upstream /
+// inbound boundary before the tab bar.
+func TestAdminUIPageOrganizationAvoidsDuplicateNavigation(t *testing.T) {
+	health := adminUIAsset(t, "ui/html/pages/health.html")
+	if !strings.Contains(health, `class="subtabs page-subtabs" data-page="health"`) {
+		t.Error("health page has no scoped tab bar")
+	}
+	for _, sub := range []string{"diagnostics", "availability", "reliability"} {
+		if !strings.Contains(health, `data-sub="`+sub+`"`) || !strings.Contains(health, `data-subpage="`+sub+`"`) {
+			t.Errorf("health page missing tab %q or its subpage", sub)
+		}
+	}
+
+	security := adminUIAsset(t, "ui/html/pages/security.html")
+	if strings.Contains(security, "security-quick-actions") || strings.Contains(security, "security-action-tile") {
+		t.Error("administrator security duplicates its tab navigation with quick-action tiles")
+	}
+	for _, sub := range []string{"identity", "devices", "network", "team"} {
+		if !strings.Contains(security, `data-sub="`+sub+`"`) {
+			t.Errorf("administrator security lost tab %q", sub)
+		}
+	}
+
+	accounts := adminUIAsset(t, "ui/html/pages/accounts.html")
+	for _, contract := range []string{`class="credential-boundary"`, `上游凭据`, `入站密钥`} {
+		if !strings.Contains(accounts, contract) {
+			t.Errorf("accounts and credentials missing scope boundary %q", contract)
+		}
+	}
+	if css := adminUIAsset(t, "ui/css/100_ui_optimization.css"); !strings.Contains(css, ".sr-only{position:absolute") {
+		t.Error("screen-reader-only table captions have no hiding utility")
+	}
+}
+
 func TestAdminUIUpstreamProxyOwnership(t *testing.T) {
 	network := adminUIAsset(t, "ui/html/pages/network.html")
 	providers := adminUIAsset(t, "ui/html/pages/providers.html")

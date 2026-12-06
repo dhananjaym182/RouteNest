@@ -90,7 +90,7 @@
 /* ===== 模型页：分组头按钮、统计筛选、同步结果、行内控件 ===== */
 .model-catalog-section .title-tools{flex-wrap:wrap;justify-content:flex-end}
 .model-group-toggle{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.model-stat{display:inline-flex;align-items:center;min-height:28px;margin:0 -6px;padding:2px 6px;border:1px solid transparent;border-radius:999px;background:none;font:inherit;color:inherit;cursor:pointer}
+.model-stat{display:inline-flex;align-items:center;gap:4px;min-height:28px;margin:0;padding:2px 8px;border:1px solid transparent;border-radius:999px;background:none;font:inherit;color:inherit;cursor:pointer}
 .model-stat:hover{background:var(--surface2)}
 .model-stat.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .model-stat.active b{color:inherit}

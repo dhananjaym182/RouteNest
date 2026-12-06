@@ -13,6 +13,10 @@
   </div>
   <div id="credentialAccessNote" class="security-note" role="status" hidden>当前角色没有凭据管理权限（credential.write），无法查看账号、登录连接、API 凭据或客户端密钥。如需使用，请联系拥有 credential_admin 角色的管理员。</div>
   <div id="credentialSummary" class="credential-summary" aria-live="polite"></div>
+  <div class="credential-boundary" role="note">
+    <div><strong>上游凭据</strong><span>RouteNest 调用 Provider 所用的账号与 API 凭据。</span></div>
+    <div><strong>入站密钥</strong><span>客户端调用 RouteNest 所用的 API 密钥，仅限持有凭据权限的管理员。</span></div>
+  </div>
   <div class="subtabs page-subtabs credential-view-tabs" data-page="credentials">
     <button type="button" title="上游：RouteNest 用这些登录账号调用服务" class="subtab active" data-sub="conns">OAuth 已连接账号</button>
     <button type="button" title="上游：RouteNest 用这些 Cline 账号调用服务" class="subtab" data-sub="cline">Cline 账号池</button>

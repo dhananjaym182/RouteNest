@@ -150,12 +150,13 @@ function globalProviderExpandHTML(row) {
     '<div class="prov-expand-meta">' +
       '<span><b>Base URL</b> <code class="mgmt-mono">' + esc(row.baseURL || '—') + '</code></span>' +
       '<span><b>ID</b> <code class="mgmt-mono">' + esc(row.id) + '</code></span>' +
+      (row.priority == null ? '' : '<span><b>' + esc(t('优先级')) + '</b> ' + esc(String(row.priority)) + '</span>') +
     '</div>' +
     '<div class="prov-expand-models" aria-label="' + escAttr(t('模型')) + '">' + (chips || '<span class="hint-sm">' + esc(t('暂无模型')) + '</span>') + '</div></div>';
 }
 
 // ----- table + compact list -----
-const GLOBAL_PROVIDER_COLUMNS = 9;
+const GLOBAL_PROVIDER_COLUMNS = 7;
 
 function globalProviderTableRows(rows) {
   return rows.map(row => {
@@ -167,9 +168,7 @@ function globalProviderTableRows(rows) {
         '<td>' + globalProviderTypeHTML(row) + '</td>' +
         '<td class="mgmt-num">' + formatNumber(row.credentialsCount) + '</td>' +
         '<td class="mgmt-num">' + globalProviderModelsToggleHTML(row) + '</td>' +
-        '<td class="mgmt-num">' + (row.priority == null ? '<span class="hint-xs">—</span>' : esc(String(row.priority))) + '</td>' +
         '<td>' + globalProviderCheckHTML(row) + '</td>' +
-        '<td><span class="mgmt-url mgmt-mono" title="' + escAttr(row.baseURL) + '">' + esc(row.baseURL || '—') + '</span></td>' +
         '<td><div class="mgmt-actions">' + globalProviderActionsHTML(row) + '</div></td>' +
       '</tr>' +
       '<tr class="prov-result-row"><td colspan="' + GLOBAL_PROVIDER_COLUMNS + '">' + globalProviderResultHTML(row) + '</td></tr>' +
@@ -207,12 +206,10 @@ function renderGlobalInstances(data) {
   const headers =
     globalProviderSortHeader('name', 'Provider') +
     globalProviderSortHeader('status', '状态') +
-    globalProviderSortHeader('type', '类型') +
+    globalProviderSortHeader('type', '类型与认证') +
     globalProviderSortHeader('credentials', '凭据') +
     globalProviderSortHeader('offerings', '模型授权') +
-    globalProviderSortHeader('priority', '优先级') +
     '<th scope="col">' + esc(t('最近检测')) + '</th>' +
-    globalProviderSortHeader('baseURL', 'Base URL') +
     '<th scope="col">' + esc(t('操作')) + '</th>';
   el.innerHTML = '<div class="mgmt-table-wrap provider-table-wrap"><table class="mgmt-table provider-table">' +
     '<thead><tr>' + headers + '</tr></thead>' + globalProviderTableRows(rows) + '</table></div>' +

@@ -143,7 +143,7 @@ function renderQuota() {
   }
   const provs = d.providers || [];
   if (!provs.length) {
-    listEl.innerHTML = listEmptyState(ICON_MODELS, t('暂无 Provider，先在「Providers」页添加'));
+    listEl.innerHTML = listEmptyState(ICON_MODELS, t('暂无 Provider 用量，连接账号并发起请求后显示'));
     return;
   }
   const health = d.health || {};

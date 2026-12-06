@@ -77,13 +77,6 @@
   </div>
 
   <div class="section">
-    <div class="section-title">快速上手</div>
-    <div class="section-body">
-      <div class="about-para">添加账号 → 生成 API Key → 客户端配置 <code class="inline-code">Base URL: http://127.0.0.1:3457/v1</code>。完整步骤与各客户端示例见「快速开始」页。<button class="btn btn-sm ml-8" onclick="switchTab('quickstart')">打开快速开始</button></div>
-    </div>
-  </div>
-
-  <div class="section">
     <div class="section-title">功能特性</div>
     <div class="section-body">
       <div class="about-feature-grid small-t2">
@@ -116,10 +109,10 @@
     <div class="section-title">数据与隐私</div>
     <div class="section-body">
       <div class="about-para">
-        <div>• 本程序仅在本地运行，默认监听 <code class="inline-code">127.0.0.1:3457</code>，不对外暴露。</div>
-        <div>• 账号凭据（refreshToken）存储在数据目录的 <code class="inline-code">.routenest-accounts.json</code>（Docker 中位于 /app/data，可用 ROUTENEST_DATA_DIR 配置）中，明文保存，请注意保护。</div>
-        <div>• 所有 API 请求通过本机代理转发至 Cline 官方服务器，不经过任何第三方。</div>
-        <div>• 关闭窗口即停止服务，无后台驻留进程。</div>
+        <div>• 默认仅监听 <code class="inline-code">127.0.0.1:3457</code>。托管管理需要按安全指南配置 HTTPS 与可信代理。</div>
+        <div>• Provider 凭据与令牌存储在数据目录的 <code class="inline-code">.routenest-accounts.json</code>（Docker 中位于 /app/data，可用 ROUTENEST_DATA_DIR 配置）中，明文保存，请注意保护。</div>
+        <div>• API 请求仅转发至你配置的 Provider；RouteNest 不经过额外的第三方代理。</div>
+        <div>• 桌面版关闭窗口即停止服务；CLI/服务模式无后台驻留进程。</div>
       </div>
     </div>
   </div>

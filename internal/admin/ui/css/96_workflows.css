@@ -261,6 +261,11 @@ input,select,textarea{font-size:14px}
 .credential-summary-label{margin-top:4px; color:var(--text2); font-size:13px; font-weight:600}
 .credential-summary-sub{margin-top:2px; color:var(--text3); font-size:12px; line-height:1.5}
 .credential-summary-tile.is-error .credential-summary-sub{color:var(--red)}
+.credential-boundary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.credential-boundary>div{display:grid;gap:3px;padding:10px 12px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface2)}
+.credential-boundary strong{color:var(--text);font-size:12px;font-weight:650}
+.credential-boundary span{color:var(--text3);font-size:12px;line-height:1.5}
+@media (max-width:640px){.credential-boundary{grid-template-columns:minmax(0,1fr)}}
 #credentialAccessNote{margin:0 0 20px}
 .conn-provider-host{min-width:0}
 @media (max-width:900px){.credential-summary{grid-template-columns:minmax(0,1fr)}}
