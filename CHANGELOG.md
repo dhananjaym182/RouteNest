@@ -2,7 +2,28 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
-## [0.3.0] - Unreleased
+## [0.4.0] - 2026-12-10
+
+### Added
+
+- Server-backed gateway diagnostics in the admin console for inspecting runtime health and configuration.
+- Server-authoritative live routing preview showing which account, combo and fallback a request would select before dispatch.
+- One-click Claude Code client setup from the desktop app: generate and apply the client configuration without manual file editing.
+- Optional display names for client API keys, plus clearer provider reliability signals and model capability evidence in the admin console.
+- Website additions: provider directory, client integrations and first-request walkthrough, troubleshooting guide, API matrix, and improved quick-install documentation.
+
+### Changed
+
+- The context-savings trigger is now an estimated request-token threshold with 32K–1M presets instead of a byte count. Legacy `minBytes` configurations migrate to `minTokens` (`bytes / 4`), and Request Logs show the estimated input tokens alongside the savings.
+
+### Fixed
+
+- Connecting an existing OAuth provider now yields usable models instead of an empty offering set.
+- Gateway Diagnostics English translations are complete.
+- Operational admin pages are organized consistently and bilingual labels repaired across the console.
+- Website copy no longer mixes languages and release details hydrate correctly.
+
+## [0.3.0] - 2026-12-02
 
 ### Added
 
@@ -77,6 +98,7 @@ Notable user-facing changes are grouped by release, newest first. Beta releases 
 
 See [release notes](RELEASE_NOTES.md) for installation and verification commands and [data and upgrades](README.md#data-and-upgrades) for backup details.
 
+[0.4.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0
 [0.1.0-beta.1]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.1.0-beta.1

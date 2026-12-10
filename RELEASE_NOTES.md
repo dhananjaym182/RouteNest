@@ -1,9 +1,10 @@
 # RouteNest — Headless Linux and clean release archives
 
-**Stable release.** This build adds official headless Linux distribution, Debian
-and RPM packaging, a safe local first-run setup path, and cleaner desktop
-archives. Back up existing data before upgrading. Desktop artifacts remain
-unsigned as described below.
+**Stable release.** This build adds server-backed gateway diagnostics, a live
+routing preview, one-click Claude Code client setup, estimated-token context
+savings thresholds, and the headless Linux distribution, Debian and RPM
+packaging carried forward from the previous release. Back up existing data
+before upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Documentation
 
@@ -34,6 +35,14 @@ unsigned as described below.
 - **Preserved verification pipeline.** Deterministic artifacts, SPDX SBOMs,
   `SHA256SUMS`, build attestations, immutable versioned releases and exact asset
   inventory validation remain in place.
+- **Gateway diagnostics and live routing preview.** The administrator console
+  can inspect runtime health through server-backed diagnostics and preview,
+  before dispatch, which account, combo and fallback a request would select.
+- **One-click Claude Code setup.** Desktop builds generate and apply the
+  Claude Code client configuration directly from the app.
+- **Estimated-token context savings.** The context-savings trigger is a
+  request-token threshold with 32K–1M presets; legacy byte thresholds migrate
+  automatically and Request Logs show estimated input tokens.
 - Carries forward the v0.2.0 gateway work: OpenAI/Anthropic/Responses-subset
   routing, account rotation, ordered fallback, model discovery, in-process
   context savings and auto-compaction fixes.
