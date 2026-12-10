@@ -121,3 +121,29 @@ func TestSaveProxyRoundTripIncludingCombos(t *testing.T) {
 		t.Errorf("entry provider lost: %+v", loaded.Combos[0].Entries[1])
 	}
 }
+
+func TestContextSaverNormalizeUsesTokenThreshold(t *testing.T) {
+	legacy := ContextSaver{MinBytes: 500000}
+	legacy.Normalize()
+	if legacy.MinTokens != 125000 || legacy.MinBytes != 0 {
+		t.Fatalf("legacy byte gate migrated to %+v, want 125000 tokens", legacy)
+	}
+
+	explicit := ContextSaver{MinTokens: 200000}
+	explicit.Normalize()
+	if explicit.MinTokens != 200000 || explicit.MinBytes != 0 {
+		t.Fatalf("explicit token gate = %+v", explicit)
+	}
+
+	clamped := ContextSaver{MinTokens: maxContextSaverMinTokens + 1}
+	clamped.Normalize()
+	if clamped.MinTokens != maxContextSaverMinTokens {
+		t.Fatalf("clamped token gate = %d, want %d", clamped.MinTokens, maxContextSaverMinTokens)
+	}
+
+	empty := ContextSaver{}
+	empty.Normalize()
+	if empty.MinTokens != defaultContextSaverMinTokens {
+		t.Fatalf("default token gate = %d, want %d", empty.MinTokens, defaultContextSaverMinTokens)
+	}
+}

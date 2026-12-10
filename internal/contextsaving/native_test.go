@@ -119,7 +119,7 @@ func TestNativeSkipsErrorToolResults(t *testing.T) {
 	params := map[string]any{"messages": []any{
 		map[string]any{"role": "tool", "tool_call_id": "c1", "content": "Error: build failed\n" + strings.Repeat("x", 2000)},
 	}}
-	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineNative, MinBytes: 1}
+	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineNative, MinTokens: 1}
 	receipt := CompressParams(context.Background(), policy, "m", params)
 	if receipt.Applied || receipt.Skipped != "no_filter" {
 		t.Fatalf("error output compressed: %+v", receipt)
@@ -176,7 +176,7 @@ func TestCompressParamsNative(t *testing.T) {
 		map[string]any{"role": "system", "content": "sys"},
 		map[string]any{"role": "tool", "tool_call_id": "c1", "content": buildGrepFixture(60)},
 	}}
-	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineNative, MinBytes: 1}
+	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineNative, MinTokens: 1}
 	receipt := CompressParams(context.Background(), policy, "m", params)
 	if !receipt.Applied || receipt.Engine != "native" {
 		t.Fatalf("receipt = %+v", receipt)

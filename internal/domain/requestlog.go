@@ -97,6 +97,7 @@ type RequestLog struct {
 // ContextSaverReceipt is the persisted form of one compression attempt.
 type ContextSaverReceipt struct {
 	Engine               string   `json:"engine,omitempty"`
+	EstimatedInputTokens int64    `json:"estimatedInputTokens,omitempty"`
 	BytesBefore          int64    `json:"bytesBefore,omitempty"`
 	BytesAfter           int64    `json:"bytesAfter,omitempty"`
 	EstimatedTokensSaved int64    `json:"estimatedTokensSaved,omitempty"`

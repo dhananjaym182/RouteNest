@@ -256,7 +256,7 @@ test('the write-only tabs are marked so the permission pass can disable them', (
 
 test('the egress link text matches the page it opens', () => {
   const html = asset('html/pages/routing.html');
-  assert.match(html, /showPageSubTab\('upstreams', 'cline'\);return false" class="lnk-a">全局出口代理：出口代理池内多个地址的选择方式 →/);
+  assert.match(html, /<button type="button" class="lnk-a" onclick="showPageSubTab\('upstreams', 'cline'\)">全局出口代理：出口代理池内多个地址的选择方式 →<\/button>/);
   assert.doesNotMatch(html, /网络 → 出口代理池|OpenCode Zen \/ Cline 的出口代理地址/);
 });
 
@@ -339,4 +339,16 @@ test('the flow diagram has one consistent narrow-screen layout', () => {
   assert.match(css, /@media \(max-width:420px\)\{\s*\.route-flow\{grid-template-columns:minmax\(0,1fr\)\}/);
   const base = asset('css/95_control_plane.css');
   assert.match(base, /@media \(max-width:1180px\)\{[\s\S]*?\.route-flow\{display:flex;overflow-x:auto/, 'the mid-width scroll strip remains for 901-1180px');
+});
+
+test('context savings uses a token threshold, not bytes', () => {
+  const html = asset('html/pages/routing.html');
+  assert.match(html, /id="tunCtxSaverMinTokens"/);
+  assert.match(html, /id="tunCtxSaverMinTokensPreset"/);
+  assert.match(html, /<option value="200000">200K<\/option>/);
+  assert.match(html, /<option value="1000000">1M<\/option>/);
+  assert.doesNotMatch(html, /tunCtxSaverMinBytes|最小压缩字节/);
+  const settings = asset('js/05_settings.js');
+  assert.match(settings, /minTokens: tuningNum\('tunCtxSaverMinTokens'\)/);
+  assert.doesNotMatch(settings, /minBytes/);
 });

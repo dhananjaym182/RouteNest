@@ -224,6 +224,7 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 		if receipt.Applied || receipt.Error != "" {
 			reqLog.ContextSaver = &domain.ContextSaverReceipt{
 				Engine:               receipt.Engine,
+				EstimatedInputTokens: receipt.EstimatedInputTokens,
 				BytesBefore:          receipt.BytesBefore,
 				BytesAfter:           receipt.BytesAfter,
 				EstimatedTokensSaved: receipt.EstimatedTokensSaved,

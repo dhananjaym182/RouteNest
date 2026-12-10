@@ -494,6 +494,7 @@ function openLogDetail(idx) {
     const cs = l.contextSaver;
     const rows = [];
     if (cs.engine) rows.push([t('引擎'), cs.engine]);
+    if (cs.estimatedInputTokens) rows.push([t('请求 Token（估算）'), formatTokenCount(cs.estimatedInputTokens)]);
     if (cs.bytesBefore) rows.push([t('字节'), String(cs.bytesBefore) + ' → ' + String(cs.bytesAfter || 0)]);
     if (cs.estimatedTokensSaved) rows.push([t('预计节省 Token'), formatTokenCount(cs.estimatedTokensSaved)]);
     if (cs.messagesCompressed) rows.push([t('压缩消息数'), String(cs.messagesCompressed)]);

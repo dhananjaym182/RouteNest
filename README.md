@@ -388,6 +388,8 @@ Long agent sessions re-send tool output on every turn. RouteNest can compress th
 
 **Enable it.** Open the admin console, go to **模型管理 → 路由策略 → 运行调优**, find **上下文节省**, set **启用 = 开启**, leave **压缩引擎 = 内置（推荐）**, and click **保存调优参数**. The setting applies immediately and persists. It is off by default.
 
+**Choose the token gate.** **压缩触发阈值** is an estimated request-token count, matching the rest of the admin console. `200000` means compression starts once the request is roughly 200K tokens, and `1000000` means 1M tokens; preset buttons cover 32K through 1M. `0` uses the 500-token default. The number comes from the same conservative estimator as automatic compaction, not from a provider tokenizer. Existing byte-based configurations are migrated to `bytes / 4` when loaded, so an old `500000` byte threshold becomes `125000` estimated tokens.
+
 **What it compresses.** Only tool messages, and only when a filter recognizes the format:
 
 - `git diff`, `git status`, `git log`
@@ -397,7 +399,7 @@ Long agent sessions re-send tool output on every turn. RouteNest can compress th
 
 Error-looking tool results are left byte-for-byte unchanged. A filtered result must be non-empty and at least 16 bytes smaller; otherwise the original text is kept.
 
-**What you can see.** Request Logs carry a **Context savings** section for every request that compressed, with the engine, bytes before and after, estimated tokens saved, compressed message count and the filter names. The token figure is an estimate from byte size, not a provider count.
+**What you can see.** Request Logs carry a **Context savings** section for every request that compressed, with the engine, estimated input tokens, bytes before and after, estimated tokens saved, compressed message count and the filter names. The token figures are estimates from the gateway estimator, not a provider count.
 
 **Opt out per request.** Send `X-RouteNest-Context-Saver: off` to skip compression for one request.
 

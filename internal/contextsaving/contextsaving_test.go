@@ -36,6 +36,21 @@ func TestCompressParamsDisabledAndBypass(t *testing.T) {
 	}
 }
 
+func TestCompressParamsTokenThreshold(t *testing.T) {
+	params := map[string]any{"messages": toolMessages()}
+	receipt := CompressParams(context.Background(), config.ContextSaver{
+		Enabled:   true,
+		Engine:    config.ContextSaverEngineNative,
+		MinTokens: 100000,
+	}, "m", params)
+	if receipt.Applied || receipt.Skipped != "below_min_tokens" {
+		t.Fatalf("threshold receipt = %+v", receipt)
+	}
+	if receipt.EstimatedInputTokens <= 0 || receipt.EstimatedInputTokens >= 100000 {
+		t.Fatalf("estimated input tokens = %d, want a positive value below the threshold", receipt.EstimatedInputTokens)
+	}
+}
+
 func TestCompressParamsHeadroomSuccess(t *testing.T) {
 	var gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +77,7 @@ func TestCompressParamsHeadroomSuccess(t *testing.T) {
 	defer srv.Close()
 
 	params := map[string]any{"messages": toolMessages()}
-	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: srv.URL, TimeoutMs: 2000, MinBytes: 1}
+	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: srv.URL, TimeoutMs: 2000, MinTokens: 1}
 	receipt := CompressParams(context.Background(), policy, "gpt-test", params)
 	if !receipt.Applied {
 		t.Fatalf("receipt = %+v", receipt)
@@ -90,7 +105,7 @@ func TestCompressParamsFailOpen(t *testing.T) {
 
 	original := toolMessages()
 	params := map[string]any{"messages": original}
-	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: srv.URL, TimeoutMs: 1000, MinBytes: 1}
+	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: srv.URL, TimeoutMs: 1000, MinTokens: 1}
 	receipt := CompressParams(context.Background(), policy, "m", params)
 	if receipt.Applied {
 		t.Fatalf("should fail open: %+v", receipt)
@@ -113,7 +128,7 @@ func TestCompressParamsRejectsShapeChange(t *testing.T) {
 	defer srv.Close()
 
 	params := map[string]any{"messages": toolMessages()}
-	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: srv.URL, TimeoutMs: 1000, MinBytes: 1}
+	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: srv.URL, TimeoutMs: 1000, MinTokens: 1}
 	receipt := CompressParams(context.Background(), policy, "m", params)
 	if receipt.Applied {
 		t.Fatalf("shape change must be rejected: %+v", receipt)
@@ -134,7 +149,7 @@ func TestCompressParamsNoReduction(t *testing.T) {
 	defer srv.Close()
 
 	params := map[string]any{"messages": toolMessages()}
-	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: srv.URL, TimeoutMs: 1000, MinBytes: 1}
+	policy := config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: srv.URL, TimeoutMs: 1000, MinTokens: 1}
 	receipt := CompressParams(context.Background(), policy, "m", params)
 	if receipt.Applied || receipt.Skipped != "no_reduction" {
 		t.Fatalf("receipt = %+v", receipt)

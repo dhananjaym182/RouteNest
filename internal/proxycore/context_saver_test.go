@@ -32,7 +32,7 @@ func TestStartUnifiedDispatchAppliesContextSaver(t *testing.T) {
 	defer headroom.Close()
 
 	cfg := defaultProxyConfig()
-	cfg.ContextSaver = config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: headroom.URL, TimeoutMs: 2000, MinBytes: 1}
+	cfg.ContextSaver = config.ContextSaver{Enabled: true, Engine: config.ContextSaverEngineHeadroom, URL: headroom.URL, TimeoutMs: 2000, MinTokens: 1}
 	setProxyConfig(cfg)
 	t.Cleanup(func() { setProxyConfig(defaultProxyConfig()) })
 

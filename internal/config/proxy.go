@@ -101,7 +101,11 @@ type ContextSaver struct {
 	// engine. A full .../v1/compress URL is also accepted.
 	URL       string `json:"url,omitempty"`
 	TimeoutMs int    `json:"timeoutMs,omitempty"`
-	// MinBytes skips tiny message payloads where compression is not worthwhile.
+	// MinTokens skips compression until the estimated request size reaches this
+	// token count. It is an estimated input-token gate, not a context window.
+	MinTokens int `json:"minTokens,omitempty"`
+	// MinBytes is the retired byte gate. Normalize migrates it to MinTokens
+	// (bytes/4) and clears it so persisted configs stop carrying byte units.
 	MinBytes int `json:"minBytes,omitempty"`
 	// CompressUserMessages asks the compressor to compress user turns too. Off
 	// by default: user intent should reach the model verbatim.
@@ -115,9 +119,11 @@ const (
 )
 
 const (
-	defaultContextSaverTimeoutMs = 3000
-	maxContextSaverTimeoutMs     = 30000
-	defaultContextSaverMinBytes  = 500
+	defaultContextSaverTimeoutMs    = 3000
+	maxContextSaverTimeoutMs        = 30000
+	defaultContextSaverMinTokens    = 500
+	maxContextSaverMinTokens        = 4_000_000
+	legacyContextSaverBytesPerToken = 4
 )
 
 // ContextSaverBypassParam is the transient params key set by ingress handlers
@@ -152,12 +158,19 @@ func (c *ContextSaver) Normalize() {
 	if c.TimeoutMs > maxContextSaverTimeoutMs {
 		c.TimeoutMs = maxContextSaverTimeoutMs
 	}
-	if c.MinBytes <= 0 {
-		c.MinBytes = defaultContextSaverMinBytes
+	if c.MinTokens <= 0 && c.MinBytes > 0 {
+		c.MinTokens = c.MinBytes / legacyContextSaverBytesPerToken
+		if c.MinTokens < 1 {
+			c.MinTokens = 1
+		}
 	}
-	if c.MinBytes > 10<<20 {
-		c.MinBytes = 10 << 20
+	if c.MinTokens <= 0 {
+		c.MinTokens = defaultContextSaverMinTokens
 	}
+	if c.MinTokens > maxContextSaverMinTokens {
+		c.MinTokens = maxContextSaverMinTokens
+	}
+	c.MinBytes = 0
 }
 
 // Validate rejects unsafe or unusable proxy targets. The URL is

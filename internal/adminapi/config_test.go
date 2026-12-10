@@ -368,14 +368,24 @@ func TestConfigUpdateValidatesContextSaver(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	h.Update(rec, httptest.NewRequest(http.MethodPost, "/admin/api/config", strings.NewReader(`{"contextSaver":{"enabled":true,"url":"http://127.0.0.1:8787","minBytes":1024}}`)))
+	h.Update(rec, httptest.NewRequest(http.MethodPost, "/admin/api/config", strings.NewReader(`{"contextSaver":{"enabled":true,"url":"http://127.0.0.1:8787","minTokens":1024}}`)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (%s)", rec.Code, rec.Body.String())
 	}
 	if !f.cfg.ContextSaver.Enabled || f.cfg.ContextSaver.URL != "http://127.0.0.1:8787" {
 		t.Fatalf("context saver = %+v", f.cfg.ContextSaver)
 	}
-	if f.cfg.ContextSaver.MinBytes != 1024 || f.cfg.ContextSaver.TimeoutMs != 3000 || f.cfg.ContextSaver.Engine != "native" {
+	if f.cfg.ContextSaver.MinTokens != 1024 || f.cfg.ContextSaver.TimeoutMs != 3000 || f.cfg.ContextSaver.Engine != "native" {
 		t.Fatalf("normalized context saver = %+v", f.cfg.ContextSaver)
+	}
+
+	// Legacy byte thresholds migrate to tokens (bytes/4) and are cleared.
+	rec = httptest.NewRecorder()
+	h.Update(rec, httptest.NewRequest(http.MethodPost, "/admin/api/config", strings.NewReader(`{"contextSaver":{"enabled":true,"url":"http://127.0.0.1:8787","minBytes":2048}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("legacy status = %d, want 200 (%s)", rec.Code, rec.Body.String())
+	}
+	if f.cfg.ContextSaver.MinTokens != 512 || f.cfg.ContextSaver.MinBytes != 0 {
+		t.Fatalf("legacy context saver not migrated = %+v", f.cfg.ContextSaver)
 	}
 }

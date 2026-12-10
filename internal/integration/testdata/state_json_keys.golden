@@ -73,7 +73,7 @@ contextSaver
 contextSaver.compressUserMessages
 contextSaver.enabled
 contextSaver.engine
-contextSaver.minBytes
+contextSaver.minTokens
 contextSaver.timeoutMs
 contextSaver.url
 dispatchMode
@@ -296,6 +296,7 @@ proxyStrategy
 [].contextSaver.bytesBefore
 [].contextSaver.engine
 [].contextSaver.error
+[].contextSaver.estimatedInputTokens
 [].contextSaver.estimatedTokensSaved
 [].contextSaver.filters
 [].contextSaver.messagesCompressed

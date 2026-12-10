@@ -94,6 +94,9 @@
 .log-filters{display:flex;gap:8px;align-items:center;flex:1 1 auto;min-width:min(100%,300px);justify-content:flex-end}
 .log-filters select{width:auto;min-width:96px;max-width:176px;min-height:0;height:var(--control-h-sm);padding:0 10px;font-size:var(--fs-base);flex:0 1 auto;text-overflow:ellipsis}
 .log-filters input{flex:1 1 170px;min-width:170px;min-height:0;height:var(--control-h-sm);padding:0 12px;font-size:var(--fs-base)}
+#tab-logs .page-header .toolbar-more{flex:0 0 auto}
+.toolbar-more-sep{height:1px;margin:2px 0;background:var(--border2)}
+.toolbar-more-menu .btn-danger{width:100%;justify-content:flex-start}
 .log-filters input::-webkit-search-cancel-button{cursor:pointer}
 /* 恢复跟随：悬浮胶囊（sticky 于 .main 内容顶部），入场淡落 + 呼吸圆点 */
 .log-resume-bar{position:sticky;top:10px;z-index:55;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);margin:0 auto 12px;padding:8px 10px 8px 14px;background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius-pill);box-shadow:var(--shadow-lg);font-size:13px;color:var(--text2);animation:logResumeIn .28s var(--ease)}
@@ -243,8 +246,7 @@
 .quota-block-num{color:var(--text2);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .quota-block-note{margin-top:6px;font-size:11px;color:var(--text2)}
 .quickstart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-.about-feature-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-@media (max-width:760px){.quickstart-grid,.about-feature-grid{grid-template-columns:1fr}}
+@media (max-width:760px){.quickstart-grid{grid-template-columns:1fr}}
 .quickstart-card{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;position:relative}
 .quickstart-card-title{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px}
 .quickstart-code{margin:0;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;color:var(--text);white-space:pre-wrap;word-break:break-all}
@@ -302,3 +304,9 @@
   .auto-client-badge{align-self:flex-start}
   .auto-client-fields{grid-template-columns:1fr}
 }
+
+/* Context-saver token gate: keep the numeric threshold and the common
+   32K–1M preset on one line, with the preset yielding to narrow fields. */
+.ctx-token-row{display:flex;align-items:center;gap:8px}
+.ctx-token-row input{flex:1 1 auto;min-width:0}
+.ctx-token-row select{flex:0 0 auto;width:auto;min-width:96px}

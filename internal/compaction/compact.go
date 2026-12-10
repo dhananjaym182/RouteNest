@@ -11,13 +11,12 @@ import (
 	"routenest/internal/domain"
 	"routenest/internal/models"
 	"routenest/internal/routing"
+	"routenest/internal/tokenestimate"
 	"routenest/internal/zen"
 	"sort"
 	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 // ============================================================================
@@ -456,85 +455,17 @@ func callSummaryModel(model, prompt string, maxSummary int) (string, error) {
 //
 // The estimator is deliberately conservative (same 3-chars-per-token assumption
 // ExtremeRouter uses): JSON-bytes/4 is ~20% optimistic for dense code, so
-// requests reached the upstream context window before compaction fired.
+// requests reached the upstream context window before compaction fired. The
+// implementation lives in internal/tokenestimate so context savings uses the
+// same gate.
 
-// countTokenWeight returns a pessimistic character weight: non-whitespace
-// ASCII counts 1 while every non-ASCII rune counts 3 (one CJK char ≈ 1 token).
-func countTokenWeight(s string) int {
-	weight := 0
-	for _, r := range s {
-		if unicode.IsSpace(r) {
-			continue
-		}
-		if r < utf8.RuneSelf {
-			weight++
-		} else {
-			weight += 3
-		}
-	}
-	return weight
-}
+func countTokenWeight(s string) int { return tokenestimate.Weight(s) }
 
-// estimateText estimates the token count of plain text.
-func estimateText(s string) int { return countTokenWeight(s) / 3 }
+func estimateText(s string) int { return tokenestimate.Text(s) }
 
-func estimateJSON(v any) int {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return 0
-	}
-	return len(b) / 4
-}
+func estimateJSON(v any) int { return tokenestimate.JSON(v) }
 
-// estimateRequestTokens estimates the input tokens of a chat request, counting
-// message text, reasoning text, tool-call arguments, tool schemas and a
-// top-level system prompt. It falls back to estimateJSON for shapes without
-// recognisable messages.
-func estimateRequestTokens(params map[string]any) int {
-	weight := 0
-	counted := false
-	if msgs, ok := params["messages"].([]any); ok {
-		for _, raw := range msgs {
-			mm, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			counted = true
-			weight += countTokenWeight(msgText(mm))
-			weight += countTokenWeight(strField(mm, "reasoning_content"))
-			if tcs, ok := mm["tool_calls"].([]any); ok {
-				for _, tc := range tcs {
-					tcm, _ := tc.(map[string]any)
-					fn, _ := tcm["function"].(map[string]any)
-					if fn == nil {
-						continue
-					}
-					weight += countTokenWeight(strField(fn, "name"))
-					weight += countTokenWeight(strField(fn, "arguments"))
-				}
-			}
-		}
-	}
-	if system := strField(params, "system"); system != "" {
-		counted = true
-		weight += countTokenWeight(system)
-	}
-	for _, key := range []string{"tools", "functions"} {
-		v, ok := params[key]
-		if !ok {
-			continue
-		}
-		b, err := json.Marshal(v)
-		if err != nil {
-			continue
-		}
-		weight += countTokenWeight(string(b))
-	}
-	if !counted {
-		return estimateJSON(params)
-	}
-	return weight / 3
-}
+func estimateRequestTokens(params map[string]any) int { return tokenestimate.Request(params) }
 
 // RequestSessionID 会话标识：优先 x-opencode-session 头，其次 body.session_id。
 func RequestSessionID(params map[string]any, hdr http.Header) string {

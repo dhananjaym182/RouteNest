@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"routenest/internal/config"
+	"routenest/internal/tokenestimate"
 )
 
 // BypassParam is a transient params key set by ingress handlers when the client
@@ -28,6 +29,7 @@ const maxCompressResponseBytes = 32 << 20
 type Receipt struct {
 	Engine               string   `json:"engine,omitempty"`
 	Applied              bool     `json:"applied"`
+	EstimatedInputTokens int64    `json:"estimatedInputTokens,omitempty"`
 	BytesBefore          int64    `json:"bytesBefore,omitempty"`
 	BytesAfter           int64    `json:"bytesAfter,omitempty"`
 	EstimatedTokensSaved int64    `json:"estimatedTokensSaved,omitempty"`
@@ -51,32 +53,36 @@ func CompressParams(ctx context.Context, policy config.ContextSaver, model strin
 	if !ok || len(messages) == 0 {
 		return Receipt{Skipped: "no_messages"}
 	}
+	estimatedTokens := tokenestimate.Request(params)
+	if estimatedTokens < policy.MinTokens {
+		return Receipt{Skipped: "below_min_tokens", EstimatedInputTokens: int64(estimatedTokens)}
+	}
 	before, err := json.Marshal(messages)
 	if err != nil {
-		return Receipt{Error: "encode messages: " + err.Error()}
-	}
-	if len(before) < policy.MinBytes {
-		return Receipt{Skipped: "below_min_bytes", BytesBefore: int64(len(before))}
+		return Receipt{Skipped: "encode_failed", Error: "encode messages: " + err.Error()}
 	}
 	if policy.Engine == config.ContextSaverEngineHeadroom {
-		return compressHeadroom(ctx, policy, model, params, messages, before)
+		receipt := compressHeadroom(ctx, policy, model, params, messages, before)
+		receipt.EstimatedInputTokens = int64(estimatedTokens)
+		return receipt
 	}
 	engine := "native"
 	compressed, filters := compressNativeMessages(messages, policy.CompressUserMessages)
 	if len(filters) == 0 {
-		return Receipt{Engine: engine, BytesBefore: int64(len(before)), Skipped: "no_filter"}
+		return Receipt{Engine: engine, EstimatedInputTokens: int64(estimatedTokens), BytesBefore: int64(len(before)), Skipped: "no_filter"}
 	}
 	after, err := json.Marshal(compressed)
 	if err != nil {
-		return Receipt{Engine: engine, BytesBefore: int64(len(before)), Filters: filters, Error: "encode compressed messages: " + err.Error()}
+		return Receipt{Engine: engine, EstimatedInputTokens: int64(estimatedTokens), BytesBefore: int64(len(before)), Filters: filters, Error: "encode compressed messages: " + err.Error()}
 	}
 	if len(after) >= len(before) {
-		return Receipt{Engine: engine, BytesBefore: int64(len(before)), BytesAfter: int64(len(after)), Filters: filters, Skipped: "no_reduction"}
+		return Receipt{Engine: engine, EstimatedInputTokens: int64(estimatedTokens), BytesBefore: int64(len(before)), BytesAfter: int64(len(after)), Filters: filters, Skipped: "no_reduction"}
 	}
 	params["messages"] = compressed
 	return Receipt{
 		Engine:               engine,
 		Applied:              true,
+		EstimatedInputTokens: int64(estimatedTokens),
 		BytesBefore:          int64(len(before)),
 		BytesAfter:           int64(len(after)),
 		EstimatedTokensSaved: int64(len(before)-len(after)) / 4,

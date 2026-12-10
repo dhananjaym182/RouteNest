@@ -58,7 +58,7 @@
             <button type="button" class="btn btn-sm" onclick="addModelToChain()">添加</button>
           </div>
           <div class="hint-sm mt-4">逗号分隔模型 ID，可用 free 表示内置免费回退链；留空则自动回退到内置免费链。允许填写不在上方列表里的模型 ID（列表外的模型实测仍可用时可直接填入，同步列表只是参考）；失效条目由冷却与故障转移自动跳过</div>
-          <div class="field-hint mt-2"><a href="#" onclick="switchTab('combos');return false" class="lnk-a">组合的回退顺序与紧急回退在「模型组合」页管理 →</a></div>
+          <div class="field-hint mt-2"><button type="button" class="lnk-a" onclick="switchTab('combos')">组合的回退顺序与紧急回退在「模型组合」页管理 →</button></div>
         </div>
       </div>
       <div class="form-row">
@@ -77,8 +77,8 @@
       </div>
       <div class="form-group-label">策略与回退一览</div>
       <div class="field-hint">本页「轮询策略」= 从 Cline 账号池取号的方式（quality 同时参与自定义 Provider 评分排序）；全局「回退模型链」是组合失败的最终兜底。其余两处策略选择器在别的页面：</div>
-      <div class="field-hint mt-2"><a href="#" onclick="showPageSubTab('upstreams', 'cline');return false" class="lnk-a">全局出口代理：出口代理池内多个地址的选择方式 →</a></div>
-      <div class="field-hint mt-2"><a href="#" onclick="switchTab('combos');return false" class="lnk-a">模型组合页：组合条目顺序与紧急回退 →</a></div>
+      <div class="field-hint mt-2"><button type="button" class="lnk-a" onclick="showPageSubTab('upstreams', 'cline')">全局出口代理：出口代理池内多个地址的选择方式 →</button></div>
+      <div class="field-hint mt-2"><button type="button" class="lnk-a" onclick="switchTab('combos')">模型组合页：组合条目顺序与紧急回退 →</button></div>
     </div>
   </div>
   </div>
@@ -146,7 +146,20 @@
         <div class="field"><label for="tunCtxSaverEngine">压缩引擎</label>
           <select id="tunCtxSaverEngine" onchange="syncCtxSaverFields()"><option value="native">内置（推荐）</option><option value="headroom">Headroom（外部服务）</option></select>
         </div>
-        <div class="field"><label for="tunCtxSaverMinBytes">最小压缩字节</label><input type="number" id="tunCtxSaverMinBytes" min="0" max="10485760" placeholder="500"></div>
+        <div class="field ctx-token-field"><label for="tunCtxSaverMinTokens">压缩触发阈值（请求 Token）</label>
+          <div class="ctx-token-row">
+            <input type="number" id="tunCtxSaverMinTokens" min="0" max="4000000" step="1" placeholder="200000" oninput="syncCtxSaverTokenPreset()">
+            <select id="tunCtxSaverMinTokensPreset" aria-label="常用 Token 阈值" onchange="setCtxSaverTokenPreset(this.value)">
+              <option value="">自定义</option>
+              <option value="32000">32K</option>
+              <option value="128000">128K</option>
+              <option value="200000">200K</option>
+              <option value="500000">500K</option>
+              <option value="1000000">1M</option>
+            </select>
+          </div>
+          <div class="field-hint">仅当估算请求达到该 Token 数时压缩工具输出。200000 = 200K，1000000 = 1M；0 使用默认。</div>
+        </div>
         <div class="field"><label for="tunCtxSaverUser">压缩用户消息</label>
           <select id="tunCtxSaverUser"><option value="false">关闭（推荐）</option><option value="true">开启</option></select>
         </div>
