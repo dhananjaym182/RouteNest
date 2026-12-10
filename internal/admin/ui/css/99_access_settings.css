@@ -115,7 +115,7 @@
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea{min-height:44px}
   #tab-logs .log-actions .btn,#tab-logs .log-chip,#tab-logs select{min-height:40px}
   #toolbarMoreBtn,#syncModelsBtn,#syncOcModelsBtn{min-height:40px}
-  a.lnk-a,.about-links a{display:inline-flex;align-items:center;min-height:40px}
+  a.lnk-a,button.lnk-a,.about-links a{display:inline-flex;align-items:center;min-height:40px}
 }
 
 .access-team-details{margin-top:var(--sp-6)}

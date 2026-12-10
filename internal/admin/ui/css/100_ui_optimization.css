@@ -42,7 +42,7 @@
 }
 
 /* ---------- 2. Colour tokens ----------
-   The palette (RightStockAI brand violet, gray neutrals, success / error / warning) is defined once,
+   The palette (RouteNest brand violet, gray neutrals, success / error / warning) is defined once,
    in 00_base.css. Nothing here overrides it, so a token has exactly one value per theme.
 
    WCAG AA (4.5:1) is enforced for text, muted text, accent and status colours on every surface
@@ -460,13 +460,13 @@ html[dir="rtl"] th:last-child,html[dir="rtl"] td:last-child{text-align:left}
   min-height:44px;
   height:44px;
   border-radius:var(--radius-sm);
-  background:linear-gradient(135deg, #7358F5 0%, #673DE6 100%) !important;
+  background:linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%) !important;
   color:#ffffff !important;
   font-size:var(--fs-base);
   font-weight:600;
   border:none !important;
   cursor:pointer;
-  box-shadow:0 4px 14px rgba(103,61,230,0.28) !important;
+  box-shadow:0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent) !important;
   transition:all 0.15s ease;
   display:flex;
   align-items:center;
@@ -475,7 +475,7 @@ html[dir="rtl"] th:last-child,html[dir="rtl"] td:last-child{text-align:left}
 .auth-page .btn.btn-primary.btn-block:hover:not(:disabled){
   filter:brightness(1.08) !important;
   transform:translateY(-1px) !important;
-  box-shadow:0 6px 20px rgba(103,61,230,0.38) !important;
+  box-shadow:0 6px 20px color-mix(in srgb, var(--accent) 40%, transparent) !important;
 }
 .auth-page .btn.btn-primary.btn-block:active:not(:disabled){
   transform:translateY(0) !important;
@@ -869,4 +869,18 @@ html:not([data-admin-auth="authenticated"]){scrollbar-gutter:stable}
 @keyframes gateway-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){
   .gateway-status.is-checking .gateway-status-dot{animation:none}
+}
+
+/* ---------- 18. Touch targets ----------
+   Phone layouts keep the same controls but give primary actions a 40px floor
+   so header and card actions are reliably tappable. Dense row actions stop at
+   32px to avoid inflating operational lists. */
+@media (max-width:760px){
+  .btn{min-height:44px}
+  .btn-sm{min-height:40px}
+  .tool-btn{width:36px;height:36px}
+  .page-header .action-row .btn,.page-header .toolbar-more>.btn{min-height:44px}
+  .mgmt-actions .btn,.pc-actions .btn,.prov-models-toggle,
+  #globalInstances .mgmt-actions .btn,#globalInstances .mgmt-actions .btn-icon{min-height:32px}
+  .row-toolbar .btn,.quickstart-card .copy-btn{min-height:32px}
 }

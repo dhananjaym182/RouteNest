@@ -2,18 +2,26 @@
   <div class="page-header">
     <div>
       <div class="page-kicker">系统</div>
-      <div class="large-title">设置与运行时</div>
+      <div class="large-title">系统设置</div>
       <div class="large-subtitle">进入常用系统设置，并查看当前进程、版本、地址和项目资料。</div>
     </div>
   </div>
 
+  <div class="subtabs page-subtabs" data-page="about">
+    <button type="button" class="subtab active" data-sub="settings">常用设置</button>
+    <button type="button" class="subtab" data-sub="about">关于本机</button>
+  </div>
+
+  <div class="page-subpage" data-subpage="settings">
   <div class="settings-hub" aria-label="系统设置入口">
     <button type="button" class="settings-hub-card" onclick="switchTab('security')"><strong>管理员安全</strong><span>密码、恢复码、用户权限、会话与单点登录</span></button>
     <button type="button" class="settings-hub-card" onclick="showPageSubTab('routing','tuning')"><strong>运行调优</strong><span>重试、流式、亲和和错误规则</span></button>
     <button type="button" class="settings-hub-card" onclick="showPageSubTab('upstreams','cline')"><strong>全局出口代理</strong><span>所有 Provider 共用的代理池与出口策略</span></button>
     <button type="button" class="settings-hub-card" onclick="switchTab('quickstart')"><strong>客户端接入</strong><span>Base URL、协议与快速验证示例</span></button>
   </div>
+  </div>
 
+  <div class="page-subpage" data-subpage="about" style="display:none">
   <div class="section">
     <div class="section-title">应用信息</div>
     <div class="section-body">
@@ -77,22 +85,6 @@
   </div>
 
   <div class="section">
-    <div class="section-title">功能特性</div>
-    <div class="section-body">
-      <div class="about-feature-grid small-t2">
-        <div>多账号轮询（轮询 / 填满 / 随机）</div>
-        <div>OpenAI 与 Anthropic 双协议</div>
-        <div>429 冷却与自动恢复</div>
-        <div>账号导出 / 导入</div>
-        <div>OAuth 系统浏览器登录</div>
-        <div>请求日志与统计</div>
-        <div>System Prompt 覆盖</div>
-        <div>跨平台桌面端</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="section">
     <div class="section-title">项目链接</div>
     <div class="section-body">
       <div class="about-links">
@@ -115,6 +107,7 @@
         <div>• 桌面版关闭窗口即停止服务；CLI/服务模式无后台驻留进程。</div>
       </div>
     </div>
+  </div>
   </div>
 </div>
 

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 // Colour tokens are defined once, in 00_base.css (no later layer overrides them). This gate
 // resolves them per theme and fails if body text, muted text, accent text or status text drop
 // below WCAG AA on any surface, if the text tiers collapse into one flat grey, or if the
-// RightStockAI brand palette (share-market-app globals.css / brand.config.ts) drifts.
+// RouteNest brand palette (website/assets/css/base.css) drifts.
 const uiDir = new URL('../internal/admin/ui/', import.meta.url);
 const css = name => readFileSync(new URL('css/' + name, uiDir), 'utf8');
 const base = css('00_base.css');
@@ -49,12 +49,12 @@ for (const [name, t] of Object.entries(themes)) {
   });
 }
 
-test('accent, text and surfaces are the RightStockAI brand palette', () => {
+test('accent, text and surfaces are the RouteNest brand palette', () => {
   const { light, dark } = themes;
-  assert.equal(light.accent, '#673DE6');        // brand-600
-  assert.equal(light['accent-hover'], '#471EA7'); // brand-700
-  assert.equal(dark.accent, '#9D99FF');         // brand-400
-  assert.equal(dark['accent-hover'], '#BCBDFF'); // brand-300
+  assert.equal(light.accent, '#5B3DF5');         // website --accent (light)
+  assert.equal(light['accent-hover'], '#4527D6'); // website --accent-hover (light)
+  assert.equal(dark.accent, '#A78BFA');          // website --accent (dark)
+  assert.equal(dark['accent-hover'], '#C4B5FD'); // website --accent-hover (dark)
   assert.equal(light.text, '#101828');          // gray-900
   assert.equal(dark.text, '#F9FAFB');           // gray-50
   assert.equal(dark.surface, '#101828');        // gray-900
@@ -64,9 +64,11 @@ test('accent, text and surfaces are the RightStockAI brand palette', () => {
 
 test('no layer re-declares colour tokens, and the retired navy/violet palette is gone', () => {
   const OLD = /#(0b1020|f7f8fc|7968f8|6655e8|5b8cff|182238|2a3854|111a2d|4778e8|182033|7e6ef8|5a47e0)\b/i;
+  const FOREIGN = /RightStockAI|share-market-app|brand\.config\.ts/i;
   for (const file of readdirSync(new URL('css/', uiDir)).filter(f => f.endsWith('.css'))) {
     const source = css(file);
     assert.doesNotMatch(source.replace(/\/\*[\s\S]*?\*\//g, ''), OLD, file + ' still hard-codes the retired palette');
+    assert.doesNotMatch(source, FOREIGN, file + ' still references another product\'s brand config');
     if (file !== '00_base.css') {
       assert.doesNotMatch(source.replace(/\/\*[\s\S]*?\*\//g, ''), /^\s*--(text|text2|text3|accent|accent-hover|green|red|yellow|bg|surface[23]?)\s*:/m, file + ' re-declares a colour token');
     }

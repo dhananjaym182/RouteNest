@@ -1,18 +1,18 @@
 /* ===== 设计令牌（浅色为默认，data-theme="dark" 覆盖同名颜色令牌） ===== */
 :root{
   color-scheme:light;
-  /* RightStockAI brand palette (share-market-app globals.css / brand.config.ts): brand violet
-     scale, gray neutrals, success / error / warning scales. Where a scale's mid-tone fails
+  /* RouteNest brand palette, shared with website/assets/css/base.css: violet accent,
+     gray neutrals, success / error / warning scales. Where a scale's mid-tone fails
      WCAG AA as small text on every surface, the nearest darker step is used (see
      tools/admin_theme_contrast.test.mjs). */
   --bg:#F7F8FA;--surface:#FFFFFF;--surface2:#F2F4F7;--surface3:#E4E7EC;
   --border:#DFE3EA;--border2:#EBEEF2;
   --text:#101828;--text2:#344054;--text3:#475467;
-  --accent:#673DE6;--accent-hover:#471EA7;--accent-soft:rgba(103,61,230,.10);--accent2:#0086C9;
+  --accent:#5B3DF5;--accent-hover:#4527D6;--accent-soft:rgba(91,61,245,.10);--accent2:#0086C9;
   --green:#027646;--green-hover:#05603A;--green-soft:rgba(2,118,70,.11);
   --red:#C3271B;--red-soft:rgba(195,39,27,.10);
   --yellow:#AE4409;--yellow-soft:rgba(174,68,9,.11);
-  --purple:#673DE6;--purple-soft:rgba(103,61,230,.11);
+  --purple:#7C5CFC;--purple-soft:rgba(124,92,252,.11);
   --cyan:#026AA2;--cyan-soft:rgba(2,106,162,.10);
   --on-accent:#ffffff;--on-button-accent:var(--on-accent);
   --switch-off:#D0D5DD;--switch-knob:#ffffff;
@@ -39,15 +39,15 @@
 }
 [data-theme="dark"]{
   color-scheme:dark;
-  /* Dark ladder follows the app: gray-950 page, gray-900 / gray-800 surfaces, brand-400 accent. */
+  /* Dark ladder follows the app: gray-950 page, gray-900 / gray-800 surfaces, brand-300 accent. */
   --bg:#0C111D;--surface:#101828;--surface2:#1D2939;--surface3:#283446;
   --border:#344054;--border2:#283446;
   --text:#F9FAFB;--text2:#D0D5DD;--text3:#98A2B3;
-  --accent:#9D99FF;--accent-hover:#BCBDFF;--accent-soft:rgba(157,153,255,.16);--accent2:#36BFFA;
+  --accent:#A78BFA;--accent-hover:#C4B5FD;--accent-soft:rgba(167,139,250,.16);--accent2:#36BFFA;
   --green:#32D583;--green-hover:#6CE9A6;--green-soft:rgba(50,213,131,.14);
   --red:#F97066;--red-soft:rgba(249,112,102,.14);
   --yellow:#FDB022;--yellow-soft:rgba(253,176,34,.14);
-  --purple:#BCBDFF;--purple-soft:rgba(188,189,255,.15);
+  --purple:#C4B5FD;--purple-soft:rgba(196,181,253,.15);
   --cyan:#36BFFA;--cyan-soft:rgba(54,191,250,.14);
   --on-accent:#FFFFFF;--on-button-accent:var(--bg);
   --switch-off:#475467;--switch-knob:#F9FAFB;

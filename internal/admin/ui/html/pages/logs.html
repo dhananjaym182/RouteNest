@@ -8,12 +8,16 @@
     <div class="action-row">
       <button class="btn btn-sm btn-primary" id="logFollowBtn" onclick="toggleLogFollow(this)" title="自动跟随新日志">跟随新日志</button>
       <button class="btn btn-sm" onclick="loadRequestLogs(true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>刷新</button>
-      <span class="toolbar-sep" aria-hidden="true"></span>
-      <button class="btn btn-sm" onclick="downloadLogs(this)" title="下载当前筛选结果">下载</button>
-      <button class="btn btn-sm" onclick="downloadErrorLogs(this)" title="仅下载失败请求">下载错误日志</button>
-      <span class="toolbar-sep" aria-hidden="true"></span>
-      <button class="btn btn-sm" onclick="toggleLogFullscreen(this)" title="全屏">全屏</button>
-      <button class="btn btn-sm btn-danger" onclick="clearRequestLogs(this)" title="清空全部日志">清空</button>
+      <div class="toolbar-more" id="logMore">
+        <button type="button" class="btn btn-sm" id="logMoreBtn" onclick="toggleToolbarMore(event,'logMore')" aria-haspopup="true" aria-expanded="false">更多操作 ▾</button>
+        <div class="toolbar-more-menu">
+          <button type="button" class="btn btn-sm" onclick="downloadLogs(this)" title="下载当前筛选结果">下载</button>
+          <button type="button" class="btn btn-sm" onclick="downloadErrorLogs(this)" title="仅下载失败请求">下载错误日志</button>
+          <button type="button" class="btn btn-sm" onclick="toggleLogFullscreen(this)" title="全屏">全屏</button>
+          <div class="toolbar-more-sep" role="separator"></div>
+          <button type="button" class="btn btn-sm btn-danger" onclick="clearRequestLogs(this)" title="清空全部日志">清空</button>
+        </div>
+      </div>
     </div>
   </div>
   <div class="log-toolbar">

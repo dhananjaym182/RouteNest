@@ -7,6 +7,7 @@ let _gatewayDiagnosticsError = '';
 let _gatewayDiagnosticsLoading = false;
 let _gatewayDiagnosticsGeneration = 0;
 let _gatewayDiagnosticsSeverity = '';
+let _gatewayDiagnosticsMobileFilterApplied = false;
 let _gatewayDiagnosticsStarted = false;
 
 const _gatewayDiagnosticSeverities = ['critical', 'warning', 'unknown', 'information', 'healthy'];
@@ -390,7 +391,11 @@ function gatewayDiagnosticsFilters(data) {
   if (!filters) return;
   const counts = data.counts || {};
   const total = (data.diagnostics || []).length;
-  const entries = [{ value: '', label: '全部', count: total }].concat(
+  const attention = (counts.critical || 0) + (counts.warning || 0) + (counts.unknown || 0);
+  const entries = [
+    { value: '', label: '全部', count: total },
+    { value: '__attention', label: '需要关注', count: attention },
+  ].concat(
     _gatewayDiagnosticSeverities.map(severity => ({ value: severity, label: _gatewayDiagnosticSeverityLabels[severity], count: counts[severity] || 0 }))
   );
   filters.innerHTML = entries.map(entry => {
@@ -406,7 +411,9 @@ function gatewayDiagnosticsEvidence(evidence) {
   const rows = Object.keys(evidence).sort().map(key =>
     '<div><dt>' + esc(gatewayDiagnosticsEvidenceLabel(key)) + '</dt><dd><code>' + esc(gatewayDiagnosticsValue(evidence[key])) + '</code></dd></div>'
   ).join('');
-  return '<dl class="diagnostics-evidence">' + rows + '</dl>';
+  const open = window.matchMedia && window.matchMedia('(max-width:760px)').matches ? '' : ' open';
+  return '<details class="diagnostics-evidence-details"' + open + '><summary>' + esc(t('证据')) + '</summary>' +
+    '<dl class="diagnostics-evidence">' + rows + '</dl></details>';
 }
 
 function gatewayDiagnosticsDestinationLabel(destination) {
@@ -472,12 +479,22 @@ function gatewayDiagnosticsLimitations(data) {
 function renderGatewayDiagnostics() {
   const data = _gatewayDiagnosticsData;
   if (!data) return;
+  if (!_gatewayDiagnosticsMobileFilterApplied) {
+    _gatewayDiagnosticsMobileFilterApplied = true;
+    if (!_gatewayDiagnosticsSeverity && window.matchMedia && window.matchMedia('(max-width:760px)').matches) {
+      _gatewayDiagnosticsSeverity = '__attention';
+    }
+  }
   gatewayDiagnosticsStatus();
   gatewayDiagnosticsSummary(data);
   gatewayDiagnosticsFilters(data);
   const list = _('gatewayDiagnosticsList');
   if (list) {
-    const diagnostics = (data.diagnostics || []).filter(item => !_gatewayDiagnosticsSeverity || item.severity === _gatewayDiagnosticsSeverity);
+    const diagnostics = (data.diagnostics || []).filter(item => {
+      if (!_gatewayDiagnosticsSeverity) return true;
+      if (_gatewayDiagnosticsSeverity === '__attention') return ['critical', 'warning', 'unknown'].includes(item.severity);
+      return item.severity === _gatewayDiagnosticsSeverity;
+    });
     if (!diagnostics.length) {
       list.innerHTML = '<div class="health-empty"><strong>' + esc(t(_gatewayDiagnosticsSeverity ? '没有匹配此严重级别的诊断' : '没有诊断结果')) + '</strong><span>' + esc(t('调整严重级别筛选或重新运行诊断。')) + '</span></div>';
     } else {

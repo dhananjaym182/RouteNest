@@ -26,6 +26,7 @@
 .hint-mut{font-size:12px;color:var(--text2)}
 .mono-plain{font-family:ui-monospace,'SF Mono','Cascadia Code','Consolas',monospace}
 .lnk-a{color:var(--accent);cursor:pointer;text-decoration:none}
+button.lnk-a{background:none;border:0;padding:0;font:inherit;text-align:left}
 .lnk-a:hover{text-decoration:underline}
 .about-kv{color:var(--text3);display:inline-block;width:80px}
 .page-sub-title{font-size:13px;color:var(--text2);margin-top:2px}

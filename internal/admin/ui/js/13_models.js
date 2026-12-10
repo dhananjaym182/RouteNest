@@ -730,12 +730,14 @@ async function bulkModelToggle(mode) {
   refreshDefaultModelSetting();
 }
 
-// ===== 模型工具栏「更多」溢出菜单：开关 + 点击外部收起（vanilla，无外部库） =====
-function _setToolbarMoreOpen(open) {
-  const more = _('modelBulkMore'), btn = _('toolbarMoreBtn');
-  if (more) more.classList.toggle('open', open);
+// ===== 工具栏「更多」溢出菜单：开关 + 点击外部收起（vanilla，无外部库） =====
+function _setToolbarMoreOpen(open, idOrEl) {
+  const more = typeof idOrEl === 'string' ? _(idOrEl) : (idOrEl || _('modelBulkMore'));
+  if (!more) return;
+  const btn = more.querySelector('[aria-haspopup="true"]') || _('toolbarMoreBtn');
+  more.classList.toggle('open', open);
   if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (more && open) _alignToolbarMoreMenu(more);
+  if (open) _alignToolbarMoreMenu(more);
 }
 // 菜单默认贴按钮右缘向左展开；按钮靠近左侧（工具栏换行后）放不下时改为贴左缘向右展开，
 // 这样菜单总是接在按钮正下方，不会伸出视口
@@ -746,23 +748,34 @@ function _alignToolbarMoreMenu(more) {
   const width = menu.offsetWidth || 160;
   if (more.getBoundingClientRect().right - width < 8) more.classList.add('align-left');
 }
-function toggleToolbarMore(ev) {
+function _openToolbarMenus() {
+  const open = new Set([...document.querySelectorAll('.toolbar-more.open')]);
+  ['modelBulkMore', 'logMore'].forEach(id => {
+    const more = _(id);
+    if (more && more.classList && more.classList.contains('open')) open.add(more);
+  });
+  return [...open];
+}
+function toggleToolbarMore(ev, id) {
   ev.stopPropagation();
-  const more = _('modelBulkMore');
-  if (more) _setToolbarMoreOpen(!more.classList.contains('open'));
+  const more = _(id || 'modelBulkMore');
+  if (more) _setToolbarMoreOpen(!more.classList.contains('open'), more);
 }
 document.addEventListener('click', e => {
-  const more = _('modelBulkMore');
-  if (more && more.classList.contains('open') && !more.contains(e.target)) _setToolbarMoreOpen(false);
+  _openToolbarMenus().forEach(more => {
+    if (!more.contains(e.target)) _setToolbarMoreOpen(false, more);
+  });
 });
 // Esc 收起菜单并把焦点还给按钮
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  const more = _('modelBulkMore');
-  if (!more || !more.classList.contains('open')) return;
-  _setToolbarMoreOpen(false);
-  const btn = _('toolbarMoreBtn');
-  if (btn) btn.focus();
+  const open = _openToolbarMenus();
+  if (!open.length) return;
+  open.forEach(more => {
+    const btn = (more.querySelector && more.querySelector('[aria-haspopup="true"]')) || _('toolbarMoreBtn');
+    _setToolbarMoreOpen(false, more);
+    if (btn) btn.focus();
+  });
 });
 
 // 修改模型上下文/最大输出：压缩阈值按此计算，设置后 zen 同步保留该值
