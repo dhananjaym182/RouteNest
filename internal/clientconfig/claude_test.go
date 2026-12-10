@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -13,7 +14,9 @@ const testGateway = "http://127.0.0.1:3457"
 
 func testEnvironment(t *testing.T) Environment {
 	t.Helper()
-	env := Environment{GOOS: "linux", Home: t.TempDir()}
+	// Simulate the host platform: a Linux fixture cannot be created faithfully
+	// on Windows (no executable bits, no POSIX modes) and vice versa.
+	env := Environment{GOOS: runtime.GOOS, Home: t.TempDir()}
 	bin := filepath.Join(env.Home, ".local", "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
 		t.Fatal(err)
@@ -187,7 +190,9 @@ func TestPlanPreservesUnrelatedSettingsAndWritesVerifiedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows ignores Unix permission bits, so only assert the private mode
+	// where it is meaningful.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("settings mode = %04o", info.Mode().Perm())
 	}
 	backup, err := os.ReadFile(result.BackupPath)
@@ -318,6 +323,9 @@ func TestApplyReportsPermissionFailureWithoutChangingOriginal(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root bypasses directory permissions")
 	}
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod 0500 does not deny writes on Windows")
+	}
 	env := testEnvironment(t)
 	path := writeTestSettings(t, env, `{"theme":"dark"}`)
 	dir := filepath.Dir(path)
@@ -386,7 +394,9 @@ func TestApplyCreatesPrivateFileWithoutBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows ignores Unix permission bits, so only assert the private mode
+	// where it is meaningful.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("new file mode = %04o", info.Mode().Perm())
 	}
 	backups, _ := filepath.Glob(path + ".routenest-backup-*")
