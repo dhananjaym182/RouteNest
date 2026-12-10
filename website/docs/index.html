@@ -289,7 +289,7 @@ cd RouteNest
           <div class="code">
             <div class="code-head"><span class="code-label">Ubuntu / Debian</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
             <pre><code>arch=amd64          # use arm64 on 64-bit ARM
-base=routenest_<span data-release-version-number>0.3.0</span>_headless_linux_${arch}
+base=routenest_<span data-release-version-number>0.4.0</span>_headless_linux_${arch}
 sudo apt install "./${base}.deb"
 sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth setup
 sudo systemctl restart routenest</code></pre>
@@ -327,7 +327,7 @@ sudo systemctl restart routenest</code></pre>
           </ol>
           <div class="code">
             <div class="code-head"><span class="code-label">Fedora / RHEL</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
-            <pre><code>base=routenest_<span data-release-version-number>0.3.0</span>_headless_linux_amd64
+            <pre><code>base=routenest_<span data-release-version-number>0.4.0</span>_headless_linux_amd64
 sudo dnf install "./${base}.rpm"
 sudo -u routenest ROUTENEST_DATA_DIR=/var/lib/routenest routenest auth setup
 sudo systemctl restart routenest</code></pre>
@@ -372,7 +372,7 @@ sudo systemctl restart routenest</code></pre>
           <div class="code">
             <div class="code-head"><span class="code-label">Standalone binary</span><button class="copy-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy</span></button></div>
             <pre><code>arch=amd64          # use arm64 on 64-bit ARM
-bin=routenest_<span data-release-version-number>0.3.0</span>_headless_linux_${arch}
+bin=routenest_<span data-release-version-number>0.4.0</span>_headless_linux_${arch}
 chmod +x "$bin"
 mkdir -p "$HOME/routenest-data"
 ROUTENEST_DATA_DIR="$HOME/routenest-data" "./$bin" auth setup
@@ -438,7 +438,7 @@ systemd=true</pre>
             <pre><code>sha256sum --check --ignore-missing SHA256SUMS
 gh attestation verify "&lt;artifact&gt;" --repo dhananjaym182/RouteNest \
   --signer-workflow dhananjaym182/RouteNest/.github/workflows/build.yml \
-  --source-ref "refs/tags/v<span data-release-version-number>0.3.0</span>"</code></pre>
+  --source-ref "refs/tags/v<span data-release-version-number>0.4.0</span>"</code></pre>
           </div>
         </div>
       </div>
