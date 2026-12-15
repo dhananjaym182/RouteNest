@@ -85,6 +85,7 @@ func Load() {
 		return
 	}
 	CustomProviders = list
+	applyLegacyProviderIdentity(CustomProviders)
 }
 
 func SaveLocked() {

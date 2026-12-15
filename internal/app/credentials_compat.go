@@ -13,11 +13,15 @@ func providerCredentialBindings() []credentials.ProviderBinding {
 	out := make([]credentials.ProviderBinding, 0, len(list))
 	for i := range list {
 		provider := &list[i]
-		out = append(out, credentials.ProviderBinding{
-			ProviderID:       domain.ProviderInstanceID(provider.ID),
-			ConnectionIDs:    connections.ProviderConnIDs(provider),
-			APIKeyConfigured: provider.APIKey != "",
-		})
+		binding := credentials.ProviderBinding{
+			ProviderID: domain.ProviderInstanceID(provider.ID),
+		}
+		if providers.EffectiveAuthType(provider) == domain.ProviderAuthTypeOAuth {
+			binding.ConnectionIDs = connections.ProviderConnIDs(provider)
+		} else {
+			binding.APIKeyConfigured = provider.APIKey != ""
+		}
+		out = append(out, binding)
 	}
 	return out
 }

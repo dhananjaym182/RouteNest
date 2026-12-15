@@ -126,7 +126,14 @@ func snapshotEgress(instances []domain.ProviderInstance, custom []providers.Cust
 func snapshotCredentialPolicy(custom []providers.CustomProvider) map[domain.ProviderInstanceID]bool {
 	out := map[domain.ProviderInstanceID]bool{"cline": true}
 	for _, provider := range custom {
-		if provider.APIKey != "" || provider.ConnectionID != "" || len(provider.ConnectionIDs) > 0 {
+		if providers.EffectiveAuthType(&provider) == domain.ProviderAuthTypeOAuth {
+			// OAuth providers always require a credential; a provider whose last
+			// account was removed is excluded from planning instead of failing at
+			// dispatch.
+			out[domain.ProviderInstanceID(provider.ID)] = true
+			continue
+		}
+		if provider.APIKey != "" {
 			out[domain.ProviderInstanceID(provider.ID)] = true
 		}
 	}
@@ -137,7 +144,7 @@ func normalizeCredentialSnapshot(snapshot []domain.ProviderCredential, custom []
 	hasZenSession := false
 	connectionBound := make(map[domain.ProviderInstanceID]bool, len(custom))
 	for _, provider := range custom {
-		if provider.ConnectionID != "" || len(provider.ConnectionIDs) > 0 {
+		if providers.EffectiveAuthType(&provider) == domain.ProviderAuthTypeOAuth {
 			connectionBound[domain.ProviderInstanceID(provider.ID)] = true
 		}
 	}

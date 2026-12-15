@@ -156,28 +156,49 @@ func recheckProviderModels(p CustomProvider) providerRecheckState {
 		current[modelID] = models.PresenceState{Delisted: delisted, Protected: protected}
 	}
 
-	// 1) 声明模型的缺失计数（连续 2 次才下架；出现即清零并撤标记）
-	provRecheckMu.Lock()
-	miss := provRecheckMiss[p.ID]
-	if miss == nil {
-		miss = map[string]int{}
-		provRecheckMiss[p.ID] = miss
-	}
-	presence, reconcileErr := models.ReconcilePresence(p.ModelIDs, present, current, miss, models.ReconcilePolicy{
-		ProviderID:       domain.ProviderInstanceID(p.ID),
-		MissingThreshold: providerRecheckMissLimit,
-		Authoritative:    true,
-	})
-	provRecheckMu.Unlock()
-	if reconcileErr != nil {
-		st.LastError = reconcileErr.Error()
-		setProviderRecheckState(p.ID, st)
-		return st
-	}
+	// 1) 声明模型的缺失计数（连续 2 次才下架；出现即清零并撤标记）。
+	// A declared catalogue is a static declaration, not upstream evidence of
+	// absence. Treat every declared/mapped model as present so stale delisting
+	// marks and miss counters are restored, and never delist anything here.
+	presence := models.PresenceResult{}
+	marked := 0
+	if declaredCatalog {
+		provRecheckMu.Lock()
+		delete(provRecheckMiss, p.ID)
+		provRecheckMu.Unlock()
+		restored := make(map[string]bool, len(p.ModelIDs)+len(mappedUpstreamIDs(p)))
+		for _, id := range p.ModelIDs {
+			restored[id] = true
+		}
+		for id := range mappedUpstreamIDs(p) {
+			restored[id] = true
+		}
+		marked, _ = applyProviderOfferingDelisting(p, nil, restored)
+		syncProviderDelistedProjection(providersIncluding(p))
+	} else {
+		provRecheckMu.Lock()
+		miss := provRecheckMiss[p.ID]
+		if miss == nil {
+			miss = map[string]int{}
+			provRecheckMiss[p.ID] = miss
+		}
+		var reconcileErr error
+		presence, reconcileErr = models.ReconcilePresence(p.ModelIDs, present, current, miss, models.ReconcilePolicy{
+			ProviderID:       domain.ProviderInstanceID(p.ID),
+			MissingThreshold: providerRecheckMissLimit,
+			Authoritative:    true,
+		})
+		provRecheckMu.Unlock()
+		if reconcileErr != nil {
+			st.LastError = reconcileErr.Error()
+			setProviderRecheckState(p.ID, st)
+			return st
+		}
 
-	// 2) 写 provider-scoped offering：同 ID 的其他 provider 不受影响。
-	marked, _ := applyProviderOfferingDelisting(p, presence.ToDelist, present)
-	syncProviderDelistedProjection(providersIncluding(p))
+		// 2) 写 provider-scoped offering：同 ID 的其他 provider 不受影响。
+		marked, _ = applyProviderOfferingDelisting(p, presence.ToDelist, present)
+		syncProviderDelistedProjection(providersIncluding(p))
+	}
 
 	// 3) 新上游模型 → Auto 预览批次（不在声明里也不在池里；每 provider 至多一个待审批次）
 	providerHas := make(map[string]bool, len(offeringStates))

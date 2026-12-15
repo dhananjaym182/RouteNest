@@ -43,6 +43,7 @@ function provDetailSectionsHTML(p) {
     ? p.connectionIds
     : (p.connectionId ? [p.connectionId] : []);
   const conns = _connList.filter(c => ids.includes(c.id));
+  const authMode = p.authType === 'oauth' || (!p.authType && ids.length > 0) ? 'oauth' : 'api_key';
 
   // §1 概览：键值网格（不入表格，避免 fixed 布局挤压）
   const kv = (k, v) => '<div class="detail-k">' + esc(k) + '</div><div class="detail-v">' + v + '</div>';
@@ -51,7 +52,10 @@ function provDetailSectionsHTML(p) {
       ? '<span class="status active"><span class="status-dot active"></span>' + t('已启用') + '</span>'
       : '<span class="status disabled"><span class="status-dot disabled"></span>' + t('已停用') + '</span>') +
     kv('Base URL', '<span class="mono detail-clip">' + esc(p.baseURL) + '</span>') +
-    kv('API Key', p.apiKey ? t('已设置') : '<span class="mut">' + t('未设置') + '</span>') +
+    kv(t('认证方式'), authMode === 'oauth'
+      ? '<span class="model-source-badge zen">OAuth</span>'
+      : '<span class="model-source-badge custom">API Key</span>') +
+    (authMode === 'oauth' ? '' : kv('API Key', p.apiKey ? t('已设置') : '<span class="mut">' + t('未设置') + '</span>')) +
     kv(t('免费来源（整源）'), p.free
       ? '<span class="model-source-badge custom" title="' + escAttr(t('整源免费标记，不代表池内每个模型都免费；逐模型计费以分级预览为准')) + '">' + t('整源免费') + '</span>'
       : '<span class="model-source-badge provider" title="' + escAttr(t('整源按付费标记；池内个别模型仍可能被判定为免费')) + '">' + t('整源付费') + '</span>') +

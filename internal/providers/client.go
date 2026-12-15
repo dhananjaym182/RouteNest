@@ -80,14 +80,19 @@ func call(p *CustomProvider, params map[string]any, stream bool, options callOpt
 	// in place with the next one BEFORE the outer next-provider loop ever sees
 	// a failure. API-key-only providers make exactly one attempt, as before.
 	connIDs := connections.ProviderConnIDs(p)
+	authType := EffectiveAuthType(p)
 	var conns []*Connection
-	if options.probe {
-		conns = connections.ProbeConnectionsForProvider(p)
-	} else {
-		conns = connections.UsableConnectionsForProvider(p)
-	}
-	if len(connIDs) > 0 && len(conns) == 0 {
-		return nil, fmt.Errorf("provider %s: connection unavailable (expired or reauth required)", p.Name)
+	if authType == domain.ProviderAuthTypeOAuth {
+		if options.probe {
+			conns = connections.ProbeConnectionsForProvider(p)
+		} else {
+			conns = connections.UsableConnectionsForProvider(p)
+		}
+		if len(conns) == 0 {
+			return nil, fmt.Errorf("provider %s: connection unavailable (expired or reauth required)", p.Name)
+		}
+	} else if len(connIDs) > 0 {
+		return nil, fmt.Errorf("provider %s: API-key mode cannot use bound connections; choose one auth mode", p.Name)
 	}
 	if len(conns) == 0 {
 		conns = []*Connection{nil}

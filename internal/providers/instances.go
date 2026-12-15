@@ -57,17 +57,8 @@ func builtInInstance(reg *providerreg.Registry, id string, enabled bool, baseURL
 	}, nil
 }
 
-func definitionForRuntime(reg *providerreg.Registry, baseURL string) (providerreg.Preset, bool) {
-	ids := reg.ByBaseURL(baseURL)
-	if len(ids) == 0 {
-		return providerreg.Preset{}, false
-	}
-	definition, ok := reg.Get(ids[0])
-	return definition, ok
-}
-
 func customInstance(reg *providerreg.Registry, p domain.CustomProvider) domain.ProviderInstance {
-	definition, known := definitionForRuntime(reg, p.BaseURL)
+	definition, known := DefinitionFor(reg, &p)
 	adapterID := "openaicompat"
 	definitionID := domain.ProviderDefinitionID("")
 	capabilities := definitionCapabilities(providerreg.Preset{})

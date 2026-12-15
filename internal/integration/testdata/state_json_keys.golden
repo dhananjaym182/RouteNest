@@ -241,11 +241,13 @@ provider-a.runtime.tombstones[].scope.providerId
 == .routenest-providers.json
 [].accessPolicy
 [].apiKey
+[].authType
 [].baseURL
 [].connectionId
 [].connectionIds
 [].createdAt
 [].dailyRequestLimit
+[].definitionId
 [].enabled
 [].free
 [].headers

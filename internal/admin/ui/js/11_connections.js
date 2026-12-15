@@ -132,6 +132,26 @@ function connectionModelState(flow, list) {
   return { text: t('已就绪') + ' · ' + count + t(' 个模型'), tone: 'ok', provider: provider };
 }
 
+// One-click path from a connected account to its provider models. Nothing is
+// auto-saved or auto-imported: the editor opens and the approval-gated picker
+// is what writes models.
+async function resolveProviderModels(providerId) {
+  await editProvider(providerId);
+  if (typeof fetchProviderModels === 'function' && _('providerEditor') && _('providerEditor').classList.contains('open')) {
+    await fetchProviderModels(_('provFetchModelsBtn'));
+  }
+}
+
+async function createProviderFromFlow(flow) {
+  const preset = (typeof _presetList === 'undefined' ? [] : (_presetList || [])).find(p => p.authFlow === flow);
+  if (!preset) { await openProviderSetup('oauth', flow); return; }
+  await openProviderSetup('preset', preset.key);
+  if (typeof useExistingProviderConnections === 'function' &&
+      (_connList || []).some(connection => connection.provider === flow && connection.status === 'active')) {
+    useExistingProviderConnections(flow);
+  }
+}
+
 function renderConnectionProviders() {
   // The tile grid is the one place a service can be connected from. Providers
   // and Accounts & Credentials both host it; render into whichever mounts exist
@@ -166,9 +186,9 @@ function renderConnectionProviders() {
     const providerKnown = typeof _provCache !== 'undefined' && Object.keys(_provCache || {}).length > 0;
     const shownState = modelState || (has && providerKnown ? { text: t('模型未发现'), tone: 'warn' } : null);
     const manage = modelState && modelState.provider
-      ? '<button class="btn btn-sm" onclick="editProvider(' + jsArg(modelState.provider.id) + ')">' + t('管理模型') + '</button>'
+      ? '<button class="btn btn-sm" onclick="resolveProviderModels(' + jsArg(modelState.provider.id) + ')">' + t('管理模型') + '</button>'
       : (has && providerKnown
-        ? '<button class="btn btn-sm" onclick="openProviderSetup(\'oauth\',' + jsArg(p) + ')">' + t('配置 Provider') + '</button>'
+        ? '<button class="btn btn-sm" onclick="createProviderFromFlow(' + jsArg(p) + ')">' + t('配置 Provider') + '</button>'
         : '');
     const action = '<button class="btn btn-sm' + (has ? '' : ' btn-primary') + '" onclick="openProviderSetup(\'oauth\',\'' + escAttr(p) + '\')">' +
       t(has ? '添加账号' : '连接') + '</button>';
@@ -846,13 +866,33 @@ function renderConnPick() {
   const box = _('provConnPick');
   if (!box) return;
   const cnt = _('provConnCount');
-  if (cnt) cnt.textContent = ' · ' + (_provConnSel.length ? _provConnSel.length + t('已选') : t('未选择'));
   if (!_connList.length) {
+    if (cnt) cnt.textContent = ' · ' + ((_provConnSel || []).length ? _provConnSel.length + t('已选') : t('未选择'));
     box.innerHTML = '<span class="conn-pick-empty">' + t('暂无登录连接') + ' · <a href="javascript:void(0)" onclick="showConnectionImport()" class="lnk-a">' + t('导入 Token') + '</a></span>';
     return;
   }
+  // Only accounts for the definition's login flow can authenticate this
+  // provider; showing other services' accounts invites token cross-wiring.
+  const preset = typeof providerEditorDefinition === 'function' ? providerEditorDefinition() : null;
+  const flow = preset && preset.authFlow ? preset.authFlow : '';
+  const list = flow ? _connList.filter(c => c.provider === flow) : _connList;
+  if (flow) {
+    const known = new Set(_connList.map(c => c.id));
+    const allowed = new Set(list.map(c => c.id));
+    const kept = (_provConnSel || []).filter(id => !known.has(id) || allowed.has(id));
+    const pruned = (_provConnSel || []).length - kept.length;
+    if (pruned > 0) _provConnPruned = (_provConnPruned || 0) + pruned;
+    _provConnSel = kept;
+  }
+  if (cnt) cnt.textContent = ' · ' + (_provConnSel.length ? _provConnSel.length + t('已选') : t('未选择'));
+  if (!list.length) {
+    box.innerHTML = flow
+      ? '<span class="conn-pick-empty">' + t('该服务暂无登录账号，请先在凭据页连接。') + '</span>'
+      : '<span class="conn-pick-empty">' + t('暂无登录连接') + ' · <a href="javascript:void(0)" onclick="showConnectionImport()" class="lnk-a">' + t('导入 Token') + '</a></span>';
+    return;
+  }
   const byProv = {};
-  _connList.forEach(c => { (byProv[c.provider] = byProv[c.provider] || []).push(c); });
+  list.forEach(c => { (byProv[c.provider] = byProv[c.provider] || []).push(c); });
   box.innerHTML = Object.keys(byProv).sort().map(prov =>
     '<div class="conn-pick-group">' + esc(flowLabel(prov)) + '</div>' +
     byProv[prov].map(c => {

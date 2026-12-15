@@ -1,7 +1,7 @@
 // Exercise the actual embedded UI with catalogue/auth and masked-proxy fixtures.
 // Fixture writes are intercepted. Run against a separate temporary-data instance.
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 let chromium;
 for (const name of process.env.PLAYWRIGHT_MODULE ? [process.env.PLAYWRIGHT_MODULE] : ['playwright', 'playwright-core', '/tmp/routenest-playwright/node_modules/playwright-core']) {
@@ -38,6 +38,10 @@ function check(condition, label) {
 }
 const fixturePreset = { key: 'github-copilot', name: 'GitHub Copilot', baseURL: 'https://api.githubcopilot.com', kind: 'freeTier', freeTier: true, loginFlow: true, authFlow: 'github', modelIDs: ['verification/model'] };
 const fixtureUnknown = { key: 'verification-unknown', name: 'Verification unavailable login', baseURL: 'https://example.invalid/v1', kind: 'other', loginFlow: true, authFlow: 'verification-unavailable' };
+// Search must work against the real catalogue (hosts, keys, kinds), not just
+// two fixtures. Keep the GitHub fixture deterministic for the OAuth flow below.
+const realPresets = JSON.parse(readFileSync(new URL('../internal/admin/testdata/presets_golden.json', import.meta.url), 'utf8')).data.presets;
+const cataloguePresets = realPresets.filter(preset => preset.key !== fixturePreset.key).concat([fixturePreset, fixtureUnknown]);
 const fixtureConnection = { id: 'verification-connection', provider: 'github', email: 'verification@example.invalid', authType: 'device_code', status: 'active' };
 const fixtureImported = { id: 'verification-imported-connection', provider: 'github', email: 'verification-import@example.invalid', authType: 'import_token', status: 'active' };
 const fixtureSession = 'verification-device-session';
@@ -62,6 +66,13 @@ async function openDirectory(page) {
   await page.locator('#providerSetup.open').waitFor();
   await page.locator('#providerSetupChoices [data-setup-kind="cline"]').waitFor();
   check(await page.evaluate(() => location.hash === '#providers'), 'launcher retains Providers route');
+}
+// The real catalogue groups long lists behind a per-category cap, so filter to
+// the fixture before clicking it.
+async function pickPreset(page, key, query) {
+  await openDirectory(page);
+  await page.locator('#providerSetupSearch').fill(query || key);
+  await page.locator('#providerSetupChoices [data-setup-kind="preset"][data-setup-key="' + key + '"]').click();
 }
 async function closeSetup(page) {
   await page.evaluate(() => closeProviderSetup());
@@ -132,7 +143,7 @@ try {
         if (mode === 'error') {
           await route.fulfill({ status: 503, json: { success: false, error: 'Verification directory unavailable' } });
         } else {
-          await route.fulfill({ json: envelope({ presets: [fixturePreset, fixtureUnknown] }) });
+          await route.fulfill({ json: envelope({ presets: cataloguePresets }) });
         }
       });
       await context.route('**/admin/api/connections', async route => {
@@ -305,6 +316,19 @@ try {
       check(await page.locator('#providerSetupChoices .system-empty').isVisible(), 'search has honest empty state');
       await page.locator('#providerSetupSearch').fill('GitHub');
       check(await page.locator('#providerSetupChoices [data-setup-kind]').count() === 1, 'search isolates matching provider');
+      step = label + ': directory search coverage';
+      for (const [query, minimum, maximum] of [
+        ['custom', 1, null],
+        ['local service', 1, null],
+        ['oauth', 1, null],
+        ['free', 1, null],
+        ['workbuddy', 1, 1],
+        ['api.openai.com', 1, null],
+      ]) {
+        await page.locator('#providerSetupSearch').fill(query);
+        const count = await page.locator('#providerSetupChoices [data-setup-kind]').count();
+        check(count >= minimum && (maximum == null || count <= maximum), 'search matches visible/host/kind text: ' + query + ' (' + count + ')');
+      }
       await page.locator('#providerSetupSearch').fill('');
       await duplicateIDs(page);
       await page.keyboard.press('Escape');
@@ -366,21 +390,37 @@ try {
       await page.locator('[data-setup-kind="api"]').click();
       await page.locator('#providerEditor.open').waitFor();
       check(await page.locator('#provKey').getAttribute('type') === 'password', 'custom API provider key masked');
+      check(await page.locator('#provAuthType').inputValue() === 'api_key', 'custom API entry selects API-key mode');
       check(await page.evaluate(() => location.hash === '#providers'), 'API editor retains Providers route');
       await page.evaluate(() => hideProviderEditor());
       step = label + ': unsupported auth branch';
-      await openDirectory(page);
-      await page.locator('[data-setup-kind="preset"][data-setup-key="verification-unknown"]').click();
+      await pickPreset(page, 'verification-unknown', 'verification');
       await page.locator('#providerAuthSetup').waitFor();
       check(await page.locator('#providerAuthLoginBtn').count() === 0, 'unsupported flow offers no fake login');
       check(await page.locator('#providerAuthSetup button[onclick*="importProviderSetupToken"]').isVisible(), 'unsupported flow retains explicit token import');
       await page.evaluate(() => { discardProviderForm(); hideProviderEditor(); });
       step = label + ': OAuth preset and explicit start';
-      await openDirectory(page);
-      await page.locator('[data-setup-kind="preset"][data-setup-key="github-copilot"]').click();
+      await pickPreset(page, 'github-copilot', 'github');
       await page.locator('#providerAuthLoginBtn').waitFor();
+      step = label + ': auth mode value';
+      check(await page.locator('#provAuthType').inputValue() === 'oauth', 'login preset selects OAuth mode');
+      const keyFieldDisplay = () => page.evaluate(() => {
+        const el = document.getElementById('provApiKeyField');
+        return el ? getComputedStyle(el).display : 'missing';
+      });
+      step = label + ': auth mode hides key';
+      check(await keyFieldDisplay() === 'none', 'OAuth mode hides the API key');
+      step = label + ': auth mode switch to api_key';
+      await page.locator('#provAuthType').selectOption('api_key');
+      step = label + ': auth mode shows key';
+      check(await keyFieldDisplay() !== 'none', 'API-key mode shows the API key');
+      step = label + ': auth mode switch to oauth';
+      await page.locator('#provAuthType').selectOption('oauth');
+      step = label + ': auth mode restored';
+      check(await keyFieldDisplay() === 'none', 'switching back restores OAuth mode');
       const beforeAuth = captured.length;
       check(captured.every(request => !['/connections/login/start', '/providers/save'].includes(request.path)), 'choosing preset does not auto-login or save');
+      step = label + ': explicit login start';
       await page.locator('#providerAuthLoginBtn').click();
       await page.waitForFunction(() => _loginSessionId === 'verification-device-session');
       const authStart = captured.find(request => request.path === '/connections/login/start');
@@ -419,8 +459,7 @@ try {
       step = label + ': late completion after editor closes';
       await page.evaluate(session => providerSetupLoginComplete({ id: 'verification-after-close', provider: 'github' }, session), fixtureSession);
       check(await page.evaluate(() => !_provConnSel.includes('verification-after-close')), 'closed editor cannot bind late completion');
-      await openDirectory(page);
-      await page.locator('[data-setup-kind="preset"][data-setup-key="github-copilot"]').click();
+      await pickPreset(page, 'github-copilot', 'github');
       await page.evaluate(session => providerSetupLoginComplete({ id: 'verification-old-context', provider: 'github' }, session), fixtureSession);
       check(await page.evaluate(() => !_provConnSel.includes('verification-old-context')), 'new same-flow editor rejects previous login session');
       await page.evaluate(session => {

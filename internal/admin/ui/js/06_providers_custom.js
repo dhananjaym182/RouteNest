@@ -1,6 +1,11 @@
 // ========== 自定义 Provider ==========
 let _editingProviderId = '';
 let _provEditorRevision = 0;
+// Explicit credential mode and preset identity for the provider being edited.
+// Empty values mean "derive from the saved record or the chosen preset".
+let _provAuthType = '';
+let _provDefinitionID = '';
+let _provConnPruned = 0;
 // 从免费类预设新建并保存后，自动触发一次分级导入预览（用户勾选后才写入）
 let _previewAfterSave = false;
 

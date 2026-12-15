@@ -57,11 +57,27 @@ func SaveCustomProvider(p CustomProvider) (CustomProvider, error) {
 	p.Name = strings.TrimSpace(p.Name)
 	p.BaseURL = strings.TrimSpace(strings.TrimRight(p.BaseURL, "/"))
 	p.APIKey = strings.TrimSpace(p.APIKey)
+	p.DefinitionID = strings.TrimSpace(p.DefinitionID)
+	p.AuthType = strings.ToLower(strings.TrimSpace(p.AuthType))
+	if p.AuthType != "" && p.AuthType != domain.ProviderAuthTypeAPIKey && p.AuthType != domain.ProviderAuthTypeOAuth {
+		return CustomProvider{}, errors.New(`authType must be "api_key" or "oauth"`)
+	}
 	if p.Name == "" || p.BaseURL == "" {
 		return CustomProvider{}, errors.New("name and baseURL are required")
 	}
 	if !strings.HasPrefix(p.BaseURL, "http://") && !strings.HasPrefix(p.BaseURL, "https://") {
 		return CustomProvider{}, errors.New("baseURL must start with http:// or https://")
+	}
+	// OAuth login presets own their endpoint. Canonicalising it here keeps the
+	// protocol, adapter and declared catalogue stable when the stored URL drifts.
+	if definition, ok := DefinitionFor(providerreg.Builtin(), &p); ok {
+		if p.DefinitionID == "" {
+			p.DefinitionID = definition.ID
+		}
+		if definition.AuthFlow != "" &&
+			(p.AuthType == domain.ProviderAuthTypeOAuth || (p.AuthType == "" && len(connections.ProviderConnIDs(&p)) > 0)) {
+			p.BaseURL = canonicalProviderBaseURL(&p)
+		}
 	}
 	// 清洗模型 ID 与请求头
 	var models []string
@@ -138,6 +154,35 @@ func SaveCustomProvider(p CustomProvider) (CustomProvider, error) {
 	p.ConnectionIDs = cids
 	if p.ConnectionID != "" && !connections.ConnectionExists(p.ConnectionID) {
 		p.ConnectionID = ""
+	}
+	// Persist the legacy singular binding as part of the pool on this save.
+	if p.ConnectionID != "" {
+		found := false
+		for _, id := range p.ConnectionIDs {
+			if id == p.ConnectionID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			p.ConnectionIDs = append(p.ConnectionIDs, p.ConnectionID)
+		}
+		p.ConnectionID = ""
+	}
+	// One credential mode per provider. Legacy mixed records are inferred as
+	// OAuth (connections win) and must be cleaned up on their next save.
+	if p.AuthType == "" {
+		p.AuthType = EffectiveAuthType(&p)
+	}
+	bound := connections.ProviderConnIDs(&p)
+	if p.APIKey != "" && len(bound) > 0 {
+		return CustomProvider{}, errors.New("provider has both an API key and bound connections; choose one auth mode")
+	}
+	if p.AuthType == domain.ProviderAuthTypeAPIKey && len(bound) > 0 {
+		return CustomProvider{}, errors.New("API-key providers cannot bind login connections; choose one auth mode")
+	}
+	if err := validateProviderConnections(&p); err != nil {
+		return CustomProvider{}, err
 	}
 	if err := ensureModelPrefixForProvider(&p); err != nil {
 		return CustomProvider{}, fmt.Errorf("reserve provider model namespace: %w", err)

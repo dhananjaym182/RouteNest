@@ -19,7 +19,6 @@ import (
 
 	"routenest/internal/modelcatalog"
 	"routenest/internal/models"
-	"routenest/internal/providerreg"
 )
 
 // Tier signals (stored in Model.TierSignal; admin UI shows why a model is free
@@ -121,6 +120,8 @@ type ImportSource struct {
 	Headers       map[string]string
 	Free          bool
 	AuthFlow      string
+	AuthType      string
+	DefinitionID  string
 	ConnectionIDs []string
 }
 
@@ -138,6 +139,9 @@ func PreviewImport(src ImportSource) (*importBatch, error) {
 				break
 			}
 		}
+		if prov != nil {
+			applyImportOverrides(prov, src)
+		}
 	} else if strings.TrimSpace(src.BaseURL) != "" {
 		prov = &CustomProvider{
 			Name:          src.Name,
@@ -147,17 +151,14 @@ func PreviewImport(src ImportSource) (*importBatch, error) {
 			Free:          src.Free,
 			ConnectionIDs: append([]string(nil), src.ConnectionIDs...),
 		}
-		if len(prov.ConnectionIDs) > 0 && (src.AuthFlow == "qoder" || src.AuthFlow == "qoder-cn") {
-			definition, ok := providerreg.Builtin().Get(src.AuthFlow)
-			if !ok {
-				return nil, fmt.Errorf("provider definition %q is unavailable", src.AuthFlow)
-			}
-			prov.BaseURL = definition.BaseURL
-		}
+		applyImportOverrides(prov, src)
 	}
 	Mu.Unlock()
 	if prov == nil {
 		return nil, ErrProviderNotFound
+	}
+	if err := validateProviderConnections(prov); err != nil {
+		return nil, &DiscoveryError{Message: err.Error()}
 	}
 	// Protocol-aware discovery: a qoder provider catalog is COSY-signed and
 	// lives at /algo/api/v2/model/list, not {baseURL}/models.

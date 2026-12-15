@@ -29,6 +29,8 @@ func handleModelImportPreview(w http.ResponseWriter, r *http.Request) {
 		Free          bool              `json:"free"`
 		Name          string            `json:"name"`
 		AuthFlow      string            `json:"authFlow"`
+		AuthType      string            `json:"authType"`
+		DefinitionID  string            `json:"definitionId"`
 		ConnectionIDs []string          `json:"connectionIds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -37,7 +39,7 @@ func handleModelImportPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	batch, err := providers.PreviewImport(providers.ImportSource{
 		ID: req.ID, Name: req.Name, BaseURL: req.BaseURL, APIKey: req.APIKey, Headers: req.Headers, Free: req.Free,
-		AuthFlow: req.AuthFlow, ConnectionIDs: req.ConnectionIDs,
+		AuthFlow: req.AuthFlow, AuthType: req.AuthType, DefinitionID: req.DefinitionID, ConnectionIDs: req.ConnectionIDs,
 	})
 	var discovery *providers.DiscoveryError
 	switch {

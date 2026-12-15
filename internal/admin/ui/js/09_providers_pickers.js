@@ -10,15 +10,30 @@ let _provPickerDeclared = false; // 批次来自静态声明（上游无目录�
 // 已有 Provider 用 {id}（服务端补全 baseURL/key/headers）；新建直接传表单未保存值。
 // 登录型草稿同时传选中的 connectionIds 与认证 flow，使服务端使用该账号的实时目录。
 function provEditorPayload() {
-  return _editingProviderId
-    ? { id: _editingProviderId }
-    : {
-        baseURL: _('provBaseURL').value.trim(),
-        apiKey: _('provKey').value.trim(),
-        headers: parseHeaderText(_('provHeaders').value),
-        connectionIds: (_provConnSel || []).slice(),
-        authFlow: (_providerSetupAuthContext && _providerSetupAuthContext.flow) || '',
-      };
+  const authMode = typeof providerEditorAuthMode === 'function' ? providerEditorAuthMode() : 'api_key';
+  const definitionID = typeof _provDefinitionID === 'undefined' ? '' : _provDefinitionID;
+  const flow = (typeof _providerSetupAuthContext !== 'undefined' && _providerSetupAuthContext && _providerSetupAuthContext.flow) || '';
+  const keyInput = _('provKey');
+  const apiKey = keyInput ? keyInput.value.trim() : '';
+  if (_editingProviderId) {
+    // Saved providers still need the account selected in this editor so
+    // "read models from this account" does not reuse the old snapshot.
+    const payload = { id: _editingProviderId, authType: authMode };
+    if (definitionID) payload.definitionId = definitionID;
+    if (flow) payload.authFlow = flow;
+    if (authMode === 'oauth') payload.connectionIds = (_provConnSel || []).slice();
+    else payload.apiKey = apiKey;
+    return payload;
+  }
+  return {
+    baseURL: _('provBaseURL').value.trim(),
+    apiKey: authMode === 'oauth' ? '' : apiKey,
+    headers: parseHeaderText(_('provHeaders').value),
+    connectionIds: authMode === 'oauth' ? (_provConnSel || []).slice() : [],
+    authType: authMode,
+    definitionId: definitionID,
+    authFlow: flow,
+  };
 }
 
 async function fetchProviderModels(btn) {
@@ -308,6 +323,10 @@ function applyPreset(key) {
   if (!p) return;
   closePresetPicker();
   showProviderEditor(null);
+  _provDefinitionID = p.key || '';
+  _provConnPruned = 0;
+  if (typeof setProviderAuthMode === 'function') setProviderAuthMode(p.loginFlow ? 'oauth' : 'api_key');
+  else _provAuthType = p.loginFlow ? 'oauth' : 'api_key';
   _('provName').value = p.name;
   _('provBaseURL').value = p.baseURL;
   _('provHeaders').value = Object.entries(p.headers || {}).map(([k, v]) => k + ': ' + v).join('\n');
@@ -321,6 +340,13 @@ function applyPreset(key) {
   // 仅免密钥/本地整源免费；逐模型层级交给 §9.3 分级预览判定。
   const wholeFree = p.kind === 'free' || p.kind === 'local';
   _('provFree').value = wholeFree ? 'true' : 'false';
+  if (p.loginFlow) {
+    // OAuth presets use a connected account; never carry an API key.
+    _('provKey').value = '';
+  } else {
+    initConnPick([]);
+  }
+  applyProviderAuthModeUI();
   // 带种子模型或目录端点的预设：新建保存后自动开分级预览（勾选后才写入，绝不静默导入）
   _previewAfterSave = !p.loginFlow && (!!p.modelIDs || !!p.modelsFetcher || wholeFree);
   if (p.loginFlow) {

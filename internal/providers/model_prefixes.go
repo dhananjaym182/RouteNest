@@ -115,7 +115,7 @@ func ensureModelPrefixesFor(providers []CustomProvider, records []domain.Model) 
 
 func providerModelPrefixStem(provider CustomProvider) string {
 	label := provider.Name
-	if definition, known := definitionForRuntime(providerreg.Builtin(), provider.BaseURL); known {
+	if definition, known := DefinitionFor(providerreg.Builtin(), &provider); known {
 		label = definition.ID
 	}
 	compact := strings.Map(func(character rune) rune {

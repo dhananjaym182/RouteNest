@@ -148,11 +148,10 @@ async function previewModelImport(btn) {
   const providerID = _editingProviderId, revision = _provEditorRevision;
   const removalEpoch = providerModelRemovalEpoch(providerID);
   const current = () => _editingProviderId === providerID && _provEditorRevision === revision && providerModelRemovalEpoch(providerID) === removalEpoch && !!_('providerEditor') && _('providerEditor').classList.contains('open');
+  const payload = provEditorPayload();
   const body = _editingProviderId
-    ? { id: _editingProviderId }
-    : { baseURL: _('provBaseURL').value.trim(), apiKey: _('provKey').value.trim(),
-        headers: parseHeaderText(_('provHeaders').value),
-        free: _('provFree').value === 'true', name: _('provName').value.trim() };
+    ? payload
+    : Object.assign({}, payload, { free: _('provFree').value === 'true', name: _('provName').value.trim() });
   if (!_editingProviderId && !body.baseURL) { toast(t('请先填写 Base URL'), 'info'); return; }
   const key = importPreviewCacheKey(body);
   const cached = importPreviewCacheGet(key);

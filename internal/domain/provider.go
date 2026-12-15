@@ -2,18 +2,31 @@ package domain
 
 import "time"
 
+// Provider credential modes. A provider instance declares which one it uses so
+// an API key and a bound login connection are never mixed silently.
+const (
+	ProviderAuthTypeAPIKey = "api_key"
+	ProviderAuthTypeOAuth  = "oauth"
+)
+
 // CustomProvider is a user-configured OpenAI-compatible upstream.
 type CustomProvider struct {
-	ID         string            `json:"id"`
-	Name       string            `json:"name"`
-	BaseURL    string            `json:"baseURL"`
-	APIKey     string            `json:"apiKey"`
-	ModelIDs   []string          `json:"modelIds"`
-	Headers    map[string]string `json:"headers,omitempty"`
-	Enabled    bool              `json:"enabled"`
-	Priority   int               `json:"priority"`
-	TimeoutSec int               `json:"timeoutSec,omitempty"`
-	ModelMap   map[string]string `json:"modelMap,omitempty"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	BaseURL string `json:"baseURL"`
+	APIKey  string `json:"apiKey"`
+	// AuthType is the explicit credential mode ("api_key" or "oauth"). Empty on
+	// legacy records; the provider layer infers it once and persists on save.
+	AuthType string `json:"authType,omitempty"`
+	// DefinitionID is the built-in preset ID this instance was created from. It
+	// keeps adapter, protocol and catalogue behavior stable when BaseURL drifts.
+	DefinitionID string            `json:"definitionId,omitempty"`
+	ModelIDs     []string          `json:"modelIds"`
+	Headers      map[string]string `json:"headers,omitempty"`
+	Enabled      bool              `json:"enabled"`
+	Priority     int               `json:"priority"`
+	TimeoutSec   int               `json:"timeoutSec,omitempty"`
+	ModelMap     map[string]string `json:"modelMap,omitempty"`
 	// ProxyURL overrides the egress for this provider: empty inherits the
 	// global transport, "direct"/"none" bypasses every proxy, and any other
 	// value must be a supported proxy URL.

@@ -6,18 +6,28 @@ let _providerSetupFocus = null;
 let _providerSetupReturnFocus = true;
 let _providerSetupAuthContext = null;
 let _providerSetupGeneration = 0;
+// A hung connections/presets read must not leave the search box silently inert.
+const PROVIDER_SETUP_DIRECTORY_TIMEOUT_MS = 10000;
 
 async function loadProviderSetupDirectory() {
   if (_providerSetupLoad) return _providerSetupLoad;
   _providerSetupError = false;
   _providerSetupLoad = (async () => {
     try {
-      await Promise.all([
+      let timer = 0;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('directory timeout')), PROVIDER_SETUP_DIRECTORY_TIMEOUT_MS);
+      });
+      const directory = Promise.all([
         loadConnections(),
         _presetList.length ? Promise.resolve() : api('GET', '/providers/presets').then(d => {
           _presetList = (d.data && d.data.presets) || [];
         }),
       ]);
+      directory.catch(() => {});
+      try {
+        await Promise.race([directory, timeout]);
+      } finally { clearTimeout(timer); }
       if (_connLoadFailed) _providerSetupError = true;
     } catch (e) { _providerSetupError = true; }
     finally { _providerSetupLoad = null; renderProviderSetupChoices(); }
@@ -53,7 +63,9 @@ function providerSetupCategoryOf(choice) {
   if (choice.kind === 'oauth') return 'oauth';
   const preset = choice.preset;
   if (preset) {
-    if (preset.loginFlow) return _connFlows.includes(preset.authFlow) ? 'oauth' : 'apikey';
+    // A login preset is an OAuth credential even when its device flow is not
+    // available; the fallback is an explicit token import, not an API key.
+    if (preset.loginFlow) return 'oauth';
     if (preset.kind === 'local') return 'local';
     if (preset.kind === 'free') return 'free';
   }
@@ -62,6 +74,22 @@ function providerSetupCategoryOf(choice) {
 
 function providerSetupHost(baseURL) {
   try { return new URL(baseURL).host; } catch (e) { return baseURL || ''; }
+}
+
+// Search the same values the card shows (translated name, subtitle host) plus
+// the preset identity and connection method, so "custom", "oauth", a provider
+// key or a host all match.
+function providerSetupHaystack(c) {
+  const category = SETUP_CATEGORIES.find(entry => entry.id === providerSetupCategoryOf(c));
+  const preset = c.preset || {};
+  const host = preset.baseURL ? providerSetupHost(preset.baseURL) : '';
+  return [
+    c.name, t(c.name), c.note, t(c.note), c.key, c.kind,
+    preset.key, preset.name, preset.baseURL, host, host.replace(/^www\./, ''),
+    preset.kind, preset.authFlow, preset.loginFlow ? 'oauth login' : '',
+    category && category.id, category && t(category.label), category && t(category.note),
+    providerSetupCategoryOf(c),
+  ].filter(Boolean).join(' ').toLowerCase();
 }
 
 function renderProviderSetupFilters(choices) {
@@ -87,13 +115,20 @@ function setProviderSetupCategory(id) {
 function renderProviderSetupChoices() {
   const box = _('providerSetupChoices');
   if (!box) return;
-  if (_providerSetupLoad) { box.innerHTML = globalSkeleton(); return; }
+  const search = _('providerSetupSearch');
+  if (_providerSetupLoad) {
+    if (search) search.disabled = true;
+    box.innerHTML = globalSkeleton();
+    return;
+  }
   if (_providerSetupError) {
+    if (search) search.disabled = true;
     if (_('providerSetupFilters')) _('providerSetupFilters').innerHTML = '';
     box.innerHTML = '<div class="setup-error">' + esc(t('无法加载服务目录')) +
       '<button type="button" class="btn btn-sm" onclick="loadProviderSetupDirectory()">' + esc(t('重试')) + '</button></div>';
     return;
   }
+  if (search) search.disabled = false;
   const choices = [
     { kind: 'cline', name: 'Cline', logo: '/admin/assets/providers/cline.png', note: '浏览器登录、刷新令牌或批量导入' },
     { kind: 'opencode', name: 'OpenCode Zen', logo: '/admin/assets/providers/opencode.png', note: '公共模型或 API Key 连接' },
@@ -110,7 +145,7 @@ function renderProviderSetupChoices() {
   });
   renderProviderSetupFilters(choices);
   const query = _('providerSetupSearch').value.trim().toLowerCase();
-  const matched = choices.filter(c => (c.name + ' ' + t(c.note)).toLowerCase().includes(query));
+  const matched = choices.filter(c => providerSetupHaystack(c).includes(query));
   const shown = _providerSetupCategory === 'all' ? matched : matched.filter(c => providerSetupCategoryOf(c) === _providerSetupCategory);
   if (!shown.length) {
     box.innerHTML = globalEmpty(_providerSetupCategory === 'all' ? '没有匹配的服务' : '该连接方式下没有匹配的服务');
@@ -263,6 +298,10 @@ function setupProviderInstance(id) {
 
 function prepareProviderLogin(preset) {
   _providerSetupAuthContext = { flow: preset.authFlow || '', sessionId: null };
+  _provAuthType = 'oauth';
+  const modeSelect = _('provAuthType');
+  if (modeSelect) modeSelect.value = 'oauth';
+  if (typeof applyProviderAuthModeUI === 'function') applyProviderAuthModeUI();
   const flow = preset.authFlow || '';
   const existing = (_connList || []).filter(connection => connection.provider === flow && connection.status === 'active');
   const box = _('providerAuthSetup');

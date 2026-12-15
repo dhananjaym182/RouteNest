@@ -9,11 +9,20 @@
       <div class="form-group-label">基本信息</div>
       <div class="form-row">
         <div class="field"><label for="provName">名称 *</label><input type="text" id="provName" placeholder="OpenRouter"></div>
-        <div class="field f-16"><label for="provBaseURL">Base URL *</label><input type="text" id="provBaseURL" placeholder="https://openrouter.ai/api/v1" class="mono-plain"></div>
+        <div class="field f-16"><label for="provBaseURL">Base URL *</label><input type="text" id="provBaseURL" placeholder="https://openrouter.ai/api/v1" class="mono-plain" oninput="applyProviderAuthModeUI()"></div>
       </div>
       <div class="form-row">
+        <div class="field f-14"><label for="provAuthType">认证方式</label>
+          <select id="provAuthType" onchange="onProviderAuthTypeChange()">
+            <option value="api_key">API Key</option>
+            <option value="oauth">OAuth 登录账号</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row" id="provApiKeyField">
         <div class="field f-14"><label for="provKey">API Key</label><input type="password" id="provKey" placeholder="sk-...（本地服务器可留空）"></div>
       </div>
+      <div class="field-hint" id="provAuthModeHint"></div>
     </div>
     <div class="drawer-group" id="provModelsGroup">
       <div class="form-group-label">模型与请求头 <span id="provModelsCount" class="grp-count"></span></div>
@@ -87,7 +96,7 @@
         </select>
         <div class="field-hint" id="provAccessPolicyHint"></div>
       </div>
-      <div class="field">
+      <div class="field" id="provOAuthField">
         <label>Provider OAuth 账号 <span id="provConnCount" class="grp-count"></span></label>
         <div id="provConnPick" class="conn-pick-box"><span class="conn-pick-empty">加载中...</span></div>
         <div class="field-hint">选择多个登录账号后轮转派发；限流或待重登账号会自动跳过。不选择账号时仅使用 API Key。使用上方登录入口连接账号，再选中需要使用的账号。</div>

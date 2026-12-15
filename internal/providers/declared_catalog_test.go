@@ -1,10 +1,13 @@
 package providers
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"routenest/internal/accounts"
 	"routenest/internal/connections"
+	"routenest/internal/domain"
 )
 
 func TestDeclaredPreviewIsLabeledAndRequiresApproval(t *testing.T) {
@@ -71,5 +74,97 @@ func TestRecheckDeclaredProviderKeepsDeclaredState(t *testing.T) {
 	}
 	if !state.DeclaredCatalog || state.LastError != "" {
 		t.Fatalf("state = %+v", state)
+	}
+}
+
+// A preview for a saved provider must honor the definition and account chosen
+// in the editor even when the stored URL drifted.
+func TestPreviewImportUsesDefinitionOverridesForSavedProvider(t *testing.T) {
+	conn := connections.UpsertConnection(&connections.Connection{
+		Provider: "workbuddy", AccessToken: "token", Status: "active",
+	})
+	t.Cleanup(func() { connections.RemoveConnection(conn.ID) })
+	installProviders(t, &CustomProvider{
+		ID: "wb-preview", Name: "WorkBuddy Preview", BaseURL: "https://mirror.example/v2", Enabled: true,
+	})
+
+	batch, err := PreviewImport(ImportSource{
+		ID: "wb-preview", DefinitionID: "workbuddy", AuthType: domain.ProviderAuthTypeOAuth,
+		ConnectionIDs: []string{conn.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !batch.Declared || len(batch.Items) == 0 {
+		t.Fatalf("batch = %+v", batch)
+	}
+	if provider := Find("wb-preview"); provider == nil || len(provider.ModelIDs) != 0 {
+		t.Fatalf("preview must not write models before approval: %+v", provider)
+	}
+}
+
+// A preview must not send one service's token to another service's endpoint.
+func TestPreviewImportRejectsMismatchedConnection(t *testing.T) {
+	github := connections.UpsertConnection(&connections.Connection{
+		Provider: "github", AccessToken: "token", Status: "active",
+	})
+	t.Cleanup(func() { connections.RemoveConnection(github.ID) })
+	installProviders(t, &CustomProvider{
+		ID: "wb-preview-mismatch", Name: "WorkBuddy Mismatch", BaseURL: "https://mirror.example/v2", Enabled: true,
+	})
+
+	_, err := PreviewImport(ImportSource{
+		ID: "wb-preview-mismatch", DefinitionID: "workbuddy", AuthType: domain.ProviderAuthTypeOAuth,
+		ConnectionIDs: []string{github.ID},
+	})
+	var discovery *DiscoveryError
+	if !errors.As(err, &discovery) || !strings.Contains(discovery.Message, "authenticates") {
+		t.Fatalf("mismatched preview error = %v", err)
+	}
+}
+
+// A declared catalogue is not authoritative upstream evidence: repeated checks
+// must never delist models the administrator approved.
+func TestDeclaredRecheckNeverDelistsApprovedModels(t *testing.T) {
+	isolateProviderRecheck(t)
+	conn := connections.UpsertConnection(&connections.Connection{
+		Provider: "workbuddy", AccessToken: "token", Status: "active",
+	})
+	t.Cleanup(func() { connections.RemoveConnection(conn.ID) })
+	installProviders(t, &CustomProvider{
+		ID: "wb-declared", Name: "WorkBuddy Declared", BaseURL: "https://www.workbuddy.ai/v2",
+		Enabled: true, ConnectionIDs: []string{conn.ID}, AuthType: domain.ProviderAuthTypeOAuth,
+		ModelIDs: []string{"hy3", "approved-extra"},
+	})
+	oldPool := accounts.Pool
+	t.Cleanup(func() { accounts.Pool = oldPool })
+	accounts.PoolMu.Lock()
+	accounts.Pool = &AccountPool{}
+	accounts.PoolMu.Unlock()
+
+	// Pre-mark an approved model delisted: a declared recheck must restore it.
+	applyProviderOfferingDelisting(*Find("wb-declared"), []string{"approved-extra"}, nil)
+
+	for i := 0; i < 3; i++ {
+		state := recheckProviderModels(*Find("wb-declared"))
+		if state.LastError != "" {
+			t.Fatalf("recheck %d error: %s", i, state.LastError)
+		}
+		if state.DelistedMarked != 0 {
+			t.Fatalf("recheck %d marked delistings: %+v", i, state)
+		}
+	}
+	provider := Find("wb-declared")
+	if provider == nil {
+		t.Fatal("provider missing")
+	}
+	offerings := providerOfferingStates(*provider, nil)
+	for _, id := range []string{"hy3", "approved-extra"} {
+		if state, ok := offerings[id]; ok && state.Delisted != nil && *state.Delisted {
+			t.Errorf("%s was delisted despite a declared catalogue", id)
+		}
+	}
+	if len(provRecheckMiss["wb-declared"]) != 0 {
+		t.Errorf("declared recheck kept miss counters: %v", provRecheckMiss["wb-declared"])
 	}
 }

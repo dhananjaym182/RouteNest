@@ -121,6 +121,12 @@ async function toggleProvider(id, enable, btn) {
     if (!p) { toast(t('Provider 未找到'), 'error'); return; }
     p.enabled = !!enable;
     p.modelIds = p.modelIds || [];
+    // Toggling re-saves the record: keep exactly one credential mode so a
+    // legacy mixed record cannot fail validation.
+    const mode = p.authType === 'oauth' || (!p.authType && ((p.connectionIds || []).length || p.connectionId)) ? 'oauth' : 'api_key';
+    p.authType = mode;
+    if (mode === 'oauth') { p.apiKey = ''; p.connectionId = ''; }
+    else { p.connectionIds = []; p.connectionId = ''; }
     await api('POST', '/providers/save', p);
     toast(t(enable ? '已启用' : '已停用') + ': ' + p.name, 'success');
     loadProviders();
@@ -192,8 +198,105 @@ function syncProvAccessPolicyUI() {
   hint.classList.toggle('hint-red', policy === 'allow_all');
 }
 
+// ========== credential mode ==========
+// One provider uses exactly one credential source. The mode is an explicit
+// select so an API key and a login account can never be mixed, and presets that
+// support both can switch without editing data by hand.
+function providerEditorDefinition() {
+  const presets = typeof _presetList === 'undefined' ? [] : (_presetList || []);
+  const definitionID = typeof _provDefinitionID === 'undefined' ? '' : _provDefinitionID;
+  if (definitionID) {
+    const preset = presets.find(p => p.key === definitionID);
+    if (preset) return preset;
+  }
+  const input = _('provBaseURL');
+  const base = String((input && input.value) || '').trim().replace(/\/+$/, '').toLowerCase();
+  if (!base) return null;
+  return presets.find(p => String(p.baseURL || '').replace(/\/+$/, '').toLowerCase() === base) || null;
+}
+
+function providerEditorAuthMode() {
+  const select = _('provAuthType');
+  if (select && (select.value === 'oauth' || select.value === 'api_key')) return select.value;
+  if (_provAuthType === 'oauth' || _provAuthType === 'api_key') return _provAuthType;
+  const preset = providerEditorDefinition();
+  return preset && preset.loginFlow ? 'oauth' : 'api_key';
+}
+
+function setProviderAuthMode(mode) {
+  _provAuthType = mode === 'oauth' ? 'oauth' : 'api_key';
+  const select = _('provAuthType');
+  if (select) select.value = _provAuthType;
+}
+
+function onProviderAuthTypeChange() {
+  const select = _('provAuthType');
+  if (select) _provAuthType = select.value;
+  applyProviderAuthModeUI();
+  refreshSaveBar();
+}
+
+function inferProviderAuthMode(p) {
+  if (p && (p.authType === 'oauth' || p.authType === 'api_key')) return p.authType;
+  if (p && ((p.connectionIds || []).length || p.connectionId)) return 'oauth';
+  if (p && p.apiKey) return 'api_key';
+  const preset = providerEditorDefinition();
+  return preset && preset.loginFlow ? 'oauth' : 'api_key';
+}
+
+function pruneConnSelectionForDefinition() {
+  const preset = providerEditorDefinition();
+  const flow = preset && preset.authFlow ? preset.authFlow : '';
+  if (!flow || typeof _connList === 'undefined' || !_connList.length) return;
+  const known = new Set(_connList.map(c => c.id));
+  const allowed = new Set(_connList.filter(c => c.provider === flow).map(c => c.id));
+  const kept = (_provConnSel || []).filter(id => !known.has(id) || allowed.has(id));
+  const pruned = (_provConnSel || []).length - kept.length;
+  if (pruned > 0) _provConnPruned = (_provConnPruned || 0) + pruned;
+  _provConnSel = kept;
+  if (typeof renderConnPick === 'function') renderConnPick();
+}
+
+function applyProviderAuthModeUI() {
+  const select = _('provAuthType');
+  const preset = providerEditorDefinition();
+  const oauthSupported = !preset || !!preset.loginFlow;
+  const oauthOption = select ? select.querySelector('option[value="oauth"]') : null;
+  if (oauthOption) oauthOption.disabled = !oauthSupported;
+  let mode = providerEditorAuthMode();
+  if (!oauthSupported && mode === 'oauth') {
+    mode = 'api_key';
+    setProviderAuthMode(mode);
+  }
+  const apiField = _('provApiKeyField');
+  const oauthField = _('provOAuthField');
+  const authSetup = _('providerAuthSetup');
+  if (apiField) apiField.style.display = mode === 'oauth' ? 'none' : '';
+  if (oauthField) oauthField.style.display = mode === 'oauth' ? '' : 'none';
+  if (authSetup) {
+    if (mode === 'oauth') {
+      if (authSetup.innerHTML.trim()) authSetup.hidden = false;
+    } else {
+      authSetup.hidden = true;
+    }
+  }
+  const hint = _('provAuthModeHint');
+  if (hint) {
+    const parts = [mode === 'oauth'
+      ? t('OAuth 登录：使用已连接账号的凭据，不保存 API Key。')
+      : t('API Key 连接：使用上方 API Key，不绑定登录账号。')];
+    if (!oauthSupported) parts.push(t('该 Provider 定义不支持 OAuth 登录，仅可使用 API Key。'));
+    if (mode === 'oauth' && !(_provConnSel || []).length) parts.push(t('未选择账号时仍可保存，但该 Provider 在绑定账号前不会参与路由。'));
+    if (_provConnPruned) parts.push(t('已忽略不属于该服务的账号：') + ' ' + _provConnPruned);
+    hint.textContent = parts.join(' ');
+  }
+}
+
 // 表单字段回填（showProviderEditor 与「放弃更改」共用）
 function applyProviderForm(p) {
+  _provAuthType = p ? (p.authType || '') : '';
+  _provDefinitionID = p ? (p.definitionId || '') : '';
+  _provConnPruned = 0;
   _('provName').value = p ? p.name : '';
   _('provBaseURL').value = p ? p.baseURL : '';
   _('provKey').value = p ? (p.apiKey || '') : '';
@@ -220,8 +323,11 @@ function applyProviderForm(p) {
   if (_('provAccessPolicy')) _('provAccessPolicy').value = p && PROV_ACCESS_POLICIES.includes(p.accessPolicy) ? p.accessPolicy : 'detect';
   syncProvAccessPolicyUI();
   initConnPick(p ? (p.connectionIds && p.connectionIds.length ? p.connectionIds : (p.connectionId ? [p.connectionId] : [])) : []);
+  setProviderAuthMode(p ? inferProviderAuthMode(p) : 'api_key');
+  pruneConnSelectionForDefinition();
   syncProvTokenWindowUI();
   renderProvModelChips();
+  applyProviderAuthModeUI();
 }
 
 // 脏检查基线：稳定 ASCII 键（切语言不影响快照）；展示时再经 PROV_FIELD_LABELS 本地化
@@ -229,6 +335,7 @@ const PROV_FIELD_LABELS = {
   name: '名称', baseURL: 'Base URL', apiKey: 'API Key', priority: '优先级', timeoutSec: '超时(秒)',
   rpmLimit: '分钟请求上限', dailyLimit: '每日请求上限', tokenLimit: 'Token 配额/月', tokenWindow: '重置周期', proxyUrl: '出口代理', weight: '权重',
   models: '模型', modelMap: '上游模型 ID', headers: '自定义请求头', enabled: '启用', free: '免费来源', accessPolicy: 'Free-only 模式处理', connections: '连接池',
+  authType: '认证方式', definitionId: 'Provider 定义',
 };
 function serializeProvForm() {
   return {
@@ -249,6 +356,8 @@ function serializeProvForm() {
     enabled: _('provEnabled').value,
     free: _('provFree').value,
     accessPolicy: provAccessPolicyValue(),
+    authType: providerEditorAuthMode(),
+    definitionId: _provDefinitionID,
     connections: (_provConnSel || []).slice().sort().join(','),
   };
 }
@@ -305,7 +414,11 @@ function paintModelTestResult(selector, model, state) {
 // 始终显式发送，使「清空草稿」也能覆盖已保存的映射。
 async function provTestModel(base, model, upstream) {
   if (!base || (!base.id && !base.baseURL)) return { ok: false, text: t('请先填写 Base URL') };
-  const body = Object.assign({}, base, { model: model, upstreamModel: upstream || model });
+  // A saved provider is probed by ID (the server resolves its stored
+  // credentials); a draft sends the form values it is testing.
+  const body = base.id
+    ? { id: base.id, model: model, upstreamModel: upstream || model }
+    : Object.assign({}, base, { model: model, upstreamModel: upstream || model });
   try {
     const d = await api('POST', '/providers/test', body);
     const r = d.data || {};
@@ -426,11 +539,14 @@ async function saveProvider(btn) {
     toast(t(_('provTokenWindow').value === 'daily' ? 'Token 配额/日需为 ≥0 的整数' : 'Token 配额/月需为 ≥0 的整数'), 'error');
     return;
   }
+  const authMode = providerEditorAuthMode();
   const payload = {
     id: _editingProviderId,
     name: _('provName').value.trim(),
     baseURL: _('provBaseURL').value.trim(),
-    apiKey: _('provKey').value.trim(),
+    authType: authMode,
+    definitionId: _provDefinitionID,
+    apiKey: authMode === 'oauth' ? '' : _('provKey').value.trim(),
     priority: parseInt(_('provPriority').value, 10) || 10,
     timeoutSec: parseInt(_('provTimeout').value, 10) || 300,
     rpmLimit: parseInt(_('provRpmLimit').value, 10) || 0,
@@ -446,7 +562,7 @@ async function saveProvider(btn) {
     enabled: _('provEnabled').value === 'true',
     free: _('provFree').value === 'true',
     accessPolicy: provAccessPolicyValue(),
-    connectionIds: _provConnSel.slice(),
+    connectionIds: authMode === 'oauth' ? _provConnSel.slice() : [],
     connectionId: '',
   };
   // 变更预览：编辑已有 Provider 时列出与基线的字段差异，确认后才 POST；无改动直接关闭

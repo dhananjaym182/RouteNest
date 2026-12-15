@@ -29,7 +29,7 @@ var requiredAdminIDs = []string{
 	"globalCredentialProviderFilter", "globalModelProviderFilter",
 	"globalHealthProviderFilter", "globalNetworkContext",
 	"globalOfferingsToggle",
-	"connectProviderBtn", "providerSetup", "providerSetupOverlay", "providerSetupContent", "providerAuthSetup",
+	"connectProviderBtn", "providerSetup", "providerSetupOverlay", "providerSetupContent", "providerAuthSetup", "providerSetupSearch", "providerSetupChoices", "provAuthType", "provAuthModeHint",
 
 	"toastStack", "loginOverlay", "loginPassword", "loginError",
 	"langZh", "langEn", "themeSwitch", "refreshAllBtn", "saveDiscardBar",

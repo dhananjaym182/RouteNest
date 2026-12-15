@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"routenest/internal/connections"
+	"routenest/internal/domain"
 	"routenest/internal/egress"
 	"routenest/internal/modelcatalog"
 	"routenest/internal/providerreg"
@@ -80,8 +81,15 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 
 	preset, hasPreset := presetForProvider(&p)
 	declared := hasPreset && isDeclaredCatalogPreset(preset)
+	if err := validateProviderConnections(&p); err != nil {
+		return nil, fmt.Errorf("%s", err.Error())
+	}
+	authType := EffectiveAuthType(&p)
 	var connToken string
-	if len(connections.ProviderConnIDs(&p)) > 0 {
+	if authType == domain.ProviderAuthTypeOAuth {
+		if len(connections.ProviderConnIDs(&p)) == 0 {
+			return nil, fmt.Errorf("%s", errConnectionUnavailable)
+		}
 		conn := connections.PickConnectionForProvider(&p)
 		if conn == nil {
 			return nil, fmt.Errorf("%s", errConnectionUnavailable)
@@ -98,8 +106,6 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 			apiKey = conn.AccessToken
 		}
 		connToken = apiKey
-	} else if declared {
-		return nil, fmt.Errorf("%s", errConnectionUnavailable)
 	}
 
 	if declared {
@@ -127,13 +133,10 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 	return entries, nil
 }
 
-// presetForProvider resolves the built-in definition that owns p's base URL.
+// presetForProvider resolves the built-in definition that owns p. The stored
+// definition ID wins over the base URL.
 func presetForProvider(p *CustomProvider) (providerreg.Preset, bool) {
-	ids := providerreg.Builtin().ByBaseURL(p.BaseURL)
-	if len(ids) == 0 {
-		return providerreg.Preset{}, false
-	}
-	return providerreg.Builtin().Get(ids[0])
+	return DefinitionFor(providerreg.Builtin(), p)
 }
 
 // isDeclaredCatalogPreset reports a login preset with static model IDs and no
