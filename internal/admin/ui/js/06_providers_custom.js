@@ -21,6 +21,9 @@ function provRowResultHTML(kind, id) {
 // provider table (renderGlobalInstances), which merges it with the instance/offering data.
 async function loadProviders() {
   const generation = ++_provLoadGeneration;
+  // Warm the preset definitions so the editor can resolve auth mode and filter
+  // accounts even when it is opened from the table instead of the setup picker.
+  if (typeof ensureProviderPresetList === 'function') ensureProviderPresetList();
   try {
     const [d, sd] = await Promise.all([
       api('GET', '/providers'),

@@ -52,13 +52,13 @@
 #globalInstances .provider-table th,#globalInstances .provider-table .prov-row>td{padding:8px 6px}
 #globalInstances .provider-table th{font-size:12.5px}
 #globalInstances .provider-table .prov-row>td{height:52px;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#globalInstances .provider-table th:nth-child(1){width:22%}
-#globalInstances .provider-table th:nth-child(2){width:13%}
-#globalInstances .provider-table th:nth-child(3){width:13%}
-#globalInstances .provider-table th:nth-child(4){width:7%;text-align:right}
-#globalInstances .provider-table th:nth-child(5){width:10%;text-align:right}
-#globalInstances .provider-table th:nth-child(6){width:9%}
-#globalInstances .provider-table th:last-child{width:26%;z-index:2;background:var(--surface2)}
+#globalInstances .provider-table th:nth-child(1){width:20%}
+#globalInstances .provider-table th:nth-child(2){width:10%}
+#globalInstances .provider-table th:nth-child(3){width:11%}
+#globalInstances .provider-table th:nth-child(4){width:8%;text-align:right}
+#globalInstances .provider-table th:nth-child(5){width:12%;text-align:right}
+#globalInstances .provider-table th:nth-child(6){width:12%}
+#globalInstances .provider-table th:last-child{width:27%;z-index:2;background:var(--surface2)}
 #globalInstances .provider-table th:last-child,#globalInstances .provider-table .prov-row>td:last-child{position:sticky;right:0;text-align:right;box-shadow:-1px 0 0 var(--border2)}
 #globalInstances .provider-table .prov-row>td:last-child{z-index:1;background:var(--surface);overflow:visible}
 #globalInstances .provider-table .prov-group:hover .prov-row>td:last-child,#globalInstances .provider-table .prov-group:hover .prov-row{background:var(--surface2)}

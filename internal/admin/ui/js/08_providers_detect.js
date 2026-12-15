@@ -20,7 +20,9 @@ function provSyncCellHTML(id) {
     ? '<span class="hint-xs" title="' + esc(new Date(st.lastCheckedMs).toLocaleString(LC())) + '">' + fmtAgo(st.lastCheckedMs) + '</span>'
     : '<span class="hint-xs">' + t('未检测') + '</span>';
   if (st.lastError) html += ' <span class="hint-red hint-red-ic" title="' + esc(st.lastError) + '">' + uiIcon('close') + '</span>';
-  if (st.newQueued && st.batchId) html += ' <a href="javascript:void(0)" class="pending-pill pending-open" onclick="event.stopPropagation();openAutoBatch(\'' + esc(st.batchId) + '\')" title="' + escAttr(t('多少模型变更待同步')) + '"><span class="pp-num mono">' + st.newQueued + '</span>' + t('待同步模型') + '</a>';
+  // The sync column is narrow; a full "N new models" pill would be clipped by
+  // the sticky actions column, so show the count with the meaning in the title.
+  if (st.newQueued && st.batchId) html += ' <a href="javascript:void(0)" class="pending-pill pending-open" onclick="event.stopPropagation();openAutoBatch(\'' + esc(st.batchId) + '\')" title="' + escAttr(st.newQueued + t(' 个模型待审批')) + '"><span class="pp-num mono">+' + st.newQueued + '</span></a>';
   return html;
 }
 
@@ -154,6 +156,21 @@ function showProviderEditor(p) {
   if (testOut) testOut.innerHTML = '';
   _provBaseData = p;
   rebaselineProvForm();
+  // Preset definitions drive the auth mode and the account filter. They are
+  // normally fetched by the setup directory; an editor opened from the table
+  // must load them too, then re-render the credential section.
+  if ((typeof _presetList !== 'undefined' && !_presetList.length) && typeof ensureProviderPresetList === 'function') {
+    const revision = _provEditorRevision;
+    ensureProviderPresetList().then(() => {
+      if (revision !== _provEditorRevision) return;
+      _provConnPruned = 0;
+      applyProviderAuthModeUI();
+      pruneConnSelectionForDefinition();
+      renderConnPick();
+      maybeShowProviderAuthActions();
+    });
+  }
+  maybeShowProviderAuthActions();
   // 关闭守卫：表单相对打开时基线有改动 → 先确认再丢弃（覆盖 Esc / 遮罩 / 取消按钮全部路径）
   setDrawerGuard('providerEditor', async () => !provFormDirty() || (await showConfirm(t('有未保存的修改，确定放弃？'))));
   setSaveBarCtx('provider', {
@@ -294,16 +311,28 @@ function applyProviderAuthModeUI() {
       authSetup.hidden = true;
     }
   }
+  // The mode cards already explain the credential source, so only surface
+  // actionable warnings here instead of repeating the same sentence.
   const hint = _('provAuthModeHint');
   if (hint) {
-    const parts = [mode === 'oauth'
-      ? t('OAuth 登录：使用已连接账号的凭据，不保存 API Key。')
-      : t('API Key 连接：使用上方 API Key，不绑定登录账号。')];
+    const parts = [];
     if (!oauthSupported) parts.push(t('该 Provider 定义不支持 OAuth 登录，仅可使用 API Key。'));
-    if (mode === 'oauth' && !(_provConnSel || []).length) parts.push(t('未选择账号时仍可保存，但该 Provider 在绑定账号前不会参与路由。'));
     if (_provConnPruned) parts.push(t('已忽略不属于该服务的账号：') + ' ' + _provConnPruned);
     hint.textContent = parts.join(' ');
+    hint.hidden = parts.length === 0;
   }
+}
+
+// Editing an existing OAuth provider keeps the login panel available (add an
+// account, re-authenticate or import a token) even though the preset picker was
+// never opened in this session.
+function maybeShowProviderAuthActions() {
+  if (providerEditorAuthMode() !== 'oauth') return;
+  const box = _('providerAuthSetup');
+  if (!box || box.innerHTML.trim()) return;
+  const preset = providerEditorDefinition();
+  if (!preset || !preset.loginFlow || typeof prepareProviderLogin !== 'function') return;
+  prepareProviderLogin(preset);
 }
 
 // 表单字段回填（showProviderEditor 与「放弃更改」共用）

@@ -48,7 +48,18 @@ function setOnboardingStep(id, complete, available) {
   const status = step.querySelector('.onboarding-status');
   if (status) status.textContent = t(complete ? '已完成' : '待完成');
   const index = step.querySelector('.onboarding-step-index');
-  if (index && complete) index.textContent = '✓';
+  if (index) {
+    // The check glyph is missing in some system font stacks (it renders as a
+    // tofu box); use the shared SVG icon and restore the step number when the
+    // step is no longer complete.
+    if (complete) {
+      index.innerHTML = uiIcon('check');
+      index.classList.add('is-done');
+    } else {
+      index.textContent = index.dataset.step || '';
+      index.classList.remove('is-done');
+    }
+  }
 }
 
 function renderOnboardingStatus(status) {

@@ -870,7 +870,7 @@ function toggleConnPick(id, on) {
   if (on && i < 0) _provConnSel.push(id);
   if (!on && i >= 0) _provConnSel.splice(i, 1);
   const cnt = _('provConnCount');
-  if (cnt) cnt.textContent = ' · ' + (_provConnSel.length ? _provConnSel.length + t('已选') : t('未选择'));
+  if (cnt) cnt.textContent = ' · ' + (_provConnSel.length ? _provConnSel.length + ' ' + t('已选') : t('未选择'));
   refreshSaveBar(); // 委托监听先于本函数执行，需在此补一次脏检查
 }
 
@@ -879,14 +879,21 @@ function renderConnPick() {
   if (!box) return;
   const cnt = _('provConnCount');
   if (!_connList.length) {
-    if (cnt) cnt.textContent = ' · ' + ((_provConnSel || []).length ? _provConnSel.length + t('已选') : t('未选择'));
+    if (cnt) cnt.textContent = ' · ' + ((_provConnSel || []).length ? _provConnSel.length + ' ' + t('已选') : t('未选择'));
     box.innerHTML = '<span class="conn-pick-empty">' + t('暂无登录连接') + ' · <a href="javascript:void(0)" onclick="showConnectionImport()" class="lnk-a">' + t('导入 Token') + '</a></span>';
     return;
   }
   // Only accounts for the definition's login flow can authenticate this
   // provider; showing other services' accounts invites token cross-wiring.
   const preset = typeof providerEditorDefinition === 'function' ? providerEditorDefinition() : null;
-  const flow = preset && preset.authFlow ? preset.authFlow : '';
+  let flow = preset && preset.authFlow ? preset.authFlow : '';
+  if (!flow) {
+    // The preset catalogue may still be loading; fall back to the stored
+    // definition so the picker never mixes services in the meantime.
+    const defID = typeof _provDefinitionID === 'undefined' ? '' : _provDefinitionID;
+    const alias = defID === 'github-copilot' ? 'github' : defID;
+    if (alias && _connList.some(c => c.provider === alias)) flow = alias;
+  }
   const list = flow ? _connList.filter(c => c.provider === flow) : _connList;
   if (flow) {
     const known = new Set(_connList.map(c => c.id));
@@ -896,7 +903,7 @@ function renderConnPick() {
     if (pruned > 0) _provConnPruned = (_provConnPruned || 0) + pruned;
     _provConnSel = kept;
   }
-  if (cnt) cnt.textContent = ' · ' + (_provConnSel.length ? _provConnSel.length + t('已选') : t('未选择'));
+  if (cnt) cnt.textContent = ' · ' + (_provConnSel.length ? _provConnSel.length + ' ' + t('已选') : t('未选择'));
   if (!list.length) {
     box.innerHTML = flow
       ? '<span class="conn-pick-empty">' + t('该服务暂无登录账号，请先在凭据页连接。') + '</span>'
@@ -905,18 +912,22 @@ function renderConnPick() {
   }
   const byProv = {};
   list.forEach(c => { (byProv[c.provider] = byProv[c.provider] || []).push(c); });
-  box.innerHTML = Object.keys(byProv).sort().map(prov =>
-    '<div class="conn-pick-group">' + esc(flowLabel(prov)) + '</div>' +
-    byProv[prov].map(c => {
-      const on = _provConnSel.includes(c.id);
-      const who = c.email || (c.providerSpecificData && c.providerSpecificData.orgId ? 'org ' + c.providerSpecificData.orgId : c.id);
-      return '<label class="conn-pick-item' + (on ? ' on' : '') + '">' +
-        '<input type="checkbox"' + (on ? ' checked' : '') + ' onchange="toggleConnPick(\'' + escAttr(c.id) + '\', this.checked)"> ' +
-        '<span class="mono note-sm">' + esc(who) + '</span>' +
-        (c.status !== 'active' ? ' <span class="conn-pick-warn">' + t('需重新登录') + '</span>' : '') +
-        (c.usageCount ? ' <span class="conn-pick-usage">' + formatNumber(c.usageCount) + ' ' + t('请求') + '</span>' : '') +
-        '</label>';
-    }).join('')).join('');
+  const row = c => {
+    const on = _provConnSel.includes(c.id);
+    const who = c.email || (c.providerSpecificData && c.providerSpecificData.orgId ? 'org ' + c.providerSpecificData.orgId : c.id);
+    return '<label class="conn-pick-item' + (on ? ' on' : '') + '">' +
+      '<input type="checkbox"' + (on ? ' checked' : '') + ' onchange="toggleConnPick(\'' + escAttr(c.id) + '\', this.checked)"> ' +
+      '<span class="conn-pick-who">' + esc(who) + '</span>' +
+      (c.status !== 'active' ? ' <span class="conn-pick-warn">' + t('需重新登录') + '</span>' : '') +
+      (c.usageCount ? ' <span class="conn-pick-usage">' + formatNumber(c.usageCount) + ' ' + t('请求') + '</span>' : '') +
+      '</label>';
+  };
+  // A flow-filtered list has exactly one service, so its group heading would
+  // only repeat the provider card above it.
+  box.innerHTML = flow
+    ? list.map(row).join('')
+    : Object.keys(byProv).sort().map(prov =>
+      '<div class="conn-pick-group">' + esc(flowLabel(prov)) + '</div>' + byProv[prov].map(row).join('')).join('');
 }
 
 async function saveHeaders(btn) {

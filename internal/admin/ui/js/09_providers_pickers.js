@@ -237,12 +237,27 @@ const _presetKinds = [
   {kind:'other',    label:'其他',       desc:'',                                       badge:'',       cls:'model-source-badge'},
 ];
 
+// Preset definitions are needed by the provider editor itself (auth mode,
+// account filtering), not only by the picker. Load them once, share the
+// in-flight request, and keep the cache for the session.
+let _presetFetch = null;
+async function ensureProviderPresetList() {
+  if (_presetList.length) return _presetList;
+  if (!_presetFetch) {
+    _presetFetch = api('GET', '/providers/presets')
+      .then(d => {
+        if (!_presetList.length) _presetList = (d.data && d.data.presets) || [];
+        return _presetList;
+      })
+      .catch(() => _presetList)
+      .finally(() => { _presetFetch = null; });
+  }
+  return _presetFetch;
+}
+
 async function loadProviderPresets() {
   try {
-    if (!_presetList.length) {
-      const d = await api('GET', '/providers/presets');
-      _presetList = d.data.presets || [];
-    }
+    await ensureProviderPresetList();
     if (!_presetList.length) { toast(t('加载失败'), 'error'); return; }
     _('presetSearch').value = '';
     _presetFilter = '';
