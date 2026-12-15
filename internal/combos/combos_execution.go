@@ -216,11 +216,11 @@ func CallSingleModel(params map[string]any, entry domain.ComboEntry, stream bool
 			}
 		}
 		resp, err := zen.Call(ep, stream)
-		// 上游返回「上下文超限」400：压缩后重试一次
+		// 上游返回「上下文超限」400：仅在自动压缩开启时截断后重试一次
 		if err != nil && routing.IsContextLengthError(err) {
 			if zm, ok := zen.ResolveInfo(model); ok {
-				log.Printf("  combo: context length exceeded, compacting and retrying")
-				if out := compaction.FallbackTruncate(ep, zm); out.Changed {
+				if out, changed := compaction.RetryTruncate(ep, zm); changed {
+					log.Printf("  combo: context length exceeded, compacting and retrying")
 					log.Printf("  combo %s", out.Note)
 					resp, err = zen.Call(ep, stream)
 				}
@@ -407,8 +407,8 @@ func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 		// MaybeCompact 的零值默认（200k+封顶）仍会给出合理预算。
 		if err != nil && routing.IsContextLengthError(err) && !truncatedForRun {
 			truncatedForRun = true
-			log.Printf("  combo %q: entry %d %q context length exceeded, truncating and retrying", combo.ID, order, m)
-			if out := compaction.FallbackTruncate(params, compaction.ModelForCompaction(reference)); out.Changed {
+			if out, changed := compaction.RetryTruncate(params, compaction.ModelForCompaction(reference)); changed {
+				log.Printf("  combo %q: entry %d %q context length exceeded, truncating and retrying", combo.ID, order, m)
 				log.Printf("  combo %s", out.Note)
 				start = time.Now()
 				resp, acc, upstream, provName, err = CallSingleModel(params, entry, stream, sessionID)

@@ -1,6 +1,7 @@
 package compaction
 
 import (
+	"bytes"
 	"encoding/json"
 	"routenest/internal/domain"
 	"routenest/internal/zen"
@@ -241,6 +242,81 @@ func TestClampCompactTriggerUsesModelWindow(t *testing.T) {
 	}
 	if got := clampCompactTrigger(200000, 20000, 0); got != 200000 {
 		t.Fatalf("unknown context should leave trigger unchanged, got %d", got)
+	}
+}
+
+func TestRetryTruncateHonorsAutoToggle(t *testing.T) {
+	resetZenState(t)
+	makeParams := func() map[string]any {
+		msgs := make([]any, 0, 30)
+		for i := 0; i < 30; i++ {
+			msgs = append(msgs, map[string]any{"role": "user", "content": strings.Repeat("x", 400)})
+		}
+		return map[string]any{"model": "m", "messages": msgs}
+	}
+	cfg := zen.DefaultConfig()
+	cfg.Compaction.Auto = false
+	zen.ConfigMu.Lock()
+	zen.Config = cfg
+	zen.ConfigMu.Unlock()
+
+	off := makeParams()
+	before, err := json.Marshal(off)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, changed := RetryTruncate(off, domain.Model{ID: "m", Context: 1000, Output: 100}); changed {
+		t.Fatal("retry truncation ran while compaction was disabled")
+	}
+	after, err := json.Marshal(off)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("messages changed while compaction was disabled")
+	}
+
+	on := zen.DefaultConfig()
+	on.Compaction.Auto = true
+	zen.ConfigMu.Lock()
+	zen.Config = on
+	zen.ConfigMu.Unlock()
+	params := makeParams()
+	if out, changed := RetryTruncate(params, domain.Model{ID: "m", Context: 1000, Output: 100}); !changed {
+		t.Fatalf("retry truncation did not run while compaction was enabled: %+v", out)
+	}
+}
+
+func TestMaybeCompactRespectsAutoToggle(t *testing.T) {
+	resetZenState(t)
+	cfg := zen.DefaultConfig()
+	cfg.Compaction = zen.CompactConfig{Auto: false, Buffer: 100, KeepTokens: 200, MaxSummary: 64}
+	zen.ConfigMu.Lock()
+	zen.Config = cfg
+	zen.ConfigMu.Unlock()
+
+	if AutoEnabled() {
+		t.Fatal("AutoEnabled must follow the saved compaction switch")
+	}
+	msgs := make([]any, 0, 30)
+	for i := 0; i < 30; i++ {
+		msgs = append(msgs, map[string]any{"role": "user", "content": strings.Repeat("x", 400)})
+	}
+	params := map[string]any{"model": "m", "messages": msgs}
+	before, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := MaybeCompact(params, domain.Model{ID: "m", Context: 1000, Output: 100}, "")
+	if out.Changed {
+		t.Fatalf("compaction ran while disabled: %+v", out)
+	}
+	after, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("messages changed while compaction was disabled")
 	}
 }
 

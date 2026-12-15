@@ -539,6 +539,24 @@ func CompactForRequest(params map[string]any, zm domain.Model, sessionID, label 
 	}
 }
 
+// AutoEnabled reports whether the administrator enabled automatic compaction.
+// Emergency truncation paths check it so turning compaction off also stops
+// silent history rewriting.
+func AutoEnabled() bool {
+	return zen.GetConfig().Compaction.Auto
+}
+
+// RetryTruncate applies the emergency context-length truncation used by
+// dispatch retries. It reports false when automatic compaction is disabled, so
+// callers surface the upstream error instead of silently rewriting history.
+func RetryTruncate(params map[string]any, zm domain.Model) (CompactOutcome, bool) {
+	if !AutoEnabled() {
+		return CompactOutcome{}, false
+	}
+	out := FallbackTruncate(params, zm)
+	return out, out.Changed
+}
+
 // MaybeCompact 估算超限时执行摘要压缩并原地改写 params["messages"]。
 func MaybeCompact(params map[string]any, zm domain.Model, sessionID string) CompactOutcome {
 	cfg := zen.GetConfig()

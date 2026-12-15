@@ -160,7 +160,7 @@
       </div>
       <div class="form-group-label">上下文压缩</div>
       <div class="form-row">
-        <div class="field"><label for="ocCompactAuto">自动上下文压缩</label>
+        <div class="field"><label for="ocCompactAuto">自动上下文压缩（全局）</label>
           <select id="ocCompactAuto" onchange="saveOcConfig()">
             <option value="true">开启（超限自动摘要）</option>
             <option value="false">关闭</option>
@@ -171,6 +171,7 @@
         <div class="field"><label for="ocCompactMaxSummary">摘要最大 Token</label><input type="number" id="ocCompactMaxSummary" min="0" onchange="saveOcConfig()"></div>
         <div class="field"><label for="ocCompactSummaryModel">摘要模型（留空自动选择）</label><input type="text" id="ocCompactSummaryModel" placeholder="例如 cline-free/nemotron-3.5-super-vl" onchange="saveOcConfig()"></div>
       </div>
+      <div class="field-hint">对所有 Provider 生效；与调优页的「上下文节省」（工具输出压缩）相互独立，关闭本项不会关闭工具输出压缩。</div>
       <div class="form-actions mt-14">
         <button class="btn btn-primary" onclick="saveOcConfig(this)">保存 OpenCode Zen 配置</button>
       </div>

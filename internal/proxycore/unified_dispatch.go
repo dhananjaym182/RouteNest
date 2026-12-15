@@ -315,8 +315,11 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 		if isCombo {
 			zm = combos.CompactionModel(combo)
 		}
-		out := compaction.FallbackTruncate(params, zm)
-		if !out.Changed {
+		out, changed := compaction.RetryTruncate(params, zm)
+		if !changed {
+			// Compaction is off (or truncation could not reduce the body): surface
+			// the upstream context error instead of silently rewriting history.
+			call.apply(call.result)
 			return nil, err
 		}
 		log.Printf("  %s %s", protocol, out.Note)

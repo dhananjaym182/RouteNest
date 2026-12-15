@@ -156,8 +156,8 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 				"context_management": compaction.ContextManagementResponse(cmApplied),
 			})
 			emit("message_stop", map[string]any{"type": "message_stop"})
-					requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, true, "", domain.SemanticSuccess)
-					return
+			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, true, "", domain.SemanticSuccess)
+			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{
 			"id":                 "msg_" + fmt.Sprintf("%x", reqLog.StartedAt.UnixMilli()),
