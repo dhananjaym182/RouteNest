@@ -112,23 +112,36 @@ function setProviderSetupCategory(id) {
   renderProviderSetupChoices();
 }
 
+// The search field is focused when the drawer opens. Disabling it while the
+// catalogue loads would blur it (and the drawer), so loading uses readOnly and
+// only the error state disables it, parking focus on the drawer's close button.
+function setProviderSetupSearchMode(mode) {
+  const search = _('providerSetupSearch');
+  if (!search) return;
+  if (mode === 'error' && document.activeElement === search) {
+    const close = _('providerSetup') && _('providerSetup').querySelector('.drawer-close');
+    if (close) close.focus();
+  }
+  search.disabled = mode === 'error';
+  search.readOnly = mode === 'loading';
+}
+
 function renderProviderSetupChoices() {
   const box = _('providerSetupChoices');
   if (!box) return;
-  const search = _('providerSetupSearch');
   if (_providerSetupLoad) {
-    if (search) search.disabled = true;
+    setProviderSetupSearchMode('loading');
     box.innerHTML = globalSkeleton();
     return;
   }
   if (_providerSetupError) {
-    if (search) search.disabled = true;
+    setProviderSetupSearchMode('error');
     if (_('providerSetupFilters')) _('providerSetupFilters').innerHTML = '';
     box.innerHTML = '<div class="setup-error">' + esc(t('无法加载服务目录')) +
       '<button type="button" class="btn btn-sm" onclick="loadProviderSetupDirectory()">' + esc(t('重试')) + '</button></div>';
     return;
   }
-  if (search) search.disabled = false;
+  setProviderSetupSearchMode('ready');
   const choices = [
     { kind: 'cline', name: 'Cline', logo: '/admin/assets/providers/cline.png', note: '浏览器登录、刷新令牌或批量导入' },
     { kind: 'opencode', name: 'OpenCode Zen', logo: '/admin/assets/providers/opencode.png', note: '公共模型或 API Key 连接' },
