@@ -14,6 +14,8 @@ Notable user-facing changes are grouped by release, newest first. Beta releases 
 
 - A connected account now matches its saved provider by definition and host, not only by exact base URL. Providers whose stored URL includes `/chat/completions` no longer show "Models not discovered" and "Configure provider" while the provider actually exists.
 - "Test connectivity" on a saved provider probes up to four declared models and reports the first success, instead of failing when the first model is gated for that account (for example WorkBuddy's `hy3`).
+- Opening an OAuth provider from the table now loads the preset catalogue first, so the account picker only offers accounts for that service; before, every service's accounts could appear together. The OAuth card also keeps the connect/re-login actions available when editing an existing provider.
+- Desktop UI pass: account checkboxes no longer stretch across the row, the duplicated credential-mode hint is gone, the pending-model badge fits its column, completed setup steps render a check icon instead of a missing-glyph box, the provider table headers have room, and the egress-proxy hint spans the page instead of a narrow column.
 - The model picker, provider tile and editor agree on the provider after a base-URL edit, so "Manage models" opens the existing provider.
 - The public provider directory is regenerated from the corrected catalogues.
 

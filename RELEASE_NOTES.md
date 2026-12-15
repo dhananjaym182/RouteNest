@@ -38,6 +38,11 @@ below.
   probes up to four declared models and reports the first success. An account
   that cannot use WorkBuddy's `hy3` still verifies through `glm-5.3` and the
   result names the model that answered.
+- **Desktop UI pass.** The OAuth account picker only lists accounts for the
+  selected service, editing an existing OAuth provider offers connect/re-login
+  actions, account rows are aligned, the pending-model badge fits its column,
+  completed setup steps show a real check icon, and the provider table and
+  egress-proxy page no longer crowd their labels.
 - **Validated account binding.** Save, preview and discovery reject accounts
   whose service does not match the provider definition, and the editor only
   offers matching accounts. Deleting the last account leaves the provider saved
