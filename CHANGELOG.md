@@ -2,6 +2,33 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.0] - 2026-12-15
+
+### Added
+
+- An explicit authentication mode in the shared provider editor: API key or OAuth. Login presets can be configured with an API key when the upstream supports one, API presets cannot bind OAuth accounts, and switching modes no longer mixes credentials.
+- One-click "Configure provider" from a connected account card, pre-selecting the provider, definition and account without saving or importing automatically.
+- Service-scoped account picker: only accounts matching the provider definition's auth flow are offered, mismatched legacy selections are pruned with a hint, and providers without an account remain saved and editable.
+- Provider setup search now matches names, notes, base URLs, hosts, auth flow and category, including `free`, `oauth`, `custom` and `local service` queries, and the catalogue keeps every preset searchable while it loads.
+
+### Changed
+
+- Providers now persist `authType` and `definitionId`. Existing configurations migrate in memory on load and are written in the new shape on the next save; no manual state edits are required.
+- Runtime resolution is definition-first (adapter, protocol, declared catalogue, model namespace), so base-URL drift no longer breaks model resolution for OAuth providers with declared catalogues.
+- Declared-catalogue rechecks restore previously delisted models and clear miss counters instead of permanently delisting them.
+- Save, preview and discovery now reject accounts whose service does not match the provider definition, preventing tokens from being sent to the wrong upstream.
+- OAuth providers always require credential-backed dispatch; a provider without a bound account is excluded from routing rather than failing mid-request.
+
+### Fixed
+
+- WorkBuddy, CodeBuddy, GitHub and other OAuth providers with declared catalogues now resolve their models after connecting, including after editing the base URL.
+- Deleting the last account of an OAuth provider no longer locks the editor; the provider is saved as unconfigured until an account is bound or the mode is switched.
+- Switching a provider to API key mode and back to OAuth no longer clears the login panel.
+- Legacy singular `connectionId` state is normalized into `connectionIds` in memory and on save.
+- Automatic compaction disabled by the administrator is now honoured by every emergency truncation path (single-model retries, combos and Anthropic streams); the upstream context error is returned instead of silently rewriting history.
+- Provider model preview applies the selected account and definition overrides for saved providers.
+- Provider setup search no longer freezes after a catalogue load error.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

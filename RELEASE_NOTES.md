@@ -1,10 +1,12 @@
-# RouteNest — Headless Linux and clean release archives
+# RouteNest — Explicit provider authentication and OAuth model resolution
 
-**Stable release.** This build adds server-backed gateway diagnostics, a live
-routing preview, one-click Claude Code client setup, estimated-token context
-savings thresholds, and the headless Linux distribution, Debian and RPM
-packaging carried forward from the previous release. Back up existing data
-before upgrading. Desktop artifacts remain unsigned as described below.
+**Stable release.** This build separates API-key and OAuth provider
+configuration, resolves models for OAuth providers that declare a catalogue,
+and makes "automatic compaction off" mean off on every retry path. Provider
+setup gains searchable presets, service-scoped account picking and one-click
+configure from a connected account. Headless Linux, Debian and RPM packaging
+carry forward from the previous release. Back up existing data before
+upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Documentation
 
@@ -18,34 +20,31 @@ before upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Highlights
 
-- **Headless Linux amd64 and arm64** executables. The same Go backend and embedded
-  administrator console run without GTK, WebKit, Wails, Node.js or a graphical
-  session. Use them over SSH, in WSL, or as a plain server process.
-- **Debian/Ubuntu `.deb` and Fedora/RHEL `.rpm` packages.** They install a
-  restricted `routenest` service account, a private `/var/lib/routenest` data
-  directory, a sample `/etc/routenest/routenest.env`, and a hardened systemd unit
-  that listens on `127.0.0.1:3457` by default.
-- **Safe local first-run setup.** `routenest auth setup` refuses established,
-  prepared, corrupt or uncertain state; initializes the empty client-key store;
-  and prints one installation-specific administrator bootstrap secret to the
-  local terminal. It never creates a common password or reinitializes an install.
-- **Clean desktop archives.** Desktop archives now contain only the platform
-  executable, `LICENSE` and `THIRD_PARTY_NOTICES.md`. No README, changelog,
-  installation tutorial or duplicated website documentation is bundled.
-- **Preserved verification pipeline.** Deterministic artifacts, SPDX SBOMs,
-  `SHA256SUMS`, build attestations, immutable versioned releases and exact asset
-  inventory validation remain in place.
-- **Gateway diagnostics and live routing preview.** The administrator console
-  can inspect runtime health through server-backed diagnostics and preview,
-  before dispatch, which account, combo and fallback a request would select.
-- **One-click Claude Code setup.** Desktop builds generate and apply the
-  Claude Code client configuration directly from the app.
-- **Estimated-token context savings.** The context-savings trigger is a
-  request-token threshold with 32K–1M presets; legacy byte thresholds migrate
-  automatically and Request Logs show estimated input tokens.
-- Carries forward the v0.2.0 gateway work: OpenAI/Anthropic/Responses-subset
-  routing, account rotation, ordered fallback, model discovery, in-process
-  context savings and auto-compaction fixes.
+- **Explicit provider authentication modes.** Each provider now states whether
+  it uses an API key or OAuth. API-key and OAuth credentials no longer share one
+  field or form: switching modes hides the inactive credential, API-only presets
+  cannot bind OAuth accounts, and login presets can run with an API key where the
+  upstream supports one. Existing configurations migrate automatically on load.
+- **OAuth providers resolve their models.** WorkBuddy, CodeBuddy, GitHub, Kilo
+  and other providers with declared catalogues now resolve models after
+  connecting, including after a base-URL edit, because resolution uses the
+  selected definition rather than the URL alone.
+- **Validated account binding.** Save, preview and discovery reject accounts
+  whose service does not match the provider definition, and the editor only
+  offers matching accounts. Deleting the last account leaves the provider saved
+  and editable instead of locking it.
+- **Searchable provider setup.** Presets match names, notes, base URLs, hosts,
+  auth flow and category (`free`, `oauth`, `custom`, `local service`), and a
+  connected account can pre-fill the provider form in one click without saving
+  or importing anything.
+- **Compaction off means off.** Emergency truncation on upstream context-length
+  errors now respects the automatic-compaction toggle in single-model retries,
+  combos and Anthropic streams; when disabled, the upstream error is returned
+  instead of silently rewriting history.
+- **Carried forward.** Headless Linux amd64/arm64 executables, Debian and RPM
+  packages, hardened systemd unit and `auth setup`, clean desktop archives,
+  gateway diagnostics, live routing preview, one-click Claude Code setup,
+  estimated-token context savings and the deterministic verification pipeline.
 
 ## Downloads
 
