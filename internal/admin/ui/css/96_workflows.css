@@ -232,6 +232,15 @@ input,select,textarea{font-size:14px}
 .provider-overview-strip .system-stat span{margin:0;font-size:13px;letter-spacing:0;text-transform:none}
 .provider-auth-setup{margin-bottom:20px;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--accent-soft);font-size:14px;line-height:1.6}
 .provider-auth-setup p{margin:6px 0 12px;color:var(--text2)}
+.auth-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 4px}
+.auth-mode-opt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);text-align:left;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.auth-mode-opt strong{font-size:14px}
+.auth-mode-opt small{color:var(--text2);font-size:12px;line-height:1.4}
+.auth-mode-opt:hover{border-color:var(--accent)}
+.auth-mode-opt.is-active{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.auth-mode-opt:disabled{opacity:.55;cursor:not-allowed}
+.auth-mode-native{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (max-width:560px){.auth-mode-grid{grid-template-columns:1fr}}
 .provider-editor-advanced{margin-bottom:20px;padding:14px;border:1px solid var(--border);border-radius:12px}
 .provider-editor-advanced>summary{cursor:pointer;font-size:14px;font-weight:600}
 .provider-editor-advanced>.drawer-group{margin-top:16px}

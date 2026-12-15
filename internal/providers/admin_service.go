@@ -90,6 +90,14 @@ func SaveCustomProvider(p CustomProvider) (CustomProvider, error) {
 		}
 	}
 	p.ModelIDs = models
+	// Creating a provider from a declared-catalogue preset should leave it
+	// routable immediately, so seed the definition's list when the administrator
+	// did not choose models. Edits keep whatever set the provider already has.
+	if p.ID == "" && len(p.ModelIDs) == 0 {
+		if definition, ok := DefinitionFor(providerreg.Builtin(), &p); ok && isDeclaredCatalogPreset(definition) {
+			p.ModelIDs = append(p.ModelIDs, definition.ModelIDs...)
+		}
+	}
 	modelMap, mapErr := SanitizeModelMap(p.ModelIDs, p.ModelMap)
 	if mapErr != nil {
 		return CustomProvider{}, mapErr
@@ -234,6 +242,10 @@ func applyDraftMapping(target *CustomProvider, model, upstreamModel string) map[
 	return nil
 }
 
+// providerProbeModelAttempts bounds how many declared models a no-model probe
+// tries before reporting failure.
+const providerProbeModelAttempts = 4
+
 // ProbeSavedProvider tests one model on a saved provider. A non-empty
 // upstreamModel overrides the saved mapping for this probe only.
 func ProbeSavedProvider(id, model, upstreamModel string) (map[string]any, error) {
@@ -252,7 +264,29 @@ func ProbeSavedProvider(id, model, upstreamModel string) (map[string]any, error)
 		return nil, ErrProviderNotFound
 	}
 	if model == "" && len(target.ModelIDs) > 0 {
-		model = target.ModelIDs[0]
+		// The first declared model can be unavailable to a specific account
+		// (WorkBuddy's hy3 is gated per tenant), so probe a few in order and
+		// report the first success instead of failing connectivity outright.
+		attempts := target.ModelIDs
+		if len(attempts) > providerProbeModelAttempts {
+			attempts = attempts[:providerProbeModelAttempts]
+		}
+		var first map[string]any
+		for _, candidate := range attempts {
+			if failure := applyDraftMapping(target, candidate, ""); failure != nil {
+				return failure, nil
+			}
+			result := runProviderMiniTest(target, candidate)
+			if first == nil {
+				first = result
+			}
+			if ok, _ := result["ok"].(bool); ok {
+				return result, nil
+			}
+		}
+		if first != nil {
+			return first, nil
+		}
 	}
 	if failure := applyDraftMapping(target, model, upstreamModel); failure != nil {
 		return failure, nil

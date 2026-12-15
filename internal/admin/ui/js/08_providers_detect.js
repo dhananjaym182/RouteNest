@@ -229,6 +229,12 @@ function setProviderAuthMode(mode) {
   if (select) select.value = _provAuthType;
 }
 
+function chooseProviderAuthMode(mode) {
+  setProviderAuthMode(mode);
+  applyProviderAuthModeUI();
+  refreshSaveBar();
+}
+
 function onProviderAuthTypeChange() {
   const select = _('provAuthType');
   if (select) _provAuthType = select.value;
@@ -268,11 +274,19 @@ function applyProviderAuthModeUI() {
     mode = 'api_key';
     setProviderAuthMode(mode);
   }
+  if (select && select.value !== mode) select.value = mode;
+  document.querySelectorAll('#providerEditor .auth-mode-opt').forEach(btn => {
+    const isOauth = btn.dataset.authMode === 'oauth';
+    const active = btn.dataset.authMode === mode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    btn.disabled = isOauth && !oauthSupported;
+  });
   const apiField = _('provApiKeyField');
   const oauthField = _('provOAuthField');
   const authSetup = _('providerAuthSetup');
-  if (apiField) apiField.style.display = mode === 'oauth' ? 'none' : '';
-  if (oauthField) oauthField.style.display = mode === 'oauth' ? '' : 'none';
+  if (apiField) { apiField.hidden = mode === 'oauth'; apiField.style.display = mode === 'oauth' ? 'none' : ''; }
+  if (oauthField) { oauthField.hidden = mode !== 'oauth'; oauthField.style.display = mode === 'oauth' ? '' : 'none'; }
   if (authSetup) {
     if (mode === 'oauth') {
       if (authSetup.innerHTML.trim()) authSetup.hidden = false;
@@ -678,10 +692,11 @@ async function testProvider(btn) {
   const orig = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('测试中...'); }
   if (out) out.innerHTML = '<span class="mut"><span class="loading"></span> ' + t('测试中...') + '</span>';
-  // 表单里的「模型 ID」是逗号分隔列表，探测取第一个（显式给出的模型按原样使用）
+  // 已保存的 Provider 不锁定首个模型：后端会按顺序探测几个，跳过该账号
+  // 不可用的模型（如 WorkBuddy 的 hy3）。未保存的草稿仍需显式模型。
   const model = _('provModels').value.split(',').map(s => s.trim()).filter(Boolean)[0] || '';
   const body = _editingProviderId
-    ? { id: _editingProviderId, model: model }
+    ? { id: _editingProviderId }
     : { baseURL: _('provBaseURL').value.trim(), apiKey: _('provKey').value.trim(), headers: parseHeaderText(_('provHeaders').value), model: model };
   try {
     const d = await api('POST', '/providers/test', body);

@@ -410,12 +410,19 @@ try {
       });
       step = label + ': auth mode hides key';
       check(await keyFieldDisplay() === 'none', 'OAuth mode hides the API key');
+      const oauthFieldDisplay = () => page.evaluate(() => {
+        const el = document.getElementById('provOAuthField');
+        return el ? getComputedStyle(el).display : 'missing';
+      });
+      check(await oauthFieldDisplay() !== 'none', 'OAuth mode shows the account picker');
       step = label + ': auth mode switch to api_key';
-      await page.locator('#provAuthType').selectOption('api_key');
+      await page.locator('.auth-mode-opt[data-auth-mode="api_key"]').click();
       step = label + ': auth mode shows key';
       check(await keyFieldDisplay() !== 'none', 'API-key mode shows the API key');
+      check(await oauthFieldDisplay() === 'none', 'API-key mode hides the OAuth account picker');
+      check(await page.locator('.auth-mode-opt[data-auth-mode="api_key"]').getAttribute('aria-checked') === 'true', 'API-key mode marks its option active');
       step = label + ': auth mode switch to oauth';
-      await page.locator('#provAuthType').selectOption('oauth');
+      await page.locator('.auth-mode-opt[data-auth-mode="oauth"]').click();
       step = label + ': auth mode restored';
       check(await keyFieldDisplay() === 'none', 'switching back restores OAuth mode');
       const beforeAuth = captured.length;

@@ -168,3 +168,35 @@ func TestDeclaredRecheckNeverDelistsApprovedModels(t *testing.T) {
 		t.Errorf("declared recheck kept miss counters: %v", provRecheckMiss["wb-declared"])
 	}
 }
+
+func TestSaveNewDeclaredProviderSeedsDeclaredModels(t *testing.T) {
+	isolateProviderFiles(t)
+	saved, err := SaveCustomProvider(CustomProvider{
+		Name: "WorkBuddy New", BaseURL: "https://www.workbuddy.ai/v2",
+		DefinitionID: "workbuddy", AuthType: domain.ProviderAuthTypeOAuth, Enabled: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.ModelIDs) < 10 {
+		t.Fatalf("new declared provider seeded %d models, want the declared catalogue", len(saved.ModelIDs))
+	}
+	hasGLM := false
+	for _, id := range saved.ModelIDs {
+		if id == "glm-5.3" {
+			hasGLM = true
+		}
+	}
+	if !hasGLM {
+		t.Fatalf("seeded models = %v, want glm-5.3", saved.ModelIDs)
+	}
+
+	saved.ModelIDs = nil
+	edited, err := SaveCustomProvider(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(edited.ModelIDs) != 0 {
+		t.Fatalf("editing must not re-seed models, got %v", edited.ModelIDs)
+	}
+}

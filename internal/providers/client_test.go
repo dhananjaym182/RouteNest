@@ -208,6 +208,32 @@ func TestSavedProviderProbeBypassesConfiguredBudgetAdmission(t *testing.T) {
 	}
 }
 
+func TestSavedProviderProbeFallsBackPastUnavailableModel(t *testing.T) {
+	invoker := &recordingInvoker{responses: []*http.Response{
+		adapterResponse(http.StatusBadRequest, `{"error":"model [hy3] service info not found"}`),
+		adapterResponse(http.StatusOK, `{"choices":[{"message":{"content":"ok"}}]}`),
+	}}
+	publishAdapterRegistry(t,
+		provideradapters.Bundle{ID: "openaicompat", Invoker: invoker},
+		provideradapters.Bundle{ID: "qoder", Invoker: &recordingInvoker{}},
+	)
+	installProviders(t, &CustomProvider{
+		ID: "probe_fallback", Name: "Probe fallback", BaseURL: "https://probe-fallback.example/v1",
+		APIKey: "secret", ModelIDs: []string{"hy3", "glm-5.3", "minimax-m3"}, Enabled: true,
+	})
+
+	result, err := ProbeSavedProvider("probe_fallback", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result["ok"] != true || result["model"] != "glm-5.3" {
+		t.Fatalf("fallback probe = %+v, want glm-5.3 success", result)
+	}
+	if len(invoker.inputs) != 2 {
+		t.Fatalf("adapter invocations = %d, want 2", len(invoker.inputs))
+	}
+}
+
 func TestCallAPIKeepsProviderAttribution(t *testing.T) {
 	invoker := &recordingInvoker{responses: []*http.Response{adapterResponse(http.StatusOK, `{}`)}}
 	publishAdapterRegistry(t,

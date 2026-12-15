@@ -101,6 +101,10 @@ function flowIcon(provider) {
 // Connected credentials are not usable models by themselves. Derive the model
 // state from the provider record and its persisted recheck state already loaded
 // for the Providers page; on pages without that data, fall back to token state.
+function connProviderHost(url) {
+  try { return new URL(String(url || '')).host.toLowerCase(); } catch (e) { return ''; }
+}
+
 function providerForConnectedFlow(flow, list) {
   if (typeof _provCache === 'undefined') return null;
   const entries = Object.values(_provCache || {});
@@ -111,8 +115,16 @@ function providerForConnectedFlow(flow, list) {
   const presets = typeof _presetList === 'undefined' ? [] : (_presetList || []);
   const preset = presets.find(p => p.authFlow === flow);
   if (!preset) return null;
+  // The definition survives a base-URL edit; match it before comparing URLs.
+  const byDefinition = entries.find(p => p.definitionId && p.definitionId === preset.key);
+  if (byDefinition) return byDefinition;
+  // Older providers stored the full completion URL (…/v2/chat/completions),
+  // so compare hosts when the exact base does not match.
   const want = String(preset.baseURL || '').replace(/\/+$/, '').toLowerCase();
-  return entries.find(p => String(p.baseURL || '').replace(/\/+$/, '').toLowerCase() === want) || null;
+  const exact = entries.find(p => String(p.baseURL || '').replace(/\/+$/, '').toLowerCase() === want);
+  if (exact) return exact;
+  const host = connProviderHost(preset.baseURL);
+  return entries.find(p => host && connProviderHost(p.baseURL) === host) || null;
 }
 
 function connectionModelState(flow, list) {
