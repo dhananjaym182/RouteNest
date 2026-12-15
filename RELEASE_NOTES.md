@@ -1,12 +1,13 @@
-# RouteNest — Explicit provider authentication and OAuth model resolution
+# RouteNest — OAuth provider catalogue and credential UI fixes
 
-**Stable release.** This build separates API-key and OAuth provider
-configuration, resolves models for OAuth providers that declare a catalogue,
-and makes "automatic compaction off" mean off on every retry path. Provider
-setup gains searchable presets, service-scoped account picking and one-click
-configure from a connected account. Headless Linux, Debian and RPM packaging
-carry forward from the previous release. Back up existing data before
-upgrading. Desktop artifacts remain unsigned as described below.
+**Stable release.** This build completes the declared catalogues for WorkBuddy,
+CodeBuddy and the other login presets, matches a connected account to its
+provider even after a base-URL edit, seeds the declared catalogue when a
+provider is created, and probes past account-gated models on connectivity
+tests. The provider editor now separates API-key and OAuth credentials into two
+explicit cards. Headless Linux, Debian and RPM packaging carry forward. Back up
+existing data before upgrading. Desktop artifacts remain unsigned as described
+below.
 
 ## Documentation
 
@@ -20,31 +21,33 @@ upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Highlights
 
-- **Explicit provider authentication modes.** Each provider now states whether
-  it uses an API key or OAuth. API-key and OAuth credentials no longer share one
-  field or form: switching modes hides the inactive credential, API-only presets
-  cannot bind OAuth accounts, and login presets can run with an API key where the
-  upstream supports one. Existing configurations migrate automatically on load.
-- **OAuth providers resolve their models.** WorkBuddy, CodeBuddy, GitHub, Kilo
-  and other providers with declared catalogues now resolve models after
-  connecting, including after a base-URL edit, because resolution uses the
-  selected definition rather than the URL alone.
+- **A credential form that cannot be mixed up.** API Key and OAuth are two
+  explicit cards in a dedicated "Connection and credentials" section. The API
+  key field disappears in OAuth mode; the login panel and account picker
+  disappear in API-key mode. API-only presets cannot bind OAuth accounts, and
+  existing configurations migrate automatically on load.
+- **Complete OAuth catalogues.** WorkBuddy, CodeBuddy CN/Intl and Qwen Chat ship
+  the full reference model lists (WorkBuddy now has 19, CodeBuddy Intl 18 and
+  CodeBuddy CN 17). Creating a provider from one of these presets seeds its
+  catalogue, so a connected account is routable immediately after saving.
+- **Connected accounts find their provider.** A credential tile matches the
+  saved provider by definition and host, not only by exact base URL, so a
+  provider stored with `/chat/completions` is still recognized and its
+  "Manage models" action opens the existing provider instead of a blank form.
+- **Connectivity tests that skip gated models.** Testing a saved provider
+  probes up to four declared models and reports the first success. An account
+  that cannot use WorkBuddy's `hy3` still verifies through `glm-5.3` and the
+  result names the model that answered.
 - **Validated account binding.** Save, preview and discovery reject accounts
   whose service does not match the provider definition, and the editor only
   offers matching accounts. Deleting the last account leaves the provider saved
   and editable instead of locking it.
-- **Searchable provider setup.** Presets match names, notes, base URLs, hosts,
-  auth flow and category (`free`, `oauth`, `custom`, `local service`), and a
-  connected account can pre-fill the provider form in one click without saving
-  or importing anything.
-- **Compaction off means off.** Emergency truncation on upstream context-length
-  errors now respects the automatic-compaction toggle in single-model retries,
-  combos and Anthropic streams; when disabled, the upstream error is returned
-  instead of silently rewriting history.
-- **Carried forward.** Headless Linux amd64/arm64 executables, Debian and RPM
-  packages, hardened systemd unit and `auth setup`, clean desktop archives,
-  gateway diagnostics, live routing preview, one-click Claude Code setup,
-  estimated-token context savings and the deterministic verification pipeline.
+- **Carried forward.** Searchable provider setup, one-click configure from a
+  connected account, compaction that stays off when disabled, headless Linux
+  amd64/arm64 executables, Debian and RPM packages, hardened systemd unit and
+  `auth setup`, clean desktop archives, gateway diagnostics, live routing
+  preview, one-click Claude Code setup, estimated-token context savings and the
+  deterministic verification pipeline.
 
 ## Downloads
 

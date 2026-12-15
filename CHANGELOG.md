@@ -2,6 +2,21 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.1] - 2026-12-16
+
+### Changed
+
+- Provider credentials are split into two explicit cards in a "Connection and credentials" section: API Key and OAuth. The OAuth login panel and account picker live inside the OAuth card and disappear in API-key mode; the API key field disappears in OAuth mode.
+- The declared catalogues for WorkBuddy, CodeBuddy Intl and CodeBuddy CN now match the reference registry (19, 18 and 17 models) instead of the handful of seeded IDs.
+- Creating a provider from a declared-catalogue preset seeds that catalogue, so a connected OAuth account is routable immediately after saving.
+
+### Fixed
+
+- A connected account now matches its saved provider by definition and host, not only by exact base URL. Providers whose stored URL includes `/chat/completions` no longer show "Models not discovered" and "Configure provider" while the provider actually exists.
+- "Test connectivity" on a saved provider probes up to four declared models and reports the first success, instead of failing when the first model is gated for that account (for example WorkBuddy's `hy3`).
+- The model picker, provider tile and editor agree on the provider after a base-URL edit, so "Manage models" opens the existing provider.
+- The public provider directory is regenerated from the corrected catalogues.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added
