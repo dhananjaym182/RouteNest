@@ -38,6 +38,13 @@ below.
   probes up to four declared models and reports the first success. An account
   that cannot use WorkBuddy's `hy3` still verifies through `glm-5.3` and the
   result names the model that answered.
+- **Reliable upstream dialing on restrictive networks.** Some CDNs answer DNS
+  with `0.0.0.1` for clients whose region they cannot determine, and WSL adds
+  unreachable NAT64 addresses. The shared outbound transport now drops
+  unroutable addresses, prefers reachable IPv4, and falls back to the domain's
+  CDN-edge alias when every direct answer is unusable — device-code logins for
+  WorkBuddy and CodeBuddy no longer fail with "connection refused" on such
+  networks. Ordinary DNS failures keep their original error messages.
 - **Desktop UI pass.** The OAuth account picker only lists accounts for the
   selected service, editing an existing OAuth provider offers connect/re-login
   actions, account rows are aligned, the pending-model badge fits its column,

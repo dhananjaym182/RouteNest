@@ -4,6 +4,10 @@ Notable user-facing changes are grouped by release, newest first. Beta releases 
 
 ## [0.5.1] - 2026-12-16
 
+### Fixed
+
+- Device-code logins and other upstream requests no longer fail with "connection refused" on networks where a CDN (Tencent EdgeOne for WorkBuddy and CodeBuddy) answers DNS with `0.0.0.1` and WSL adds an unreachable NAT64 address. The shared outbound transport now drops unroutable addresses, prefers reachable IPv4, and falls back to the domain's CDN-edge alias when every direct answer is unusable. Ordinary DNS failures keep their original behavior.
+
 ### Changed
 
 - Provider credentials are split into two explicit cards in a "Connection and credentials" section: API Key and OAuth. The OAuth login panel and account picker live inside the OAuth card and disappear in API-key mode; the API key field disappears in OAuth mode.

@@ -190,7 +190,87 @@ func clineDialContext(ctx context.Context, network, addr string) (net.Conn, erro
 		}
 	}
 	d := &net.Dialer{Timeout: 12 * time.Second, KeepAlive: 30 * time.Second}
-	return d.DialContext(ctx, network, addr)
+	if network != "tcp" && network != "tcp4" && network != "tcp6" {
+		return d.DialContext(ctx, network, addr)
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || clineDirectDialHost(addr) {
+		return d.DialContext(ctx, network, addr)
+	}
+	return d.DialContext(ctx, network, net.JoinHostPort(clineDialHost(ctx, host), port))
+}
+
+// clineDialHost resolves a hostname to a dialable address. Some CDNs (Tencent
+// EdgeOne for the WorkBuddy/CodeBuddy domains) publish 0.0.0.1 to clients whose
+// region they cannot determine, and WSL NAT64 (64:ff9b::/96) answers are
+// unreachable without IPv6; dialing either fails as "connection refused" even
+// though the service is up. So: drop unusable addresses, then prefer IPv4
+// (NAT64 IPv6 answer first would waste a dial attempt), and when nothing
+// usable remains, re-resolve the CNAME chain target whose answer is not
+// geo-gated. The last error is returned so ordinary DNS failures keep their
+// usual semantics.
+func clineDialHost(ctx context.Context, host string) string {
+	if ip := net.ParseIP(host); ip != nil {
+		return host
+	}
+	usable, _ := clineUsableAddrs(ctx, host)
+	if len(usable) == 0 {
+		if cname, err := net.DefaultResolver.LookupCNAME(ctx, host); err == nil && cname != "" && cname != host+"." {
+			alias := strings.TrimSuffix(cname, ".")
+			if rescued, err := clineUsableAddrs(ctx, alias); err == nil && len(rescued) > 0 {
+				usable = rescued
+			}
+		}
+	}
+	if len(usable) > 0 {
+		return usable[0]
+	}
+	return host
+}
+
+func clineUsableAddrs(ctx context.Context, host string) ([]string, error) {
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	var v4, v6, out []string
+	for _, a := range addrs {
+		ip := a.IP
+		if ip.IsUnspecified() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			continue
+		}
+		// A "0.0.0.0" or "0.0.0.1" answer is not a routable target: some CDNs
+		// (Tencent EdgeOne for workbuddy/codebuddy) publish it when they cannot
+		// determine the client region. Dialing it fails as connection refused.
+		if ip.To4() != nil && ip[0] == 0 && ip[1] == 0 && ip[2] == 0 {
+			continue
+		}
+		// Skip 64:ff9b::/96 well-known NAT64 synthesis when no IPv6 route
+		// exists; dialing it is a guaranteed refused/unreachable failure.
+		if ip.To4() == nil && nat64WellKnown(ip) {
+			continue
+		}
+		if ip.To4() == nil {
+			v6 = append(v6, ip.String())
+			continue
+		}
+		v4 = append(v4, ip.String())
+	}
+	out = append(v4, v6...)
+	return out, nil
+}
+
+func nat64WellKnown(ip net.IP) bool {
+	prefix := []byte{0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0}
+	if len(ip) != net.IPv6len {
+		return false
+	}
+	for i, b := range prefix {
+		if ip[i] != b {
+			return false
+		}
+	}
+	return true
 }
 
 // clineProxyFailCooldown 是拨号失败的代理被排到队尾的时长。只是降低优先级，

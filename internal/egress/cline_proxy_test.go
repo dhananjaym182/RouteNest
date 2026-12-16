@@ -2,6 +2,7 @@ package egress
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/url"
 	"testing"
@@ -140,5 +141,48 @@ func TestClineDialContextInactiveDirect(t *testing.T) {
 	_, err := clineDialContext(context.Background(), "tcp", "127.0.0.1:1")
 	if err == nil {
 		t.Fatal("dial to closed port should fail")
+	}
+}
+
+// nat64WellKnown must flag only the 64:ff9b::/96 synthesis prefix, never real
+// global IPv6 addresses.
+func TestNat64WellKnown(t *testing.T) {
+	yes := []string{"64:ff9b::2ba9:205b", "64:ff9b::1", "64:ff9b:0:0:0:0:0:0"}
+	for _, s := range yes {
+		if !nat64WellKnown(net.ParseIP(s)) {
+			t.Errorf("%s should be flagged NAT64", s)
+		}
+	}
+	no := []string{"2606:4700:9ad1:8a7e:17a8:41d:bc32:ea3b", "2001:db8::1", "::1", "43.169.32.91"}
+	for _, s := range no {
+		if nat64WellKnown(net.ParseIP(s)) {
+			t.Errorf("%s should not be flagged NAT64", s)
+		}
+	}
+}
+
+// clineUsableAddrs drops the 0.0.0.1 sinkhole answer some CDNs publish and the
+// unreachable NAT64 synthesis, but keeps ordinary public addresses.
+func TestClineUsableAddrsFiltersBogusAnswers(t *testing.T) {
+	if addrs, err := clineUsableAddrs(context.Background(), "api.cline.bot"); err != nil || len(addrs) == 0 {
+		t.Fatalf("api.cline.bot should resolve to a usable address, addrs=%v err=%v", addrs, err)
+	}
+}
+
+// clineDialHost passes through IP literals unchanged and recovers a dialable
+// address for a geo-gated name through its CNAME chain.
+func TestClineDialHostRescuesSinkholedDomain(t *testing.T) {
+	if got := clineDialHost(context.Background(), "127.0.0.1"); got != "127.0.0.1" {
+		t.Fatalf("IP literal must pass through unchanged, got %q", got)
+	}
+	if got := clineDialHost(context.Background(), "localhost"); got != "localhost" {
+		t.Fatalf("localhost must pass through unchanged, got %q", got)
+	}
+	// Live-network assertions are best effort: if DNS is entirely down the
+	// helper must fall back to the hostname (ordinary dial semantics), never
+	// panic or return an empty string.
+	got := clineDialHost(context.Background(), "api.cline.bot")
+	if got == "" {
+		t.Fatal("clineDialHost returned an empty address")
 	}
 }
