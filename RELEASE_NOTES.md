@@ -1,13 +1,12 @@
-# RouteNest — OAuth provider catalogue and credential UI fixes
+# RouteNest — Reliable upstream dialing
 
-**Stable release.** This build completes the declared catalogues for WorkBuddy,
-CodeBuddy and the other login presets, matches a connected account to its
-provider even after a base-URL edit, seeds the declared catalogue when a
-provider is created, and probes past account-gated models on connectivity
-tests. The provider editor now separates API-key and OAuth credentials into two
-explicit cards. Headless Linux, Debian and RPM packaging carry forward. Back up
-existing data before upgrading. Desktop artifacts remain unsigned as described
-below.
+**Stable release.** This build fixes "connection refused" failures on networks
+where a CDN answers DNS with 0.0.0.1 and WSL adds an unreachable NAT64 address,
+which blocked WorkBuddy and CodeBuddy device-code logins. It carries forward
+the v0.5.1 provider work: complete OAuth catalogues, definition-based account
+matching, explicit API-key/OAuth credential cards, and the desktop UI pass.
+Headless Linux, Debian and RPM packaging carry forward. Back up existing data
+before upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Documentation
 
@@ -21,6 +20,13 @@ below.
 
 ## Highlights
 
+- **Reliable upstream dialing on restrictive networks.** Some CDNs answer DNS
+  with `0.0.0.1` for clients whose region they cannot determine, and WSL adds
+  unreachable NAT64 addresses. The shared outbound transport now drops
+  unroutable addresses, prefers reachable IPv4, and falls back to the domain's
+  CDN-edge alias when every direct answer is unusable — device-code logins for
+  WorkBuddy and CodeBuddy no longer fail with "connection refused" on such
+  networks. Ordinary DNS failures keep their original error messages.
 - **A credential form that cannot be mixed up.** API Key and OAuth are two
   explicit cards in a dedicated "Connection and credentials" section. The API
   key field disappears in OAuth mode; the login panel and account picker
@@ -38,13 +44,6 @@ below.
   probes up to four declared models and reports the first success. An account
   that cannot use WorkBuddy's `hy3` still verifies through `glm-5.3` and the
   result names the model that answered.
-- **Reliable upstream dialing on restrictive networks.** Some CDNs answer DNS
-  with `0.0.0.1` for clients whose region they cannot determine, and WSL adds
-  unreachable NAT64 addresses. The shared outbound transport now drops
-  unroutable addresses, prefers reachable IPv4, and falls back to the domain's
-  CDN-edge alias when every direct answer is unusable — device-code logins for
-  WorkBuddy and CodeBuddy no longer fail with "connection refused" on such
-  networks. Ordinary DNS failures keep their original error messages.
 - **Desktop UI pass.** The OAuth account picker only lists accounts for the
   selected service, editing an existing OAuth provider offers connect/re-login
   actions, account rows are aligned, the pending-model badge fits its column,
