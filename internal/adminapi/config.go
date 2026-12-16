@@ -104,6 +104,7 @@ func (h *Config) Get(w http.ResponseWriter, r *http.Request) {
 		"defaultModel": h.DefaultModel(),
 		"headers":      cfg.Headers,
 		"onlyFree":     cfg.OnlyFree,
+		"modelScope":   cfg.EffectiveModelScope(),
 		// Tuning policies surfaced for the admin UI (task #68).
 		"retry":                     cfg.Retry,
 		"stream":                    cfg.Stream,
@@ -175,6 +176,7 @@ func (h *Config) Update(w http.ResponseWriter, r *http.Request) {
 		Host         *string                 `json:"host"`
 		ModelChain   *[]string               `json:"modelChain"`
 		OnlyFree     *bool                   `json:"onlyFree"`
+		ModelScope   *string                 `json:"modelScope"`
 
 		Retry           *configpkg.RetryPolicy           `json:"retry"`
 		Stream          *configpkg.StreamPolicy          `json:"stream"`
@@ -308,9 +310,25 @@ func (h *Config) Update(w http.ResponseWriter, r *http.Request) {
 		chainUnverified = unverified
 	}
 
-	if req.OnlyFree != nil {
-		cfg.OnlyFree = *req.OnlyFree
-		changed = true
+	if req.ModelScope != nil {
+		scope, ok := configpkg.NormalizeModelScope(*req.ModelScope)
+		if !ok {
+			httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: "modelScope must be one of: all, free, paid"})
+			return
+		}
+		if cfg.EffectiveModelScope() != scope {
+			cfg.SetModelScope(scope)
+			changed = true
+		}
+	} else if req.OnlyFree != nil {
+		scope := configpkg.ModelScopeAll
+		if *req.OnlyFree {
+			scope = configpkg.ModelScopeFree
+		}
+		if cfg.EffectiveModelScope() != scope {
+			cfg.SetModelScope(scope)
+			changed = true
+		}
 	}
 
 	if req.Retry != nil {
@@ -396,6 +414,7 @@ func (h *Config) Update(w http.ResponseWriter, r *http.Request) {
 		"dispatchMode":              cfg.DispatchMode,
 		"headers":                   cfg.Headers,
 		"onlyFree":                  cfg.OnlyFree,
+		"modelScope":                cfg.EffectiveModelScope(),
 		"defaultModel":              h.DefaultModel(),
 		"host":                      host,
 		"address":                   h.address(host),

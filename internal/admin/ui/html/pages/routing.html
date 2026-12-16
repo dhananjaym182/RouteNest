@@ -63,12 +63,13 @@
       </div>
       <div class="form-row">
         <div class="field">
-          <label for="settingOnlyFree">只显示免费模型</label>
-          <select id="settingOnlyFree" onchange="updateConfig()">
-            <option value="false">关闭（返回全部模型）</option>
-            <option value="true">开启（/models 仅返回免费模型）</option>
+          <label for="settingModelScope">模型范围</label>
+          <select id="settingModelScope" onchange="updateConfig()">
+            <option value="all">全部模型（免费与付费）</option>
+            <option value="free">仅免费模型</option>
+            <option value="paid">仅付费模型</option>
           </select>
-          <div class="hint-sm mt-4">影响 /models、/v1/models 对客户端返回的模型列表，不影响管理页模型管理</div>
+          <div class="hint-sm mt-4">与顶栏「模型范围」是同一个全局开关：影响客户端 /models 列表，并限制请求可使用哪些模型。点名调用范围外的模型时会自动回退到回退链中的可用模型。管理页的模型管理不受影响。</div>
         </div>
       </div>
       <div class="form-row">

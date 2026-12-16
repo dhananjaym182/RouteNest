@@ -91,13 +91,6 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 		reqLog.Model = resolved
 		openAIReq["model"] = resolved
 	}
-	if msg := legacyIngressFreeOnlyRejection(req.Model); msg != "" {
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
-			"error": map[string]string{"message": msg, "type": "invalid_request_error"},
-		})
-		return
-	}
 
 	var cmResult *compaction.CMResult
 	cmPaused := false
@@ -170,15 +163,6 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 			"context_management": compaction.ContextManagementResponse(cmApplied),
 		})
 		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, true, "", domain.SemanticSuccess)
-		return
-	}
-
-	if req.Model != "" && routing.IsModelDisabled(req.Model) {
-		msg := fmt.Sprintf("model %q is disabled", req.Model)
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
-			"error": map[string]string{"message": msg, "type": "invalid_request_error"},
-		})
 		return
 	}
 

@@ -89,11 +89,12 @@ func handleProviderTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ID      string            `json:"id"`
-		BaseURL string            `json:"baseURL"`
-		APIKey  string            `json:"apiKey"`
-		Headers map[string]string `json:"headers"`
-		Model   string            `json:"model"`
+		ID          string            `json:"id"`
+		BaseURL     string            `json:"baseURL"`
+		APIKey      string            `json:"apiKey"`
+		Headers     map[string]string `json:"headers"`
+		APIProtocol string            `json:"apiProtocol"`
+		Model       string            `json:"model"`
 		// UpstreamModel is the editor's draft upstream ID for Model. It lets a
 		// model be tested before it is added or before the mapping is saved.
 		UpstreamModel string `json:"upstreamModel"`
@@ -104,7 +105,7 @@ func handleProviderTest(w http.ResponseWriter, r *http.Request) {
 	}
 	model := strings.TrimSpace(req.Model)
 	if strings.TrimSpace(req.BaseURL) != "" {
-		result, err := providers.ProbeUnsavedProvider(req.BaseURL, req.APIKey, req.Headers, model, req.UpstreamModel)
+		result, err := providers.ProbeUnsavedProvider(req.BaseURL, req.APIKey, req.APIProtocol, req.Headers, model, req.UpstreamModel)
 		if err != nil {
 			httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: err.Error()})
 			return

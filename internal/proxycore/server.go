@@ -359,7 +359,7 @@ func startWithListener(ctx context.Context, listener net.Listener, host string, 
 	}).Wrap
 
 	modelsHandler := apiKeyHandler(func(w http.ResponseWriter, r *http.Request) {
-		list := routing.BuildModelsList(liveConfig().OnlyFree)
+		list := routing.BuildModelsList(liveConfig().EffectiveModelScope())
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{"object": "list", "data": list})
 	})
 	mux.HandleFunc("/v1/models", modelsHandler)

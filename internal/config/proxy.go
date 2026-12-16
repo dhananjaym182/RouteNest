@@ -41,6 +41,36 @@ func (mode DispatchMode) normalized() DispatchMode {
 	return DispatchModeShadow
 }
 
+// ModelScope is the administrator's model-scope policy: every model, free
+// models only, or paid models only. It generalizes the original OnlyFree
+// boolean, which is kept in sync for older readers and configurations.
+type ModelScope string
+
+const (
+	ModelScopeAll  ModelScope = "all"
+	ModelScopeFree ModelScope = "free"
+	ModelScopePaid ModelScope = "paid"
+)
+
+func (scope ModelScope) Valid() bool {
+	switch scope {
+	case ModelScopeAll, ModelScopeFree, ModelScopePaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// NormalizeModelScope parses a stored or submitted scope. An empty value is
+// rejected here; configuration loading derives it from the legacy flag.
+func NormalizeModelScope(raw string) (ModelScope, bool) {
+	scope := ModelScope(strings.ToLower(strings.TrimSpace(raw)))
+	if !scope.Valid() {
+		return ModelScopeAll, false
+	}
+	return scope, true
+}
+
 // Proxy is the persisted global proxy configuration.
 type Proxy struct {
 	Strategy     string            `json:"strategy"`
@@ -49,8 +79,13 @@ type Proxy struct {
 	// ModelChain is the administrator-configured fallback order used when a
 	// model is cooling down. Empty means the built-in free chain.
 	ModelChain []string `json:"modelChain,omitempty"`
-	// OnlyFree limits model listings to free models.
+	// OnlyFree is the legacy free-only flag. It mirrors ModelScope == "free";
+	// Normalize keeps the two in sync so older binaries and configurations keep
+	// reading the value they understand.
 	OnlyFree bool `json:"onlyFree"`
+	// ModelScope decides which models may be listed and routed: all, free or
+	// paid. An empty value in a stored file is derived from OnlyFree.
+	ModelScope ModelScope `json:"modelScope,omitempty"`
 	// Combos are named ordered fallback combinations stored in this file.
 	Combos []domain.ModelCombo `json:"combos,omitempty"`
 
@@ -216,10 +251,32 @@ func DefaultProxy() *Proxy {
 	}
 }
 
+// EffectiveModelScope returns the configured scope, deriving it from the legacy
+// OnlyFree flag when ModelScope is empty.
+func (c *Proxy) EffectiveModelScope() ModelScope {
+	if c.ModelScope.Valid() {
+		return c.ModelScope
+	}
+	if c.OnlyFree {
+		return ModelScopeFree
+	}
+	return ModelScopeAll
+}
+
+// SetModelScope applies scope and keeps the legacy OnlyFree flag in sync.
+func (c *Proxy) SetModelScope(scope ModelScope) {
+	if !scope.Valid() {
+		scope = ModelScopeAll
+	}
+	c.ModelScope = scope
+	c.OnlyFree = scope == ModelScopeFree
+}
+
 // Normalize restores an unknown strategy and clamps policy values.
 func (c *Proxy) Normalize() {
 	c.DispatchMode = c.DispatchMode.normalized()
 	c.RuntimeState.Normalize()
+	c.SetModelScope(c.EffectiveModelScope())
 	switch c.Strategy {
 	case "round_robin", "weighted_round_robin", "fill", "random", "quality":
 	default:

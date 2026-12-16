@@ -33,7 +33,7 @@ func TestComboCatalogPortDrivesListingAndLookup(t *testing.T) {
 		t.Fatal("installed combo must be found")
 	}
 	found := false
-	for _, entry := range BuildModelsList(false) {
+	for _, entry := range BuildModelsList("") {
 		if entry["id"] == "port-combo" && entry["owned_by"] == "combo" {
 			found = true
 		}
@@ -46,7 +46,7 @@ func TestComboCatalogPortDrivesListingAndLookup(t *testing.T) {
 	if HasComboCatalog() {
 		t.Fatal("nil install must restore the empty catalog")
 	}
-	for _, entry := range BuildModelsList(false) {
+	for _, entry := range BuildModelsList("") {
 		if entry["owned_by"] == "combo" {
 			t.Fatalf("empty catalog still lists a combo: %v", entry["id"])
 		}

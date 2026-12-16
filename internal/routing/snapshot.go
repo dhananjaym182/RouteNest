@@ -26,6 +26,7 @@ import (
 type SnapshotOptions struct {
 	ModelID     string
 	OnlyFree    bool
+	Scope       config.ModelScope
 	Strategy    string
 	Pin         CandidatePin
 	AffinityKey string
@@ -429,7 +430,7 @@ func buildCandidateSnapshot(options SnapshotOptions) (CandidatePlanInput, snapsh
 	}
 	budgetExhausted := providers.SnapshotBudgetExhaustion(offerings)
 	input := CandidatePlanInput{
-		ModelID: modelID, OnlyFree: options.OnlyFree, Strategy: options.Strategy,
+		ModelID: modelID, OnlyFree: options.OnlyFree, Scope: options.Scope, Strategy: options.Strategy,
 		Pin: pin, Now: now, Instances: instances, Offerings: offerings,
 		Credentials:           normalizeCredentialSnapshot(credentialSnapshot, custom),
 		Observations:          observations,

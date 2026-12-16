@@ -31,6 +31,11 @@
 .topbar-title{margin-top:3px;overflow:hidden;color:var(--text);font-size:14px;font-weight:650;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
 .mobile-nav-btn{display:none;width:36px;height:36px;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text2);cursor:pointer}
 .mobile-nav-btn svg{width:18px;height:18px}
+.model-scope-switch{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border:1px solid var(--border2);border-radius:var(--radius-pill);background:var(--surface);color:var(--text2);font-size:12px;font-weight:600;white-space:nowrap}
+.model-scope-caption{color:var(--text3)}
+.model-scope-switch select{padding:2px 2px;border:0;background:transparent;color:var(--text);font:inherit;font-weight:650;cursor:pointer;outline:none}
+.model-scope-switch:focus-within{box-shadow:var(--ring)}
+.model-scope-switch.is-readonly{display:none}
 .gateway-status{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid var(--border2);border-radius:var(--radius-pill);background:var(--surface);color:var(--text2);font-size:12px;font-weight:600;white-space:nowrap}
 .gateway-status-dot{width:7px;height:7px;border-radius:50%;background:var(--text3)}
 .gateway-status.is-online .gateway-status-dot{background:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
@@ -230,6 +235,8 @@ tbody tr:hover{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
   .gateway-status .gateway-url #gatewayStatusLabel{display:none}
   .gateway-status .gateway-url{max-width:none}
   .top-tools .lang-switch{display:none}
+  .model-scope-caption{display:none}
+  .model-scope-switch{padding:4px 6px}
   .system-hero{grid-template-columns:1fr}
   .system-toolbar-grid{grid-template-columns:1fr 1fr}
   .system-toolbar-grid .system-search-field{grid-column:1/-1}

@@ -23,6 +23,7 @@ const (
 	ExclusionOfferingDelisted   CandidateExclusionReason = "offering_delisted"
 	ExclusionOfferingInactive   CandidateExclusionReason = "offering_inactive"
 	ExclusionNotFreeEligible    CandidateExclusionReason = "not_free_eligible"
+	ExclusionNotPaidEligible    CandidateExclusionReason = "not_paid_eligible"
 	ExclusionProviderCooldown   CandidateExclusionReason = "provider_cooldown"
 	ExclusionModelCooldown      CandidateExclusionReason = "model_cooldown"
 	ExclusionCredentialCooldown CandidateExclusionReason = "credential_cooldown"
@@ -59,6 +60,28 @@ func (pin CandidatePin) matches(instance domain.ProviderInstance) bool {
 	return true
 }
 
+// effectiveScope resolves the planner's model scope, deriving it from the
+// legacy OnlyFree input when Scope was not set by the caller.
+func (input CandidatePlanInput) effectiveScope() config.ModelScope {
+	if input.Scope.Valid() {
+		return input.Scope
+	}
+	if input.OnlyFree {
+		return config.ModelScopeFree
+	}
+	return config.ModelScopeAll
+}
+
+// offeringKnownFree reports whether a route is known to be free, which excludes
+// it from Paid-only scope. A provider declared entirely free makes every route
+// free; an "allow all" provider keeps its detected classes.
+func offeringKnownFree(offering domain.ModelOffering) bool {
+	if offering.ProviderPolicy.Effective() == domain.AccessPolicyAllFree {
+		return true
+	}
+	return offering.Access == domain.AccessFree || offering.Access == domain.AccessFreeTier
+}
+
 // CandidateQuality is a read-only quality sample for one provider/model.
 type CandidateQuality struct {
 	SuccessRate  float64
@@ -81,6 +104,7 @@ type CandidateSignals struct {
 type CandidatePlanInput struct {
 	ModelID      string
 	OnlyFree     bool
+	Scope        config.ModelScope
 	Strategy     string
 	Pin          CandidatePin
 	Now          time.Time
@@ -369,8 +393,11 @@ func planForModel(input CandidatePlanInput, modelID string, group int) Candidate
 			exclude(ExclusionOfferingInactive)
 			continue
 		}
-		if input.OnlyFree && !offering.FreeOnlyEligible() {
+		if scope := input.effectiveScope(); scope == config.ModelScopeFree && !offering.FreeOnlyEligible() {
 			exclude(ExclusionNotFreeEligible)
+			continue
+		} else if scope == config.ModelScopePaid && offeringKnownFree(offering) {
+			exclude(ExclusionNotPaidEligible)
 			continue
 		}
 		if input.Budgets[instance.ID] || input.BudgetExhausted[offering.Key()] {

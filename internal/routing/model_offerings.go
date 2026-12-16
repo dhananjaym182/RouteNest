@@ -4,6 +4,7 @@ import (
 	"sort"
 	"time"
 
+	"routenest/internal/config"
 	"routenest/internal/domain"
 	"routenest/internal/modelcatalog"
 	"routenest/internal/models"
@@ -68,7 +69,7 @@ func ModelOfferings() ([]domain.ModelOffering, error) {
 
 // ProviderModelListingEntries exposes each offering under its provider's
 // reserved namespace. Bare logical names remain available for automatic routing.
-func ProviderModelListingEntries(onlyFree bool) []map[string]any {
+func ProviderModelListingEntries(scope config.ModelScope) []map[string]any {
 	offerings, err := ModelOfferings()
 	if err != nil {
 		return nil
@@ -86,7 +87,7 @@ func ProviderModelListingEntries(onlyFree bool) []map[string]any {
 	for _, offering := range offerings {
 		instance := byID[offering.ProviderID]
 		prefix := cfg.ProviderModelPrefix(string(offering.ProviderID))
-		if prefix == "" || !instance.Enabled || offering.Disabled || offering.Delisted || onlyFree && !offering.FreeOnlyEligible() {
+		if prefix == "" || !instance.Enabled || offering.Disabled || offering.Delisted || !offeringScopeAllows(scope, offering) {
 			continue
 		}
 		id := prefix + "/" + offering.ModelID
@@ -127,4 +128,17 @@ func ProviderModelListingEntries(onlyFree bool) []map[string]any {
 		out = append(out, entry)
 	}
 	return out
+}
+
+// offeringScopeAllows reports whether an offering belongs in the client model
+// list under the given scope.
+func offeringScopeAllows(scope config.ModelScope, offering domain.ModelOffering) bool {
+	switch scope {
+	case config.ModelScopeFree:
+		return offering.FreeOnlyEligible()
+	case config.ModelScopePaid:
+		return !offeringKnownFree(offering)
+	default:
+		return true
+	}
 }

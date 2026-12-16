@@ -20,13 +20,18 @@ type CustomProvider struct {
 	AuthType string `json:"authType,omitempty"`
 	// DefinitionID is the built-in preset ID this instance was created from. It
 	// keeps adapter, protocol and catalogue behavior stable when BaseURL drifts.
-	DefinitionID string            `json:"definitionId,omitempty"`
-	ModelIDs     []string          `json:"modelIds"`
-	Headers      map[string]string `json:"headers,omitempty"`
-	Enabled      bool              `json:"enabled"`
-	Priority     int               `json:"priority"`
-	TimeoutSec   int               `json:"timeoutSec,omitempty"`
-	ModelMap     map[string]string `json:"modelMap,omitempty"`
+	DefinitionID string `json:"definitionId,omitempty"`
+	// APIProtocol selects the upstream wire protocol when this provider was
+	// configured manually: "" or "openai-chat" (default), "openai-responses",
+	// "anthropic" or "gemini". A definition that mandates its own protocol
+	// (for example qoder) keeps precedence.
+	APIProtocol string            `json:"apiProtocol,omitempty"`
+	ModelIDs    []string          `json:"modelIds"`
+	Headers     map[string]string `json:"headers,omitempty"`
+	Enabled     bool              `json:"enabled"`
+	Priority    int               `json:"priority"`
+	TimeoutSec  int               `json:"timeoutSec,omitempty"`
+	ModelMap    map[string]string `json:"modelMap,omitempty"`
 	// ProxyURL overrides the egress for this provider: empty inherits the
 	// global transport, "direct"/"none" bypasses every proxy, and any other
 	// value must be a supported proxy URL.

@@ -85,8 +85,12 @@ func installNamespacePolicyFixture(t *testing.T) {
 
 func namespaceListingByID(t *testing.T, onlyFree bool) map[string]map[string]any {
 	t.Helper()
+	scope := config.ModelScopeAll
+	if onlyFree {
+		scope = config.ModelScopeFree
+	}
 	rows := map[string]map[string]any{}
-	for _, row := range BuildModelsList(onlyFree) {
+	for _, row := range BuildModelsList(scope) {
 		id, _ := row["id"].(string)
 		if _, exists := rows[id]; exists {
 			t.Fatalf("client catalog repeats model identity %q", id)

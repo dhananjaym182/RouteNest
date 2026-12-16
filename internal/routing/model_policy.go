@@ -161,8 +161,8 @@ func ExcludedForListing(id string) bool {
 }
 
 // AliasListingEntries returns client-visible alias entries whose targets are
-// not themselves excluded or disabled.
-func AliasListingEntries(onlyFree bool) []map[string]any {
+// not themselves excluded, disabled or outside the model scope.
+func AliasListingEntries(scope config.ModelScope) []map[string]any {
 	cfg := liveConfig()
 	out := make([]map[string]any, 0, len(cfg.ModelAliases))
 	for _, a := range cfg.ModelAliases {
@@ -170,7 +170,7 @@ func AliasListingEntries(onlyFree bool) []map[string]any {
 		if reject != "" || ExcludedForListing(a.Alias) || ExcludedForListing(resolved) {
 			continue
 		}
-		if IsModelDisabled(resolved) || onlyFree && !ModelFreeOnlyEligible(resolved) {
+		if IsModelDisabled(resolved) || !modelScopeAllows(scope, resolved) {
 			continue
 		}
 		out = append(out, map[string]any{
@@ -182,4 +182,15 @@ func AliasListingEntries(onlyFree bool) []map[string]any {
 		})
 	}
 	return out
+}
+
+func modelScopeAllows(scope config.ModelScope, id string) bool {
+	switch scope {
+	case config.ModelScopeFree:
+		return ModelFreeOnlyEligible(id)
+	case config.ModelScopePaid:
+		return ModelPaidOnlyEligible(id)
+	default:
+		return true
+	}
 }

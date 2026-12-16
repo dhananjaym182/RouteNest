@@ -237,23 +237,7 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 		params["model"] = resolved
 	}
 
-	// 管理员手动停用的模型在入口直接拒绝（不进列表，也不可点名调用）
-	if model != "" && routing.IsModelDisabled(model) {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "model " + model + " is disabled",
-		})
-		return
-	}
-
 	reqLog := domain.RequestLog{StartedAt: time.Now(), Protocol: "responses", Model: model, Stream: isStream}
-
-	if msg := legacyIngressFreeOnlyRejection(model); msg != "" {
-		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
-			"error": map[string]string{"message": msg, "type": "invalid_request_error"},
-		})
-		return
-	}
 
 	// Opt-in nonstream keepalive (NonstreamKeepaliveSeconds): see chatHandler.
 	if !isStream {

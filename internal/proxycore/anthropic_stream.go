@@ -119,8 +119,8 @@ func StreamAnthropicCombo(ctx context.Context, w http.ResponseWriter, params map
 				Source: strings.TrimSpace(e.Source), Provider: strings.TrimSpace(e.Provider)})
 			continue
 		}
-		if liveConfig().OnlyFree && !routing.ModelFreeOnlyEligible(reference) {
-			trace = append(trace, domain.AttemptLog{Model: m, Order: i + 1, Outcome: "skipped", Reason: "not eligible under onlyFree (" + routing.FreeOnlyRefusalDetail(reference) + ")", Source: e.Source, Provider: e.Provider})
+		if reason := routing.ScopeRejection(reference); reason != "" {
+			trace = append(trace, domain.AttemptLog{Model: m, Order: i + 1, Outcome: "skipped", Reason: reason, Source: e.Source, Provider: e.Provider})
 			continue
 		}
 		seen[key] = true

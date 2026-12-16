@@ -335,6 +335,20 @@ function maybeShowProviderAuthActions() {
   prepareProviderLogin(preset);
 }
 
+// 接口类型选择器：切换时只提示对应的 Base URL 形态，不覆盖已填写的地址。
+function applyProviderProtocolUI() {
+  const sel = _('provAPIProtocol');
+  const input = _('provBaseURL');
+  if (!sel || !input || !input.placeholder) return;
+  const placeholders = {
+    '': 'https://openrouter.ai/api/v1',
+    'openai-responses': 'https://api.openai.com/v1',
+    'anthropic': 'https://api.anthropic.com/v1',
+    'gemini': 'https://generativelanguage.googleapis.com/v1beta',
+  };
+  input.placeholder = placeholders[sel.value] || placeholders[''];
+}
+
 // 表单字段回填（showProviderEditor 与「放弃更改」共用）
 function applyProviderForm(p) {
   _provAuthType = p ? (p.authType || '') : '';
@@ -342,6 +356,9 @@ function applyProviderForm(p) {
   _provConnPruned = 0;
   _('provName').value = p ? p.name : '';
   _('provBaseURL').value = p ? p.baseURL : '';
+  const protocol = p && ['', 'openai-responses', 'anthropic', 'gemini'].indexOf(p.apiProtocol) !== -1 ? (p.apiProtocol || '') : '';
+  if (_('provAPIProtocol')) _('provAPIProtocol').value = protocol;
+  applyProviderProtocolUI();
   _('provKey').value = p ? (p.apiKey || '') : '';
   _('provPriority').value = p ? p.priority : 10;
   _('provTimeout').value = p ? (p.timeoutSec || 300) : 300;
@@ -378,12 +395,13 @@ const PROV_FIELD_LABELS = {
   name: '名称', baseURL: 'Base URL', apiKey: 'API Key', priority: '优先级', timeoutSec: '超时(秒)',
   rpmLimit: '分钟请求上限', dailyLimit: '每日请求上限', tokenLimit: 'Token 配额/月', tokenWindow: '重置周期', proxyUrl: '出口代理', weight: '权重',
   models: '模型', modelMap: '上游模型 ID', headers: '自定义请求头', enabled: '启用', free: '免费来源', accessPolicy: 'Free-only 模式处理', connections: '连接池',
-  authType: '认证方式', definitionId: 'Provider 定义',
+  authType: '认证方式', apiProtocol: '接口类型', definitionId: 'Provider 定义',
 };
 function serializeProvForm() {
   return {
     name: _('provName').value.trim(),
     baseURL: _('provBaseURL').value.trim(),
+    apiProtocol: _('provAPIProtocol') ? _('provAPIProtocol').value : '',
     apiKey: _('provKey').value.trim(),
     priority: _('provPriority').value,
     timeoutSec: _('provTimeout').value,
@@ -587,6 +605,7 @@ async function saveProvider(btn) {
     id: _editingProviderId,
     name: _('provName').value.trim(),
     baseURL: _('provBaseURL').value.trim(),
+    apiProtocol: _('provAPIProtocol') ? _('provAPIProtocol').value : '',
     authType: authMode,
     definitionId: _provDefinitionID,
     apiKey: authMode === 'oauth' ? '' : _('provKey').value.trim(),
@@ -726,7 +745,7 @@ async function testProvider(btn) {
   const model = _('provModels').value.split(',').map(s => s.trim()).filter(Boolean)[0] || '';
   const body = _editingProviderId
     ? { id: _editingProviderId }
-    : { baseURL: _('provBaseURL').value.trim(), apiKey: _('provKey').value.trim(), headers: parseHeaderText(_('provHeaders').value), model: model };
+    : { baseURL: _('provBaseURL').value.trim(), apiProtocol: _('provAPIProtocol') ? _('provAPIProtocol').value : '', apiKey: _('provKey').value.trim(), headers: parseHeaderText(_('provHeaders').value), model: model };
   try {
     const d = await api('POST', '/providers/test', body);
     const r = d.data || {};

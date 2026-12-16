@@ -10,6 +10,7 @@ import (
 	"routenest/internal/provideradapters"
 	"routenest/internal/providerstate"
 	upstream "routenest/internal/upstream/openaicompat"
+	"routenest/internal/upstream/wire"
 )
 
 type BodyOptionsProvider func() upstream.BodyOptions
@@ -29,6 +30,19 @@ func New(providers ...BodyOptionsProvider) *Adapter {
 func (a *Adapter) Invoke(ctx context.Context, in provideradapters.Invocation) (*http.Response, error) {
 	if in.HTTP == nil {
 		return nil, fmt.Errorf("openaicompat adapter: HTTP client is nil")
+	}
+	if wire.Supported(in.Protocol) {
+		if in.Params == nil {
+			return nil, fmt.Errorf("openaicompat adapter: %s protocol needs request params", in.Protocol)
+		}
+		headers := make(map[string]string, len(in.Headers)+len(in.Credential.Headers))
+		for key, value := range in.Headers {
+			headers[key] = value
+		}
+		for key, value := range in.Credential.Headers {
+			headers[key] = value
+		}
+		return wire.Invoke(ctx, in.HTTP, in.Protocol, in.BaseURL, in.APIKey, in.Credential.Token, in.ModelID, headers, in.Params, in.Stream)
 	}
 	body := in.Body
 	if len(body) == 0 && in.Params != nil {

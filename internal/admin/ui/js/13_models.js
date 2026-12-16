@@ -908,7 +908,7 @@ async function loadConfig(options = {}) {
     if (c.strategy) _('settingStrategy').value = c.strategy;
     const chainField = _('settingModelChain');
     if (!options.preserveEdits || !chainField.dataset.dirty) chainField.value = (c.modelChain || []).join(', ');
-    if (c.onlyFree !== undefined && _('settingOnlyFree')) _('settingOnlyFree').value = String(c.onlyFree);
+    if (c.modelScope !== undefined || c.onlyFree !== undefined) applyModelScopeUI(c.modelScope || (c.onlyFree ? 'free' : 'all'));
     if (c.version) {
       if (_('settingVersion')) _('settingVersion').value = c.version;
       if (_('aboutVersion')) _('aboutVersion').textContent = t('版本 ') + c.version;

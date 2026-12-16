@@ -33,7 +33,7 @@ func TestBuildModelsListAppliesPolicy(t *testing.T) {
 	admin.SetProxyConfig(cfg)
 	defer admin.SetProxyConfig(admin.DefaultProxyConfig())
 
-	list := routing.BuildModelsList(false)
+	list := routing.BuildModelsList("")
 	var ids []string
 	var entry map[string]any
 	for _, e := range list {

@@ -12,6 +12,7 @@ var adminUIJSAssets = []string{
 	"ui/js/03_recovery.js",
 	"ui/js/04_accounts.js",
 	"ui/js/05_settings.js",
+	"ui/js/05_model_scope.js",
 	"ui/js/05_alias_preview.js",
 	"ui/js/06_security_users.js",
 	"ui/js/06_security_devices.js",

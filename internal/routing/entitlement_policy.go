@@ -2,6 +2,7 @@ package routing
 
 import (
 	"fmt"
+	"routenest/internal/config"
 	"routenest/internal/models"
 	"routenest/internal/providers"
 	"routenest/internal/zen"
@@ -104,6 +105,35 @@ func ModelFreeOnlyEligible(id string) bool {
 	return dispatch.FreeOnlyEligible(ModelRouteAccess(id))
 }
 
+// ModelPaidOnlyEligible reports whether a model may be used while Paid-only
+// scope is enabled. Routes known to be free (including a provider declared
+// entirely free) are excluded; paid, subscription, trial and unknown stay
+// eligible so custom endpoints without pricing metadata keep working.
+func ModelPaidOnlyEligible(id string) bool {
+	id = strings.TrimSpace(id)
+	if id == "" || id == "free" {
+		return false
+	}
+	access := ModelRouteAccess(id)
+	if access.Basis == domain.BasisProviderAllFree || access.Class == domain.AccessFree || access.Class == domain.AccessFreeTier {
+		return false
+	}
+	return true
+}
+
+// ModelScopeEligible reports whether a model may be used under the current
+// model scope (all, free-only or paid-only).
+func ModelScopeEligible(id string) bool {
+	switch liveConfig().EffectiveModelScope() {
+	case config.ModelScopeFree:
+		return ModelFreeOnlyEligible(id)
+	case config.ModelScopePaid:
+		return ModelPaidOnlyEligible(id)
+	default:
+		return true
+	}
+}
+
 // FreeOnlyRejection returns a user-facing error when the requested model may
 // not be served under Free-only routing. Named combos are validated per entry
 // during execution instead.
@@ -118,4 +148,34 @@ func FreeOnlyRejection(model string) string {
 		return ""
 	}
 	return fmt.Sprintf("model %q is not eligible while onlyFree is enabled (%s)", model, FreeOnlyRefusalDetail(model))
+}
+
+// PaidOnlyRefusalDetail says why Paid-only scope refuses a model.
+func PaidOnlyRefusalDetail(id string) string {
+	access := ModelRouteAccess(id)
+	detail := "access class: " + string(access.Class)
+	if access.Basis == domain.BasisProviderAllFree {
+		detail += "; the provider is declared entirely free"
+	}
+	return detail
+}
+
+// ScopeRejection returns a user-facing error when the requested model is outside
+// the current model scope. Named combos are validated per entry during
+// execution instead.
+func ScopeRejection(model string) string {
+	scope := liveConfig().EffectiveModelScope()
+	if scope == config.ModelScopeAll || strings.TrimSpace(model) == "" {
+		return ""
+	}
+	if _, ok := comboCatalog.FindCombo(model); ok {
+		return ""
+	}
+	if ModelScopeEligible(model) {
+		return ""
+	}
+	if scope == config.ModelScopeFree {
+		return fmt.Sprintf("model %q is not eligible while onlyFree is enabled (%s)", model, FreeOnlyRefusalDetail(model))
+	}
+	return fmt.Sprintf("model %q is not eligible while paid-only scope is enabled (%s)", model, PaidOnlyRefusalDetail(model))
 }

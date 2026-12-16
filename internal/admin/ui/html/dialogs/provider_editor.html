@@ -11,6 +11,18 @@
         <div class="field"><label for="provName">名称 *</label><input type="text" id="provName" placeholder="OpenRouter"></div>
         <div class="field f-16"><label for="provBaseURL">Base URL *</label><input type="text" id="provBaseURL" placeholder="https://openrouter.ai/api/v1" class="mono-plain" oninput="applyProviderAuthModeUI()"></div>
       </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="provAPIProtocol">接口类型</label>
+          <select id="provAPIProtocol" onchange="applyProviderProtocolUI()">
+            <option value="">OpenAI Chat Completions（/chat/completions，默认）</option>
+            <option value="openai-responses">OpenAI Responses（/responses）</option>
+            <option value="anthropic">Anthropic Messages（/messages）</option>
+            <option value="gemini">Google Gemini（generateContent）</option>
+          </select>
+          <div class="hint-sm mt-4" id="provAPIProtocolHint">选择上游实际提供的 API 协议。RouteNest 会把客户端的 OpenAI 请求转换为该协议，并把结果转回 OpenAI 格式；Base URL 填 API 根地址（如 https://api.anthropic.com/v1 或 https://generativelanguage.googleapis.com/v1beta）。</div>
+        </div>
+      </div>
     </div>
     <div class="drawer-group" id="provCredentialGroup">
       <div class="form-group-label">连接与凭据</div>

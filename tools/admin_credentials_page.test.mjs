@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 const ui = name => readFileSync(new URL('../internal/admin/ui/' + name, import.meta.url), 'utf8');
-const assets = ['04_accounts.js', '05_settings.js', '11_connections.js', '15_dashboard.js'];
+const assets = ['04_accounts.js', '05_settings.js', '05_model_scope.js', '11_connections.js', '15_dashboard.js'];
 // 01_core.js needs the whole i18n dictionary at load; take only its real escaping helpers.
 const coreLine = prefix => ui('js/01_core.js').split('\n').find(line => line.startsWith(prefix));
 const escapeHTML = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

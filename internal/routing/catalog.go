@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"routenest/internal/config"
 	"routenest/internal/dispatch"
 	"routenest/internal/domain"
 	"routenest/internal/modelcatalog"
@@ -79,12 +80,12 @@ func allModelsFrom(pool *domain.AccountPool) []domain.Model {
 }
 
 // BuildModelsList 组装客户端发现用的模型列表（/v1/models、/models）：
-// 池内模型（已停用的排除，onlyFree 时仅免费）+ 启用中的具名模型组合。
+// 池内模型（已停用的排除，按模型范围过滤免费/付费）+ 启用中的具名模型组合。
 //
 // 组合不插入 accounts.Pool.Models（避免污染上游归属 / 同步 / 删除 / Cline-Zen 分流判定），
 // 只在此发现层追加，owned_by="combo" 便于客户端区分。组合可能跨免费/付费源，故
-// 不受 onlyFree 过滤影响（组合是管理员显式选择的集合，不是单一计费模型）。
-func BuildModelsList(onlyFree bool) []map[string]any {
+// 不受范围过滤影响（组合是管理员显式选择的集合，不是单一计费模型）。
+func BuildModelsList(scope config.ModelScope) []map[string]any {
 	all := AllModels()
 	list := make([]map[string]any, 0, len(all))
 	seen := make(map[string]int, len(all))
@@ -97,7 +98,7 @@ func BuildModelsList(onlyFree bool) []map[string]any {
 		if ExcludedForListing(m.ID) {
 			continue
 		}
-		if onlyFree && !IsFreeModelEntry(m) {
+		if !ModelListingAllowed(scope, m) {
 			continue
 		}
 		if _, exists := seen[m.ID]; exists {
@@ -151,7 +152,7 @@ func BuildModelsList(onlyFree bool) []map[string]any {
 			"owned_by": "combo",
 		})
 	}
-	for _, entry := range AliasListingEntries(onlyFree) {
+	for _, entry := range AliasListingEntries(scope) {
 		id, _ := entry["id"].(string)
 		if index, exists := seen[id]; exists {
 			if alias, ok := liveConfig().AliasFor(id); ok && alias.Force {
@@ -162,7 +163,7 @@ func BuildModelsList(onlyFree bool) []map[string]any {
 		seen[id] = len(list)
 		list = append(list, entry)
 	}
-	list = append(list, ProviderModelListingEntries(onlyFree)...)
+	list = append(list, ProviderModelListingEntries(scope)...)
 	return list
 }
 
@@ -232,6 +233,19 @@ func IsFreeModelEntry(m domain.Model) bool {
 		return true
 	}
 	return zen.IsSource(m) && zen.IsFreeModel(m)
+}
+
+// ModelListingAllowed reports whether a catalog model belongs in the client
+// model list under the given scope.
+func ModelListingAllowed(scope config.ModelScope, m domain.Model) bool {
+	switch scope {
+	case config.ModelScopeFree:
+		return IsFreeModelEntry(m)
+	case config.ModelScopePaid:
+		return !IsFreeModelEntry(m)
+	default:
+		return true
+	}
 }
 
 // ModelMaxOutputLimit 返回模型已知的最大输出 token 硬上限（0=未知，不封顶）。

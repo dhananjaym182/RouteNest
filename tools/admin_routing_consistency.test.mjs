@@ -54,7 +54,7 @@ function createUI({ canReadCredentials = true, credentialError, saveError, offer
       throw new Error('Unexpected request: ' + path);
     },
   });
-  for (const asset of ['05_settings.js', '13_models.js', '20_routing_inspector.js']) {
+  for (const asset of ['05_settings.js', '05_model_scope.js', '13_models.js', '20_routing_inspector.js']) {
     vm.runInContext(readFileSync(new URL('../internal/admin/ui/js/' + asset, import.meta.url), 'utf8'), context, { filename: asset });
   }
   // Keep the actual summary renderer; the other config form fields are outside

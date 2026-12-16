@@ -51,16 +51,17 @@ type PreviewOptions struct {
 }
 
 type PreviewPolicy struct {
-	Strategy                  string `json:"strategy"`
-	DispatchMode              string `json:"dispatchMode"`
-	OnlyFree                  bool   `json:"onlyFree"`
-	OnlyFreeSource            string `json:"onlyFreeSource"`
-	Mode                      string `json:"mode"`
-	Pinned                    bool   `json:"pinned"`
-	Pin                       string `json:"pin,omitempty"`
-	SessionAffinityConfigured bool   `json:"sessionAffinityConfigured"`
-	SessionAffinityApplied    bool   `json:"sessionAffinityApplied"`
-	CredentialCountsVisible   bool   `json:"credentialCountsVisible"`
+	Strategy                  string            `json:"strategy"`
+	DispatchMode              string            `json:"dispatchMode"`
+	OnlyFree                  bool              `json:"onlyFree"`
+	ModelScope                config.ModelScope `json:"modelScope"`
+	OnlyFreeSource            string            `json:"onlyFreeSource"`
+	Mode                      string            `json:"mode"`
+	Pinned                    bool              `json:"pinned"`
+	Pin                       string            `json:"pin,omitempty"`
+	SessionAffinityConfigured bool              `json:"sessionAffinityConfigured"`
+	SessionAffinityApplied    bool              `json:"sessionAffinityApplied"`
+	CredentialCountsVisible   bool              `json:"credentialCountsVisible"`
 }
 
 type PreviewCombo struct {
@@ -234,15 +235,20 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 		}
 	}
 
-	onlyFree := cfg.OnlyFree
-	onlyFreeSource := "configuration"
+	scope := cfg.EffectiveModelScope()
+	scopeSource := "configuration"
 	if options.OnlyFree != nil {
-		onlyFree = *options.OnlyFree
-		onlyFreeSource = "preview_override"
+		if *options.OnlyFree {
+			scope = config.ModelScopeFree
+		} else {
+			scope = config.ModelScopeAll
+		}
+		scopeSource = "preview_override"
 	}
+	onlyFree := scope == config.ModelScopeFree
 
 	snapshotOptions := SnapshotOptions{
-		ModelID: clientResolved, OnlyFree: onlyFree, Strategy: cfg.Strategy,
+		ModelID: clientResolved, OnlyFree: onlyFree, Scope: scope, Strategy: cfg.Strategy,
 		Pin: pin, Now: now, ReadOnly: true,
 	}
 	input, capture, err := buildCandidateSnapshot(snapshotOptions)
@@ -265,7 +271,7 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 
 	policy := PreviewPolicy{
 		Strategy: cfg.Strategy, DispatchMode: string(cfg.DispatchMode),
-		OnlyFree: onlyFree, OnlyFreeSource: onlyFreeSource,
+		OnlyFree: onlyFree, ModelScope: scope, OnlyFreeSource: scopeSource,
 		Pinned:                    effectivePin.active(),
 		SessionAffinityConfigured: cfg.SessionAffinity.Enabled,
 		SessionAffinityApplied:    false,

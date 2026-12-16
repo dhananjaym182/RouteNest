@@ -66,3 +66,42 @@ func TestAdapterPreparesBodyFromParams(t *testing.T) {
 		t.Fatalf("prepared body = %#v", got)
 	}
 }
+
+func TestAdapterSpeaksAnthropicWhenProtocolSelected(t *testing.T) {
+	var path, apiKey string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		apiKey = r.Header.Get("x-api-key")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"converted"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`))
+	}))
+	defer srv.Close()
+
+	resp, err := New().Invoke(context.Background(), provideradapters.Invocation{
+		HTTP: srv.Client(), BaseURL: srv.URL, APIKey: "secret", Protocol: "anthropic",
+		Params: map[string]any{"model": "m", "messages": []any{map[string]any{"role": "user", "content": "hi"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if path != "/messages" || apiKey != "secret" {
+		t.Fatalf("request path=%q key=%q", path, apiKey)
+	}
+	var chat map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&chat); err != nil {
+		t.Fatal(err)
+	}
+	if chat["object"] != "chat.completion" {
+		t.Fatalf("response is not a chat completion: %v", chat)
+	}
+}
+
+func TestAdapterRejectsProtocolWithoutParams(t *testing.T) {
+	_, err := New().Invoke(context.Background(), provideradapters.Invocation{
+		HTTP: http.DefaultClient, BaseURL: "http://example.invalid", Protocol: "gemini",
+	})
+	if err == nil {
+		t.Fatal("a non-chat protocol without params must fail")
+	}
+}

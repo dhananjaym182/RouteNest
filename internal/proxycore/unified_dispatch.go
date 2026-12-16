@@ -29,13 +29,6 @@ type unifiedDispatchCall struct {
 	reqLog      *domain.RequestLog
 }
 
-func legacyIngressFreeOnlyRejection(model string) string {
-	if liveConfig().DispatchMode == config.DispatchModeEnforce {
-		return ""
-	}
-	return routing.FreeOnlyRejection(model)
-}
-
 func prepareUnifiedParams(params map[string]any, model, sessionID, protocol string, mode config.DispatchMode) (domain.ModelCombo, bool, error) {
 	if combo, ok := combos.FindCombo(model); ok {
 		if !combo.Enabled {
@@ -69,7 +62,7 @@ func prepareUnifiedParams(params map[string]any, model, sessionID, protocol stri
 
 func unifiedPlan(cfg *config.Proxy, model string, params map[string]any, combo domain.ModelCombo, isCombo bool) (routing.CandidatePlan, routing.PlanDiagnostics, error) {
 	options := routing.SnapshotOptions{
-		ModelID: model, OnlyFree: cfg.OnlyFree, Strategy: cfg.Strategy,
+		ModelID: model, OnlyFree: cfg.EffectiveModelScope() == config.ModelScopeFree, Scope: cfg.EffectiveModelScope(), Strategy: cfg.Strategy,
 		AffinityKey: providers.SessionKeyFromParams(params),
 	}
 	if isCombo {
@@ -208,6 +201,19 @@ func shadowCompare(diagnostics routing.PlanDiagnostics, result dispatch.Result) 
 
 func startUnifiedDispatch(ctx context.Context, params map[string]any, stream bool, protocol, sessionID string, reqLog *domain.RequestLog) (*unifiedDispatchCall, error) {
 	model, _ := params["model"].(string)
+	// A model the administrator disabled, put out of scope, or cannot proxy
+	// (paid OpenCode) degrades to the fallback chain instead of failing at
+	// ingress. The original name is kept on the request log for diagnosis.
+	if target, reason, replaced, err := routing.DispatchTarget(model); err != nil {
+		return nil, err
+	} else if replaced {
+		log.Printf("  %s model %q %s; falling back to %q", protocol, model, reason, target)
+		if reqLog != nil {
+			reqLog.RequestedModel = model
+		}
+		model = target
+		params["model"] = target
+	}
 	cfg := liveConfig()
 	// Compress re-sent tool output before compaction estimates the request, so
 	// both the compaction budget and the upstream body see the smaller payload.

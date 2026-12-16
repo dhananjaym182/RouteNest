@@ -72,7 +72,7 @@ function restoreRouteSelects() {
   if (!c) return;
   if (c.strategy && _('settingStrategy')) _('settingStrategy').value = c.strategy;
   if (c.defaultModel !== undefined && _('settingDefModel')) _('settingDefModel').value = c.defaultModel;
-  if (c.onlyFree !== undefined && _('settingOnlyFree')) _('settingOnlyFree').value = String(c.onlyFree);
+  if (c.modelScope !== undefined || c.onlyFree !== undefined) applyModelScopeUI(c.modelScope || (c.onlyFree ? 'free' : 'all'));
 }
 
 // 「回退模型链」旁的选择器：从目录里挑一个模型追加到链尾并保存

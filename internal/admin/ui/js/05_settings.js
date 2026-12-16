@@ -110,15 +110,14 @@ function copyText(textValue) {
   else fallback();
 }
 
-// ========== 配置管理 ==========
 async function updateConfig() {
   const strategy = _('settingStrategy').value;
   const defaultModel = _('settingDefModel').value;
   const chainField = _('settingModelChain');
   const modelChain = chainField.value.split(',').map(s => s.trim()).filter(Boolean);
-  const onlyFree = _('settingOnlyFree') ? _('settingOnlyFree').value === 'true' : undefined;
+  const modelScope = _('settingModelScope') ? _('settingModelScope').value : undefined;
   try {
-    await api('POST', '/config/update', { strategy, defaultModel, modelChain, onlyFree });
+    await api('POST', '/config/update', { strategy, defaultModel, modelChain, modelScope });
     delete chainField.dataset.dirty;
     // 只重读配置；检查器沿用已加载的候选/请求数据，仅更新其中的配置部分（不闪骨架屏）
     const config = await loadConfig({ preserveEdits: true });

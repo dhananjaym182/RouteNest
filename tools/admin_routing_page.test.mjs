@@ -33,7 +33,7 @@ function createUI({ role = 'provider_admin', models = baseModels(), config, save
   });
   const el = id => { if (!elements.has(id)) elements.set(id, field({ id })); return elements.get(id); };
   const permissions = ROLES[role];
-  let serverConfig = config || { defaultModel: 'solo-paid', strategy: 'round_robin', modelChain: ['solo-paid'], onlyFree: false };
+  let serverConfig = config || { defaultModel: 'solo-paid', strategy: 'round_robin', modelChain: ['solo-paid'], onlyFree: false, modelScope: 'all' };
   const calls = [], toasts = [];
   let activeSub = subtab;
   const subtabEl = () => ({ dataset: { sub: activeSub } });
@@ -60,7 +60,7 @@ function createUI({ role = 'provider_admin', models = baseModels(), config, save
       calls.push({ method, path, body });
       if (path === '/config/update') {
         if (saveError) throw new Error(saveError);
-        serverConfig = { ...serverConfig, strategy: body.strategy, defaultModel: body.defaultModel || serverConfig.defaultModel, modelChain: [...new Set(body.modelChain)], onlyFree: body.onlyFree };
+        serverConfig = { ...serverConfig, strategy: body.strategy, defaultModel: body.defaultModel || serverConfig.defaultModel, modelChain: [...new Set(body.modelChain)], modelScope: body.modelScope || serverConfig.modelScope, onlyFree: (body.modelScope || serverConfig.modelScope) === 'free' };
         return { data: {} };
       }
       if (path === '/config') {
@@ -79,7 +79,7 @@ function createUI({ role = 'provider_admin', models = baseModels(), config, save
       throw new Error('Unexpected request: ' + method + ' ' + path);
     },
   });
-  for (const name of ['05_settings.js', '13_models.js', '20_routing_inspector.js']) {
+  for (const name of ['05_settings.js', '05_model_scope.js', '13_models.js', '20_routing_inspector.js']) {
     vm.runInContext(asset('js/' + name), context, { filename: name });
   }
   vm.runInContext('_cachedModels = ' + JSON.stringify(models), context);
@@ -196,7 +196,7 @@ test('saving a setting costs one write and one config read, and the inspector is
   ui.el('settingStrategy').value = 'random';
   ui.el('settingDefModel').value = 'zeta';
   ui.el('settingModelChain').value = 'zeta, alpha';
-  ui.el('settingOnlyFree').value = 'true';
+  ui.el('settingModelScope').value = 'free';
   await ui.run('updateConfig()');
   assert.deepEqual(ui.paths(), ['POST /config/update', 'GET /config']);
   assert.equal(ui.el('routeFlowStrategy').textContent, 'random');
@@ -220,14 +220,14 @@ test('a failed save puts the dropdowns back to the server values and keeps the t
   ui.calls.length = 0;
   ui.el('settingStrategy').value = 'random';
   ui.el('settingDefModel').value = 'zeta';
-  ui.el('settingOnlyFree').value = 'true';
+  ui.el('settingModelScope').value = 'free';
   ui.el('settingModelChain').value = 'my, draft';
   ui.el('settingModelChain').dataset.dirty = '1';
   await ui.run('updateConfig()');
   assert.deepEqual(ui.paths(), ['POST /config/update'], 'a failed save makes no further request');
   assert.equal(ui.el('settingStrategy').value, 'round_robin');
   assert.equal(ui.el('settingDefModel').value, 'solo-paid');
-  assert.equal(ui.el('settingOnlyFree').value, 'false');
+  assert.equal(ui.el('settingModelScope').value, 'all');
   assert.equal(ui.el('settingModelChain').value, 'my, draft');
   assert.equal(ui.el('settingModelChain').dataset.dirty, '1');
   assert.equal(ui.toasts.at(-1).kind, 'error');

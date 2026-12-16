@@ -22,7 +22,9 @@ func unifiedDispatchHTTPStatus(model string, err error) int {
 		return http.StatusServiceUnavailable
 	}
 	message := err.Error()
-	if strings.Contains(message, " is disabled") || strings.Contains(message, "paid opencode model") || strings.Contains(message, "provider pin") {
+	if strings.Contains(message, " is disabled") || strings.Contains(message, "paid opencode model") ||
+		strings.Contains(message, "not eligible while") || strings.Contains(message, "outside the current model scope") ||
+		strings.Contains(message, "provider pin") {
 		return http.StatusBadRequest
 	}
 	if zen.RouteModel(model) == "zen" {
@@ -80,26 +82,7 @@ func newChatCompletionsHandler() http.HandlerFunc {
 		}
 		routing.ApplyThinkingPolicy(params, model)
 
-		// 管理员手动停用的模型在入口直接拒绝（不进列表，也不可点名调用）
-		if model != "" && routing.IsModelDisabled(model) {
-			msg := "model " + model + " is disabled"
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
-				"error": map[string]string{"message": msg, "type": "invalid_request_error"},
-			})
-			return
-		}
-
 		reqLog := domain.RequestLog{StartedAt: time.Now(), Protocol: "openai", Model: model, Stream: isStream}
-
-		// Free-only routing rejects models whose route access is not verified
-		// free (or free_tier with an active allowance).
-		if msg := legacyIngressFreeOnlyRejection(model); msg != "" {
-			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, msg, domain.SemanticNonRetryable)
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
-				"error": map[string]string{"message": msg, "type": "invalid_request_error"},
-			})
-			return
-		}
 
 		// Opt-in nonstream keepalive (NonstreamKeepaliveSeconds): a single
 		// space every interval while the upstream call blocks, to outlive

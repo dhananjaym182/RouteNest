@@ -483,7 +483,7 @@ func TestBuildModelsListExposesCombos(t *testing.T) {
 	}
 	installConfig(t, cfg)
 
-	list := routing.BuildModelsList(false)
+	list := routing.BuildModelsList("")
 	byID := map[string]map[string]any{}
 	for _, m := range list {
 		byID[m["id"].(string)] = m

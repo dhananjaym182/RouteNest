@@ -194,7 +194,11 @@ func CallSingleModel(params map[string]any, entry domain.ComboEntry, stream bool
 
 	switch EntryRouteKind(entry) {
 	case "reject":
-		return nil, nil, zen.UpstreamOpenCode, "", fmt.Errorf("model %q is a paid opencode model; only free models are proxied", model)
+		// A paid OpenCode entry cannot be proxied. Skip it like any other
+		// runtime-unavailable entry so the combo continues with the next one.
+		return nil, nil, zen.UpstreamOpenCode, "", newUnavailableError(
+			fmt.Sprintf("model %q is a paid opencode model; only free models are proxied", model),
+		)
 	case "zen-degraded":
 		// zen 处于故障转移窗口：绝不把 zen 免费模型 ID 原样发给 Cline（会被判
 		// 400 "invalid model format"，进而被组合误判为永久失败）。按运行时不可用
@@ -389,13 +393,11 @@ func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 				Source: strings.TrimSpace(entry.Source), Provider: strings.TrimSpace(entry.Provider)})
 			continue
 		}
-		if GetConfig().OnlyFree {
-			if !routing.ModelFreeOnlyEligible(reference) {
-				trace = append(trace, domain.AttemptLog{Model: m, Order: order, Outcome: "skipped",
-					Reason: "not eligible under onlyFree (" + routing.FreeOnlyRefusalDetail(reference) + ")",
-					Source: strings.TrimSpace(entry.Source), Provider: strings.TrimSpace(entry.Provider)})
-				continue
-			}
+		if reason := routing.ScopeRejection(reference); reason != "" {
+			trace = append(trace, domain.AttemptLog{Model: m, Order: order, Outcome: "skipped",
+				Reason: reason,
+				Source: strings.TrimSpace(entry.Source), Provider: strings.TrimSpace(entry.Provider)})
+			continue
 		}
 		tried[key] = true
 

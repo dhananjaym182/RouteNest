@@ -2,8 +2,10 @@ package providers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"routenest/internal/modelcatalog"
 	"routenest/internal/providerreg"
 	"routenest/internal/upstream/qoder"
+	"routenest/internal/upstream/wire"
 )
 
 // ErrDeclaredCatalog reports a provider whose upstream exposes no usable model
@@ -112,6 +115,13 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 		return nil, ErrDeclaredCatalog
 	}
 
+	switch Protocol(&p) {
+	case wire.ProtocolAnthropic:
+		return discoverAnthropicModels(p.BaseURL, apiKey, headers)
+	case wire.ProtocolGemini:
+		return discoverGeminiModels(p.BaseURL, apiKey, headers)
+	}
+
 	fetcherBase, fetcherType := modelcatalog.CatalogueSourceFor(p.BaseURL)
 	entries, err := modelcatalog.Discover(modelcatalog.Request{
 		Client:      discoveryClient(),
@@ -189,6 +199,80 @@ func connectionSecrets(p *CustomProvider) []string {
 // proxy pool as chat traffic.
 func discoveryClient() *http.Client {
 	return &http.Client{Timeout: discoveryTimeout, Transport: egress.Client.Transport}
+}
+
+// discoverAnthropicModels reads the native Anthropic /models list.
+func discoverAnthropicModels(baseURL, apiKey string, headers map[string]string) ([]upstreamModelEntry, error) {
+	endpoint := strings.TrimSuffix(strings.TrimRight(baseURL, "/"), "/messages") + "/models"
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+	req.Header.Set("x-api-key", apiKey)
+	req.Header.Set("anthropic-version", "2023-06-01")
+	resp, err := discoveryClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	entries, err := modelcatalog.ParseModels(body)
+	if err != nil {
+		return nil, err
+	}
+	return entries, nil
+}
+
+// discoverGeminiModels reads the native Gemini model catalogue. Gemini returns
+// names as "models/<id>"; the gateway keeps the bare id.
+func discoverGeminiModels(baseURL, apiKey string, headers map[string]string) ([]upstreamModelEntry, error) {
+	base := strings.TrimSuffix(strings.TrimRight(baseURL, "/"), "/openai")
+	endpoint := base + "/models"
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+	req.Header.Set("x-goog-api-key", apiKey)
+	resp, err := discoveryClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var payload struct {
+		Models []struct {
+			Name string `json:"name"`
+		} `json:"models"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	out := make([]upstreamModelEntry, 0, len(payload.Models))
+	for _, model := range payload.Models {
+		id := strings.TrimPrefix(strings.TrimSpace(model.Name), "models/")
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, upstreamModelEntry{ID: id})
+	}
+	if len(out) == 0 {
+		return nil, modelcatalog.ErrNoModels
+	}
+	return out, nil
 }
 
 // FetcherBaseForBase returns the preset catalogue base for a provider base URL.

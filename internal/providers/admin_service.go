@@ -62,6 +62,11 @@ func SaveCustomProvider(p CustomProvider) (CustomProvider, error) {
 	if p.AuthType != "" && p.AuthType != domain.ProviderAuthTypeAPIKey && p.AuthType != domain.ProviderAuthTypeOAuth {
 		return CustomProvider{}, errors.New(`authType must be "api_key" or "oauth"`)
 	}
+	protocol, protocolOK := NormalizeAPIProtocol(p.APIProtocol)
+	if !protocolOK {
+		return CustomProvider{}, errors.New(`apiProtocol must be "openai-chat", "openai-responses", "anthropic" or "gemini"`)
+	}
+	p.APIProtocol = protocol
 	if p.Name == "" || p.BaseURL == "" {
 		return CustomProvider{}, errors.New("name and baseURL are required")
 	}
@@ -296,7 +301,7 @@ func ProbeSavedProvider(id, model, upstreamModel string) (map[string]any, error)
 
 // ProbeUnsavedProvider tests a configuration that is not stored. Nothing is
 // persisted. A missing model is reported as a failed probe, not an error.
-func ProbeUnsavedProvider(baseURL, apiKey string, headers map[string]string, model, upstreamModel string) (map[string]any, error) {
+func ProbeUnsavedProvider(baseURL, apiKey, apiProtocol string, headers map[string]string, model, upstreamModel string) (map[string]any, error) {
 	baseURL = strings.TrimSpace(strings.TrimRight(baseURL, "/"))
 	if !strings.HasPrefix(baseURL, "http://") && !strings.HasPrefix(baseURL, "https://") {
 		return nil, errors.New("baseURL must start with http:// or https://")
@@ -308,11 +313,16 @@ func ProbeUnsavedProvider(baseURL, apiKey string, headers map[string]string, mod
 			"error": "model is required when testing an unsaved provider",
 		}, nil
 	}
+	protocol, ok := NormalizeAPIProtocol(apiProtocol)
+	if !ok {
+		return nil, errors.New(`apiProtocol must be "openai-chat", "openai-responses", "anthropic" or "gemini"`)
+	}
 	target := &CustomProvider{
-		BaseURL:    baseURL,
-		APIKey:     strings.TrimSpace(apiKey),
-		Headers:    headers,
-		TimeoutSec: 20, // 探测用短超时
+		BaseURL:     baseURL,
+		APIKey:      strings.TrimSpace(apiKey),
+		APIProtocol: protocol,
+		Headers:     headers,
+		TimeoutSec:  20, // 探测用短超时
 	}
 	if failure := applyDraftMapping(target, model, upstreamModel); failure != nil {
 		return failure, nil
