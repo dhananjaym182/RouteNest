@@ -74,7 +74,7 @@ AI coding tools want one stable endpoint, while the services behind them rate-li
 - **One endpoint, several protocols.** OpenAI Chat Completions, a supported subset of the OpenAI Responses API, and Anthropic Messages, all on one port.
 - **A large provider catalog.** 111 built-in definitions (109 selectable presets), custom OpenAI-compatible endpoints, and local runtimes such as Ollama, vLLM, LM Studio and llama.cpp.
 - **Routing you can read.** Account pools, ordered combos, a global fallback chain, aliases, optional session affinity, and a read-only Route check.
-- **Free-first, never a cost promise.** An optional free-only mode filters on RouteNest's classification. See [Model discovery](#model-discovery) for what that does and does not guarantee.
+- **Free-first, never a cost promise.** A visible model-scope switch (all / free only / paid only) filters lists and routing, and ineligible models fall back automatically. See [Model discovery](#model-discovery) for what the free classification does and does not guarantee.
 - **Limits you control.** Per-provider daily, per-minute and token limits, with cooldowns visible under **Usage & Quotas**.
 - **Context savings you can audit.** An opt-in, in-process compressor trims re-sent tool output before dispatch and records bytes and estimated tokens saved on every request. No second process is required.
 - **Per-provider networking.** A default egress proxy pool with failover, a separate pool for Zen, and a per-provider override.
@@ -467,7 +467,7 @@ Device-login connections are supported alongside Cline accounts.
 
 ### Provider APIs and local runtimes
 
-Add any OpenAI-compatible endpoint as a custom provider with its own base URL, key, model IDs, limits and egress proxy. Local runtimes (Ollama, vLLM, LM Studio, llama.cpp and similar) work without a key, and loopback and private-network targets bypass egress proxies.
+Add a custom provider with its own base URL, key, model IDs, limits and egress proxy. The editor's **Endpoint type** selector supports OpenAI Chat Completions (the default), OpenAI Responses, Anthropic Messages and Google Gemini; RouteNest translates its OpenAI-shaped client requests to the selected protocol and converts the answer back. Local runtimes (Ollama, vLLM, LM Studio, llama.cpp and similar) work without a key, and loopback and private-network targets bypass egress proxies.
 
 ## Provider coverage
 
@@ -492,7 +492,7 @@ Only a subset of presets and request patterns is exercised by the repository's t
 - Custom model IDs can be added for endpoints that are not in any catalog.
 - Each free or paid classification shows the signal behind it, such as zero pricing, an upstream free flag, a `free` ID suffix or segment, a provider-wide free allowance, or "no free signal, so paid".
 - When no default is configured, RouteNest first prefers an active, enabled, non-delisted Cline model classified as free. After catalog initialization, if none exists, it can select the first active, enabled, non-delisted catalog model of any cost.
-- An optional free-only mode rejects models that are not classified as free. **This is not a zero-cost guarantee:**
+- The **Model scope** switch in the top bar (also on the Routing page) selects all models, free models only or paid models only. It filters the client `/models` list and limits what requests may use. A request naming a model that is disabled, outside the scope or a paid OpenCode model RouteNest cannot proxy automatically falls back to an eligible model from the fallback chain; it fails only when no fallback is available. **This is not a zero-cost guarantee:**
   - Filtering relies on RouteNest's current model classification, which may be incomplete, stale or inaccurate.
   - A model or provider being labelled free does not guarantee that the underlying account, route or request is free of charge.
   - Before relying on this setting, verify your provider's terms of service, account entitlements, pricing and usage limits. Do not treat free-only mode as a guarantee of zero cost.

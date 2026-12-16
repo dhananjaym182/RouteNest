@@ -2,6 +2,19 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.3] - 2026-12-17
+
+### Added
+
+- A global **Model scope** switch in the top bar (and on the Routing page) with three states: all models, free only and paid only. It filters the client `/models` list, limits which models requests may use, and keeps the legacy `onlyFree` flag in sync for older readers.
+- An **Endpoint type** selector when adding or editing a provider: OpenAI Chat Completions (default), OpenAI Responses, Anthropic Messages and Google Gemini. RouteNest translates its OpenAI-shaped requests to the selected protocol, converts the upstream answer back to OpenAI format (including a synthesised chat SSE stream), uses protocol-appropriate auth headers and paths, and discovers models from Anthropic and Gemini catalogues natively.
+
+### Fixed
+
+- A request naming a disabled model, a model outside the current scope, or a paid OpenCode model that RouteNest does not proxy now falls back to the first eligible model in the fallback chain (including the built-in free chain) instead of failing with a 400. The request log records the originally requested model. A clear error remains only when no fallback exists.
+- Provider-scoped free offerings are considered before an ingress scope rejection, so an enabled provider that declares a model free still serves it under free-only scope.
+- Combos skip paid OpenCode entries as temporarily unavailable and continue with the next entry instead of aborting.
+
 ## [0.5.2] - 2026-12-16
 
 ### Fixed

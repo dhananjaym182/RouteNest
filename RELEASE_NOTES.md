@@ -1,10 +1,10 @@
-# RouteNest — Reliable upstream dialing
+# RouteNest — Model scope, automatic fallback and provider endpoint types
 
-**Stable release.** This build fixes "connection refused" failures on networks
-where a CDN answers DNS with 0.0.0.1 and WSL adds an unreachable NAT64 address,
-which blocked WorkBuddy and CodeBuddy device-code logins. It carries forward
-the v0.5.1 provider work: complete OAuth catalogues, definition-based account
-matching, explicit API-key/OAuth credential cards, and the desktop UI pass.
+**Stable release.** This build adds a global all/free/paid model-scope switch,
+turns requests for disabled or out-of-scope models into automatic fallback-chain
+requests instead of 400 errors, and lets custom providers speak OpenAI Responses,
+Anthropic Messages or Google Gemini in addition to OpenAI Chat Completions. It
+carries forward the v0.5.2 reliable-dialing fix and the v0.5.1 provider work.
 Headless Linux, Debian and RPM packaging carry forward. Back up existing data
 before upgrading. Desktop artifacts remain unsigned as described below.
 
@@ -20,58 +20,46 @@ before upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Highlights
 
-- **Reliable upstream dialing on restrictive networks.** Some CDNs answer DNS
-  with `0.0.0.1` for clients whose region they cannot determine, and WSL adds
-  unreachable NAT64 addresses. The shared outbound transport now drops
-  unroutable addresses, prefers reachable IPv4, and falls back to the domain's
-  CDN-edge alias when every direct answer is unusable — device-code logins for
-  WorkBuddy and CodeBuddy no longer fail with "connection refused" on such
-  networks. Ordinary DNS failures keep their original error messages.
-- **A credential form that cannot be mixed up.** API Key and OAuth are two
-  explicit cards in a dedicated "Connection and credentials" section. The API
-  key field disappears in OAuth mode; the login panel and account picker
-  disappear in API-key mode. API-only presets cannot bind OAuth accounts, and
-  existing configurations migrate automatically on load.
-- **Complete OAuth catalogues.** WorkBuddy, CodeBuddy CN/Intl and Qwen Chat ship
-  the full reference model lists (WorkBuddy now has 19, CodeBuddy Intl 18 and
-  CodeBuddy CN 17). Creating a provider from one of these presets seeds its
-  catalogue, so a connected account is routable immediately after saving.
-- **Connected accounts find their provider.** A credential tile matches the
-  saved provider by definition and host, not only by exact base URL, so a
-  provider stored with `/chat/completions` is still recognized and its
-  "Manage models" action opens the existing provider instead of a blank form.
-- **Connectivity tests that skip gated models.** Testing a saved provider
-  probes up to four declared models and reports the first success. An account
-  that cannot use WorkBuddy's `hy3` still verifies through `glm-5.3` and the
-  result names the model that answered.
-- **Desktop UI pass.** The OAuth account picker only lists accounts for the
-  selected service, editing an existing OAuth provider offers connect/re-login
-  actions, account rows are aligned, the pending-model badge fits its column,
-  completed setup steps show a real check icon, and the provider table and
-  egress-proxy page no longer crowd their labels.
-- **Validated account binding.** Save, preview and discovery reject accounts
-  whose service does not match the provider definition, and the editor only
-  offers matching accounts. Deleting the last account leaves the provider saved
-  and editable instead of locking it.
-- **Carried forward.** Searchable provider setup, one-click configure from a
-  connected account, compaction that stays off when disabled, headless Linux
-  amd64/arm64 executables, Debian and RPM packages, hardened systemd unit and
-  `auth setup`, clean desktop archives, gateway diagnostics, live routing
-  preview, one-click Claude Code setup, estimated-token context savings and the
-  deterministic verification pipeline.
+- **Automatic fallback instead of ingress errors.** A request naming a disabled
+  model, a model outside the current scope, or a paid OpenCode model RouteNest
+  cannot proxy now resolves to the first eligible model in the fallback chain,
+  including the built-in free chain. The request log keeps the originally
+  requested model, and an error remains only when no fallback exists. Provider-
+  scoped free offerings are checked before rejecting a model.
+- **A central model scope switch.** The top bar (and the Routing page) exposes
+  All models / Free only / Paid only. It filters the client `/models` list,
+  limits which models requests may use, and keeps the legacy `onlyFree` flag in
+  sync. Paid-only excludes known-free routes while keeping custom endpoints
+  without pricing metadata usable.
+- **Provider endpoint types.** The provider editor now has an Endpoint type
+  selector: OpenAI Chat Completions (default), OpenAI Responses, Anthropic
+  Messages and Google Gemini. RouteNest translates its OpenAI-shaped requests to
+  the selected protocol, converts the answer back to OpenAI chat format, uses
+  the protocol's path and auth headers, and discovers models from native
+  Anthropic and Gemini catalogues. Translated upstream calls are non-streamed;
+  clients still receive a chat SSE stream.
+- **Combos keep going.** A paid OpenCode entry is skipped as temporarily
+  unavailable so the combo continues with its next entry.
+- **Carried forward.** Reliable upstream dialing past CDN and NAT64 sinkholes,
+  complete OAuth catalogues, definition-based account matching, the explicit
+  API-key/OAuth credential cards, searchable provider setup, one-click configure
+  from a connected account, headless Linux amd64/arm64 executables, Debian and
+  RPM packages, hardened systemd unit and `auth setup`, clean desktop archives,
+  gateway diagnostics, live routing preview, one-click Claude Code setup,
+  estimated-token context savings and the deterministic verification pipeline.
 
 ## Downloads
 
 The release tag determines the version in every filename. The examples below use
-`0.3.0`; substitute the actual tag without its leading `v`.
+`0.5.3`; substitute the actual tag without its leading `v`.
 
 ### Desktop
 
 | Platform | Artifact | Runtime requirements |
 | --- | --- | --- |
-| Windows x64 | `routenest_0.3.0_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
-| macOS Apple Silicon | `routenest_0.3.0_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
-| Linux x64 desktop | `routenest_0.3.0_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
+| Windows x64 | `routenest_0.5.3_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
+| macOS Apple Silicon | `routenest_0.5.3_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
+| Linux x64 desktop | `routenest_0.5.3_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
 
 Desktop archives contain `routenest-desktop.exe` (Windows) or
 `routenest-desktop` (macOS/Linux), plus `LICENSE` and
@@ -81,11 +69,11 @@ Desktop archives contain `routenest-desktop.exe` (Windows) or
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
-| Linux amd64 | `routenest_0.3.0_headless_linux_amd64` | Raw static executable; no extraction |
-| Linux arm64 | `routenest_0.3.0_headless_linux_arm64` | Raw static executable; no extraction |
-| Debian/Ubuntu amd64 | `routenest_0.3.0_headless_linux_amd64.deb` | Installs binary, unit and docs |
-| Debian/Ubuntu arm64 | `routenest_0.3.0_headless_linux_arm64.deb` | Same layout |
-| Fedora/RHEL x86_64 | `routenest_0.3.0_headless_linux_amd64.rpm` | Installs binary, unit and docs |
+| Linux amd64 | `routenest_0.5.3_headless_linux_amd64` | Raw static executable; no extraction |
+| Linux arm64 | `routenest_0.5.3_headless_linux_arm64` | Raw static executable; no extraction |
+| Debian/Ubuntu amd64 | `routenest_0.5.3_headless_linux_amd64.deb` | Installs binary, unit and docs |
+| Debian/Ubuntu arm64 | `routenest_0.5.3_headless_linux_arm64.deb` | Same layout |
+| Fedora/RHEL x86_64 | `routenest_0.5.3_headless_linux_amd64.rpm` | Installs binary, unit and docs |
 
 The RPM is published for x86_64 only; arm64 users can use the raw binary or `.deb`. Each headless executable has a matching `.spdx.json` SBOM. `SHA256SUMS` covers
 every archive, executable, package and SBOM. GitHub build attestations cover the
@@ -100,7 +88,7 @@ missing attestation.
 ### Headless binary
 
 ```bash
-version=0.3.0
+version=0.5.3
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -126,7 +114,7 @@ shown once.
 ### Debian/Ubuntu package
 
 ```bash
-version=0.3.0
+version=0.5.3
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -142,7 +130,7 @@ sudo systemctl restart routenest
 ### Fedora/RHEL package
 
 ```bash
-version=0.3.0
+version=0.5.3
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -188,8 +176,14 @@ safety, OS signing or provider compatibility.
 - **Provider presets are templates, not certification.** Verify each provider with
   a small request. Free-first/free-only labels are not zero-cost guarantees. Follow
   upstream terms, entitlements and pricing. Cline account access is unofficial.
-- **Responses is a subset.** It is backed by chat completions. Non-text protocol
-  translation and structured-output normalization are not guaranteed.
+- **Translated endpoints are best-effort adapters.** OpenAI Responses, Anthropic
+  and Gemini upstreams receive translated requests, and their answers are
+  converted back to OpenAI chat format. The translated upstream call is
+  non-streamed; clients still receive a chat SSE stream. Provider features that
+  cannot be expressed as chat completions (native batch, audio or embeddings,
+  exact Gemini tool-call IDs) are not preserved. Responses remains a subset
+  backed by chat completions, and structured-output normalization is not
+  guaranteed.
 - **Package support.** Automatic service management requires systemd. On systems
   without systemd, use the raw executable and supervise it yourself. Data in
   `/var/lib/routenest` survives upgrades and ordinary package removal.
