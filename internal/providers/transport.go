@@ -79,14 +79,18 @@ func isolatedTransport(spec string) *http.Transport {
 			ResponseHeaderTimeout: 5 * time.Minute,
 		}
 	}
-	dialer := &net.Dialer{Timeout: 12 * time.Second, KeepAlive: 30 * time.Second}
 	tr.Proxy = nil
-	tr.DialContext = dialer.DialContext
 	tr.DialTLSContext = nil
-	if spec != "direct" {
-		if u, err := url.Parse(spec); err == nil {
-			tr.Proxy = http.ProxyURL(u)
-		}
+	if spec == "direct" {
+		// Direct provider egress still needs the shared DNS rescue: some CDNs
+		// (WorkBuddy/CodeBuddy) answer 0.0.0.1 to clients they cannot geo-locate.
+		tr.DialContext = egress.DialContext
+		return tr
+	}
+	dialer := &net.Dialer{Timeout: 12 * time.Second, KeepAlive: 30 * time.Second}
+	tr.DialContext = dialer.DialContext
+	if u, err := url.Parse(spec); err == nil {
+		tr.Proxy = http.ProxyURL(u)
 	}
 	return tr
 }

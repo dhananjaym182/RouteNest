@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -184,5 +185,42 @@ func TestClineDialHostRescuesSinkholedDomain(t *testing.T) {
 	got := clineDialHost(context.Background(), "api.cline.bot")
 	if got == "" {
 		t.Fatal("clineDialHost returned an empty address")
+	}
+}
+
+// A self-CNAME (returned by the geo-gated EdgeOne answer for www hosts) must
+// not prevent the alias rescue; the EdgeOne zone alias and the apex are tried.
+func TestClineRescueAliasesCoverEdgeOne(t *testing.T) {
+	aliases := clineRescueAliases(context.Background(), "www.workbuddy.ai")
+	joined := strings.Join(aliases, " ")
+	for _, want := range []string{"workbuddy.ai", "www.workbuddy.ai.eo.dnse2.com", "workbuddy.ai.eo.dnse2.com"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("rescue aliases %v do not include %q", aliases, want)
+		}
+	}
+	if got := clineRescueAliases(context.Background(), "api.cline.bot"); len(got) == 0 {
+		t.Fatal("a non-www host should still get the EdgeOne alias candidate")
+	}
+}
+
+// On networks where www.workbuddy.ai is sinkholed to 0.0.0.1/NAT64, the dial
+// target must be a usable address from the rescue alias instead of the hostname
+// that would re-resolve to the same sinkhole.
+func TestClineDialHostRescuesSinkholedWorkBuddy(t *testing.T) {
+	ctx := context.Background()
+	usable, _ := clineUsableAddrs(ctx, "www.workbuddy.ai")
+	if len(usable) > 0 {
+		t.Skip("network is not sinkholed here")
+	}
+	got := clineDialHost(ctx, "www.workbuddy.ai")
+	ip := net.ParseIP(got)
+	if ip == nil {
+		t.Fatalf("rescued dial target %q is not an IP", got)
+	}
+	if ip.IsUnspecified() || nat64WellKnown(ip) {
+		t.Fatalf("rescued dial target %q is still unusable", got)
+	}
+	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 0 && ip4[1] == 0 && ip4[2] == 0 {
+		t.Fatalf("rescued dial target %q is still a sinkhole", got)
 	}
 }
