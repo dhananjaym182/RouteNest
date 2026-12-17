@@ -2,6 +2,19 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.5] - 2026-12-18
+
+### Added
+
+- WorkBuddy global providers fetch the account's own **CLI model catalogue** from `GET https://www.workbuddy.ai/v3/config` during model sync and import previews. The catalogue is the contract the service checks; the static preset list is only a fallback.
+- WorkBuddy logins now resolve the account object from `/v2/plugin/login/account` and persist the uid, enterprise id, department and domain. Chat requests send the WorkBuddy identity headers (`X-User-Id`, `X-Enterprise-Id`, `X-Domain`, `X-Agent-Purpose`, WorkBuddy user agent, origin/referer), or the explicit `X-No-*` markers when an older connection has no account profile.
+- Provider call logs name the credential mode (`mode=oauth` or `mode=api_key`) and the bound connection count, so "connected account" versus "request used an API key" is visible.
+
+### Changed
+
+- The WorkBuddy preset now lists the current global CLI model IDs instead of the domestic CodeBuddy IDs. Existing providers should refresh with **Select Models** (or **Sync all**) and remove stale entries; the old IDs are not served by the global account catalogue.
+- A failed WorkBuddy probe for `service info not found` now says the model is absent from the account catalogue and points at **Select Models**.
+
 ## [0.5.4] - 2026-12-17
 
 ### Fixed
