@@ -2,6 +2,13 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.4] - 2026-12-17
+
+### Fixed
+
+- WorkBuddy and CodeBuddy chat requests no longer fail with `dial tcp 0.0.0.1:443: connection refused` on networks where the CDN returns only the `0.0.0.1` sinkhole and an unreachable NAT64 address **and the host's CNAME is itself**. The previous rescue only followed a non-self CNAME, so `www.workbuddy.ai` was returned unchanged while the apex `workbuddy.ai` and `www.workbuddy.ai.eo.dnse2.com` resolved. The dialer now tries the EdgeOne zone alias and the apex domain when every direct answer is unusable.
+- Provider egress overrides set to direct now use the same sinkhole-aware dialer instead of a plain `net.Dialer`, so a per-provider direct egress cannot reintroduce the failure. IPv4-mapped 16-byte answers are also checked in their 4-byte form.
+
 ## [0.5.3] - 2026-12-17
 
 ### Added

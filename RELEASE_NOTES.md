@@ -1,10 +1,13 @@
-# RouteNest — Model scope, automatic fallback and provider endpoint types
+# RouteNest — WorkBuddy dialing, model scope and provider endpoint types
 
-**Stable release.** This build adds a global all/free/paid model-scope switch,
-turns requests for disabled or out-of-scope models into automatic fallback-chain
-requests instead of 400 errors, and lets custom providers speak OpenAI Responses,
-Anthropic Messages or Google Gemini in addition to OpenAI Chat Completions. It
-carries forward the v0.5.2 reliable-dialing fix and the v0.5.1 provider work.
+**Stable release.** This build fixes the remaining WorkBuddy/CodeBuddy
+"connection refused" case: when the `www.` host answers only the `0.0.0.1`
+sinkhole and an unreachable NAT64 address and its CNAME is itself, the dialer now
+falls back to the EdgeOne zone alias and the apex domain. It also adds a global
+all/free/paid model-scope switch, turns requests for disabled or out-of-scope
+models into automatic fallback-chain requests instead of 400 errors, and lets
+custom providers speak OpenAI Responses, Anthropic Messages or Google Gemini in
+addition to OpenAI Chat Completions. The v0.5.1 provider work carries forward.
 Headless Linux, Debian and RPM packaging carry forward. Back up existing data
 before upgrading. Desktop artifacts remain unsigned as described below.
 
@@ -20,6 +23,12 @@ before upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Highlights
 
+- **WorkBuddy/CodeBuddy dialing is fixed for the self-CNAME case.** Some CDN
+  answers publish only `0.0.0.1` and an unreachable NAT64 address, and the
+  `www.` host's CNAME points to itself, so the previous CNAME rescue never ran.
+  The dialer now tries `www.<host>.eo.dnse2.com`, the apex domain and the apex
+  zone alias before giving up, and logs which alias answered. Direct provider
+  egress overrides use the same dialer.
 - **Automatic fallback instead of ingress errors.** A request naming a disabled
   model, a model outside the current scope, or a paid OpenCode model RouteNest
   cannot proxy now resolves to the first eligible model in the fallback chain,
@@ -51,15 +60,15 @@ before upgrading. Desktop artifacts remain unsigned as described below.
 ## Downloads
 
 The release tag determines the version in every filename. The examples below use
-`0.5.3`; substitute the actual tag without its leading `v`.
+`0.5.4`; substitute the actual tag without its leading `v`.
 
 ### Desktop
 
 | Platform | Artifact | Runtime requirements |
 | --- | --- | --- |
-| Windows x64 | `routenest_0.5.3_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
-| macOS Apple Silicon | `routenest_0.5.3_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
-| Linux x64 desktop | `routenest_0.5.3_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
+| Windows x64 | `routenest_0.5.4_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
+| macOS Apple Silicon | `routenest_0.5.4_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
+| Linux x64 desktop | `routenest_0.5.4_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
 
 Desktop archives contain `routenest-desktop.exe` (Windows) or
 `routenest-desktop` (macOS/Linux), plus `LICENSE` and
@@ -69,11 +78,11 @@ Desktop archives contain `routenest-desktop.exe` (Windows) or
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
-| Linux amd64 | `routenest_0.5.3_headless_linux_amd64` | Raw static executable; no extraction |
-| Linux arm64 | `routenest_0.5.3_headless_linux_arm64` | Raw static executable; no extraction |
-| Debian/Ubuntu amd64 | `routenest_0.5.3_headless_linux_amd64.deb` | Installs binary, unit and docs |
-| Debian/Ubuntu arm64 | `routenest_0.5.3_headless_linux_arm64.deb` | Same layout |
-| Fedora/RHEL x86_64 | `routenest_0.5.3_headless_linux_amd64.rpm` | Installs binary, unit and docs |
+| Linux amd64 | `routenest_0.5.4_headless_linux_amd64` | Raw static executable; no extraction |
+| Linux arm64 | `routenest_0.5.4_headless_linux_arm64` | Raw static executable; no extraction |
+| Debian/Ubuntu amd64 | `routenest_0.5.4_headless_linux_amd64.deb` | Installs binary, unit and docs |
+| Debian/Ubuntu arm64 | `routenest_0.5.4_headless_linux_arm64.deb` | Same layout |
+| Fedora/RHEL x86_64 | `routenest_0.5.4_headless_linux_amd64.rpm` | Installs binary, unit and docs |
 
 The RPM is published for x86_64 only; arm64 users can use the raw binary or `.deb`. Each headless executable has a matching `.spdx.json` SBOM. `SHA256SUMS` covers
 every archive, executable, package and SBOM. GitHub build attestations cover the
@@ -88,7 +97,7 @@ missing attestation.
 ### Headless binary
 
 ```bash
-version=0.5.3
+version=0.5.4
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -114,7 +123,7 @@ shown once.
 ### Debian/Ubuntu package
 
 ```bash
-version=0.5.3
+version=0.5.4
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -130,7 +139,7 @@ sudo systemctl restart routenest
 ### Fedora/RHEL package
 
 ```bash
-version=0.5.3
+version=0.5.4
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
