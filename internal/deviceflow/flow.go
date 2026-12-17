@@ -45,6 +45,10 @@ type Result struct {
 	ExchangedToken string
 	ExchangedExpMs int64
 	DeviceID       string
+	// WorkBuddy account identity fetched from /v2/plugin/login/account.
+	EnterpriseID   string
+	DepartmentInfo string
+	Domain         string
 }
 
 // Initiate starts a device authorization flow against the provider described by
@@ -399,6 +403,35 @@ func Poll(ctx context.Context, client *http.Client, spec Spec, in *Initiation) (
 				if res.AccountID == "" {
 					res.AccountID, _ = inner["accountId"].(string)
 				}
+				if res.Domain == "" {
+					res.Domain, _ = inner["domain"].(string)
+				}
+			}
+			if spec.Platform == "workbuddy" {
+				// The chat endpoint resolves the account's service by these
+				// identity headers; the token response alone does not carry the
+				// uid/enterprise pair the plugin uses.
+				if account := fetchStatePollAccount(ctx, client, spec, in.Code, res.Token); account != nil {
+					if uid, _ := account["uid"].(string); uid != "" {
+						res.UserID = uid
+						if res.AccountID == "" {
+							res.AccountID = uid
+						}
+					}
+					res.EnterpriseID, _ = account["enterpriseId"].(string)
+					res.DepartmentInfo, _ = account["departmentInfo"].(string)
+					if nickname, _ := account["nickname"].(string); nickname != "" && res.Email == "" {
+						res.Email = nickname
+					}
+					if domain, _ := account["domain"].(string); domain != "" {
+						res.Domain = domain
+					}
+				}
+				if res.Domain == "" {
+					if u, err := url.Parse(spec.StateURL); err == nil {
+						res.Domain = u.Host
+					}
+				}
 			}
 		case "rfc8628":
 			switch errCode, _ := data["error"].(string); errCode {
@@ -700,4 +733,63 @@ func RefreshCodeBuddy(ctx context.Context, client *http.Client, spec Spec, refre
 		expiresAtMs = time.Now().Add(time.Duration(n) * time.Second).UnixMilli()
 	}
 	return accessToken, newRefresh, expiresAtMs, true
+}
+
+// fetchStatePollAccount resolves the WorkBuddy/CodeBuddy account object that
+// follows a state-poll token. The browser login can take a moment to publish it,
+// so a short bounded retry is used. A nil result is not fatal: chat falls back
+// to the X-No-* identity markers.
+func fetchStatePollAccount(ctx context.Context, client *http.Client, spec Spec, state, token string) map[string]any {
+	const suffix = "/auth/token"
+	if !strings.HasSuffix(spec.TokenURL, suffix) || token == "" || state == "" {
+		return nil
+	}
+	endpoint := strings.TrimSuffix(spec.TokenURL, suffix) + "/login/account?state=" + url.QueryEscape(state)
+	domain := ""
+	if u, err := url.Parse(spec.StateURL); err == nil {
+		domain = u.Host
+	}
+	deadline := time.Now().Add(12 * time.Second)
+	for {
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			return nil
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		if err != nil {
+			return nil
+		}
+		for k, v := range StatePollHeaders(spec, true) {
+			req.Header.Set(k, v)
+		}
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		if domain != "" {
+			req.Header.Set("X-Domain", domain)
+		}
+		req.Header.Set("X-No-User-Id", "true")
+		req.Header.Set("X-No-Enterprise-Id", "true")
+		req.Header.Set("X-No-Department-Info", "true")
+		resp, err := client.Do(req)
+		if err == nil {
+			body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				var root map[string]any
+				if json.Unmarshal(body, &root) == nil {
+					inner, _ := root["data"].(map[string]any)
+					if nested, ok := inner["data"].(map[string]any); ok {
+						inner = nested
+					}
+					if uid, _ := inner["uid"].(string); uid != "" {
+						return inner
+					}
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(time.Second):
+		}
+	}
 }

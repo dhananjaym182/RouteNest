@@ -290,13 +290,30 @@ func ProbeSavedProvider(id, model, upstreamModel string) (map[string]any, error)
 			}
 		}
 		if first != nil {
-			return first, nil
+			return providerProbeHint(target, first), nil
 		}
 	}
 	if failure := applyDraftMapping(target, model, upstreamModel); failure != nil {
 		return failure, nil
 	}
-	return runProviderMiniTest(target, model), nil
+	return providerProbeHint(target, runProviderMiniTest(target, model)), nil
+}
+
+// providerProbeHint explains a WorkBuddy "service info not found" response:
+// that model is absent from the account's CLI catalogue, not an auth failure.
+func providerProbeHint(p *CustomProvider, result map[string]any) map[string]any {
+	if ok, _ := result["ok"].(bool); ok {
+		return result
+	}
+	msg, _ := result["error"].(string)
+	if !strings.Contains(msg, "service info not found") {
+		return result
+	}
+	if definition, ok := DefinitionFor(providerreg.Builtin(), p); !ok || definition.ID != "workbuddy" {
+		return result
+	}
+	result["error"] = msg + " (this model is not in the account's WorkBuddy CLI catalogue; open Select Models to refresh it)"
+	return result
 }
 
 // ProbeUnsavedProvider tests a configuration that is not stored. Nothing is

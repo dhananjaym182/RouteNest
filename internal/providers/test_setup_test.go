@@ -5,6 +5,7 @@ package providers
 // init or on a silent fallback.
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -20,4 +21,9 @@ func init() {
 	egress.ConfigProvider = func() *config.Proxy { return config.DefaultProxy() }
 	TransportProvider = func() http.RoundTripper { return http.DefaultTransport }
 	connections.RegisterProviderRefPruner(PruneConnectionRefs)
+	// Unit tests never call the live WorkBuddy account catalogue; the declared
+	// fallback stays the deterministic behaviour they assert.
+	workBuddyAccountCatalog = func(string, string, map[string]string) ([]upstreamModelEntry, error) {
+		return nil, errors.New("workbuddy catalogue disabled in tests")
+	}
 }

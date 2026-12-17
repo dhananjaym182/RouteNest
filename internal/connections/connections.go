@@ -245,6 +245,7 @@ func jsonPathString(body map[string]any, path string) string {
 type deviceLoginResult struct {
 	token, refreshToken, email, accountID, orgID string
 	orgName, userID, name, userType, deviceID    string
+	enterpriseID, departmentInfo, domain         string
 	expiresAtMs                                  int64 // 0 = 不过期（Kilo 语义）
 	exchangedToken                               string
 	exchangedExpMs                               int64
@@ -342,6 +343,18 @@ func startProviderDeviceLogin(provider string) (*providerLoginSession, error) {
 				psd["exchangedToken"] = res.exchangedToken
 				psd["exchangedExp"] = fmt.Sprintf("%d", res.exchangedExpMs)
 			}
+			if res.userID != "" {
+				psd["userId"] = res.userID
+			}
+			if res.enterpriseID != "" {
+				psd["enterpriseId"] = res.enterpriseID
+			}
+			if res.departmentInfo != "" {
+				psd["departmentInfo"] = res.departmentInfo
+			}
+			if res.domain != "" {
+				psd["domain"] = res.domain
+			}
 			if len(psd) > 0 {
 				ConnectionsMu.Lock()
 				for k, v := range psd {
@@ -375,6 +388,7 @@ func pollProviderDeviceToken(spec deviceFlowSpec, code string, expiresIn int, ve
 		token: res.Token, refreshToken: res.RefreshToken, email: res.Email, accountID: res.AccountID,
 		orgID: res.OrgID, orgName: res.OrgName, userID: res.UserID, name: res.Name,
 		userType: res.UserType, deviceID: res.DeviceID, expiresAtMs: res.ExpiresAtMs,
+		enterpriseID: res.EnterpriseID, departmentInfo: res.DepartmentInfo, domain: res.Domain,
 		exchangedToken: res.ExchangedToken, exchangedExpMs: res.ExchangedExpMs,
 	}, nil
 }
@@ -514,6 +528,44 @@ func ProviderRequestHeaders(conn *Connection, spec deviceFlowSpec) map[string]st
 	}
 	if spec.OrgHeader != "" && conn.ProviderSpecificData["orgId"] != "" {
 		headers[spec.OrgHeader] = conn.ProviderSpecificData["orgId"]
+	}
+	if spec.Platform == "workbuddy" {
+		// Unresolved template variables mean the connection predates the
+		// account profile; treat them as absent instead of sending a literal.
+		for _, key := range []string{"X-User-Id", "X-Enterprise-Id", "X-Domain"} {
+			if strings.HasPrefix(headers[key], "$") {
+				delete(headers, key)
+			}
+		}
+		// Older connections may not have the /login/account profile stored yet.
+		// The access token is a JWT for WorkBuddy in practice; fill what it
+		// already carries instead of forcing a re-login.
+		if headers["X-User-Id"] == "" {
+			if uid := deviceflow.TokenClaimValue(conn.AccessToken, "uid", "userId", "user_id", "sub", "account_id"); uid != "" {
+				headers["X-User-Id"] = uid
+			}
+		}
+		if headers["X-Enterprise-Id"] == "" {
+			if enterprise := deviceflow.TokenClaimValue(conn.AccessToken, "enterpriseId", "enterprise_id", "tenant_id", "org_id"); enterprise != "" {
+				headers["X-Enterprise-Id"] = enterprise
+			}
+		}
+		if headers["X-Domain"] == "" {
+			if domain := deviceflow.TokenClaimValue(conn.AccessToken, "domain"); domain != "" {
+				headers["X-Domain"] = domain
+			}
+		}
+		// The upstream expects either the identity or an explicit "no identity"
+		// marker; a missing header is not the same contract.
+		if headers["X-User-Id"] == "" {
+			headers["X-No-User-Id"] = "true"
+		}
+		if headers["X-Enterprise-Id"] == "" {
+			headers["X-No-Enterprise-Id"] = "true"
+		}
+		if headers["X-Domain"] == "" {
+			headers["X-No-Department-Info"] = "true"
+		}
 	}
 	return headers
 }

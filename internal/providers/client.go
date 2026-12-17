@@ -81,6 +81,9 @@ func call(p *CustomProvider, params map[string]any, stream bool, options callOpt
 	// a failure. API-key-only providers make exactly one attempt, as before.
 	connIDs := connections.ProviderConnIDs(p)
 	authType := EffectiveAuthType(p)
+	// Name the credential mode in the log: "OAuth connected" in the console and
+	// "request used an API key" are different states and were easy to confuse.
+	log.Printf("  provider auth: name=%s mode=%s boundConnections=%d", p.Name, authType, len(connIDs))
 	var conns []*Connection
 	if authType == domain.ProviderAuthTypeOAuth {
 		if options.probe {

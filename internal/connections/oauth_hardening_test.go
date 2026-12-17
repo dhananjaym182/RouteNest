@@ -171,3 +171,33 @@ func TestConnectionWithoutCatalogueEndpointIsNotMarkedReauth(t *testing.T) {
 		}
 	})
 }
+
+func TestWorkBuddyRequestHeadersBindAccountIdentity(t *testing.T) {
+	spec := ProviderDeviceFlows["workbuddy"]
+	conn := &Connection{ID: "wb1", ProviderSpecificData: map[string]string{
+		"userId": "uid-1", "enterpriseId": "ent-1", "domain": "www.workbuddy.ai",
+	}}
+	headers := ProviderRequestHeaders(conn, spec)
+	for key, want := range map[string]string{
+		"X-User-Id": "uid-1", "X-Enterprise-Id": "ent-1", "X-Domain": "www.workbuddy.ai",
+		"X-Agent-Purpose": "conversation", "X-Product": "SaaS",
+		"Origin": "https://www.workbuddy.ai",
+	} {
+		if headers[key] != want {
+			t.Errorf("%s = %q, want %q", key, headers[key], want)
+		}
+	}
+	if headers["X-No-User-Id"] != "" || headers["X-No-Enterprise-Id"] != "" {
+		t.Errorf("identity markers sent alongside identity: %v", headers)
+	}
+
+	// A legacy connection without the account profile still has to send the
+	// explicit "no identity" markers and the endpoint domain.
+	legacy := ProviderRequestHeaders(&Connection{ID: "wb2"}, spec)
+	if legacy["X-No-User-Id"] != "true" || legacy["X-No-Enterprise-Id"] != "true" {
+		t.Errorf("legacy headers = %v", legacy)
+	}
+	if legacy["X-Domain"] != "www.workbuddy.ai" {
+		t.Errorf("legacy domain = %q", legacy["X-Domain"])
+	}
+}

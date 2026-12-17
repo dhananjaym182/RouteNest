@@ -118,6 +118,30 @@ func codebuddyRequestHeaders(ideType string) map[string]string {
 	}
 }
 
+// workbuddyRequestHeaders mirrors the WorkBuddy global chat identity: the
+// service resolves the account by these headers, not only by the bearer token.
+// Identity values are bound from the connection's ProviderSpecificData.
+func workbuddyRequestHeaders() map[string]string {
+	return map[string]string{
+		"User-Agent":                "WorkBuddy/5.5.2 WorkBuddy AI/5.5.2",
+		"Accept":                    "application/json, text/event-stream",
+		"Accept-Language":           "en-US",
+		"Origin":                    "https://www.workbuddy.ai",
+		"Referer":                   "https://www.workbuddy.ai/",
+		"X-CodeBuddy-Request":       "1",
+		"X-Agent-Purpose":           "conversation",
+		"X-Requested-With":          "XMLHttpRequest",
+		"X-Product":                 "SaaS",
+		"X-Request-ID":              "$requestId",
+		"X-Conversation-ID":         "$conversationId",
+		"X-Conversation-Request-ID": "$requestId",
+		"X-Conversation-Message-ID": "$requestId",
+		"X-User-Id":                 "$userId",
+		"X-Enterprise-Id":           "$enterpriseId",
+		"X-Domain":                  "$domain",
+	}
+}
+
 func codebuddyRefreshHeaders() map[string]string {
 	return map[string]string{
 		"Content-Type":          "application/json",
@@ -242,7 +266,7 @@ var builtinSpecs = map[string]Spec{
 		UserAgent:      "CLI/2.63.2 WorkBuddy/2.63.2",
 		ModelsTestURL:  "",
 		IntervalSec:    5,
-		RequestHeaders: codebuddyRequestHeaders("CLI"),
+		RequestHeaders: workbuddyRequestHeaders(),
 		RefreshHeaders: codebuddyRefreshHeaders(),
 	},
 	"qoder": {

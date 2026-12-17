@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -109,6 +110,15 @@ func DiscoverModels(p CustomProvider, ov DiscoveryOverrides) ([]upstreamModelEnt
 			apiKey = conn.AccessToken
 		}
 		connToken = apiKey
+	}
+
+	// WorkBuddy global exposes an account-scoped CLI whitelist rather than an
+	// OpenAI /models route. Ask for it before falling back to the declared
+	// preset list, which is only a region-time snapshot.
+	if preset, ok := presetForProvider(&p); ok && preset.ID == "workbuddy" && apiKey != "" {
+		if entries, err := workBuddyAccountCatalog(p.BaseURL, apiKey, headers); err == nil && len(entries) > 0 {
+			return entries, nil
+		}
 	}
 
 	if declared {
@@ -317,6 +327,104 @@ func DiscoverQoderModels(p *CustomProvider) ([]upstreamModelEntry, error) {
 		// Namespace entries under qoder/ so they cannot collide with model ids
 		// from other providers (Chat strips the prefix before dispatch).
 		out = append(out, upstreamModelEntry{ID: "qoder/" + id})
+	}
+	return out, nil
+}
+
+// workBuddyAccountCatalog fetches the WorkBuddy global CLI model whitelist for
+// one account. The endpoint returns the models the account may actually call,
+// which is why the static preset list cannot be used as a routing contract.
+var workBuddyAccountCatalog = fetchWorkBuddyAccountCatalog
+var workBuddyCatalogClient = discoveryClient
+
+func fetchWorkBuddyAccountCatalog(baseURL, token string, headers map[string]string) ([]upstreamModelEntry, error) {
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return nil, fmt.Errorf("workbuddy catalog: invalid base URL")
+	}
+	origin := u.Scheme + "://" + u.Host
+	endpoint := origin + "/v3/config"
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Origin", origin)
+	req.Header.Set("Referer", origin+"/")
+	req.Header.Set("User-Agent", "WorkBuddyAI/5.5.2")
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
+	req.Header.Set("X-Product", "SaaS")
+	resp, err := workBuddyCatalogClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("workbuddy catalog HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return parseWorkBuddyCatalog(body)
+}
+
+func parseWorkBuddyCatalog(body []byte) ([]upstreamModelEntry, error) {
+	var payload struct {
+		Code int             `json:"code"`
+		Msg  string          `json:"msg"`
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, err
+	}
+	if payload.Code != 0 {
+		return nil, fmt.Errorf("workbuddy catalog rejected: %d %s", payload.Code, payload.Msg)
+	}
+	raw := payload.Data
+	var nested struct {
+		Data json.RawMessage `json:"data"`
+	}
+	if json.Unmarshal(raw, &nested) == nil && len(nested.Data) > 0 {
+		raw = nested.Data
+	}
+	var data struct {
+		Agents []struct {
+			Name   string   `json:"name"`
+			Models []string `json:"models"`
+		} `json:"agents"`
+		Models []struct {
+			ID              string `json:"id"`
+			MaxInputTokens  int    `json:"maxInputTokens"`
+			MaxOutputTokens int    `json:"maxOutputTokens"`
+		} `json:"models"`
+	}
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return nil, err
+	}
+	var whitelist []string
+	for _, agent := range data.Agents {
+		if agent.Name == "cli" {
+			whitelist = agent.Models
+			break
+		}
+	}
+	if len(whitelist) == 0 {
+		return nil, fmt.Errorf("workbuddy catalog has no cli whitelist")
+	}
+	seen := map[string]bool{}
+	out := make([]upstreamModelEntry, 0, len(whitelist))
+	for _, id := range whitelist {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, upstreamModelEntry{ID: id})
+	}
+	if len(out) == 0 {
+		return nil, modelcatalog.ErrNoModels
 	}
 	return out, nil
 }

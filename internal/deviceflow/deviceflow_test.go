@@ -608,3 +608,47 @@ func TestRFC8628DeviceIdentityHeadersAndJWTSubject(t *testing.T) {
 		t.Fatalf("identity = %+v", result)
 	}
 }
+
+func TestWorkBuddyStatePollFetchesAccountIdentity(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/auth/token"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code": 0,
+				"data": map[string]any{"accessToken": "wb-at", "refreshToken": "wb-rt", "expiresIn": 3600},
+			})
+		case strings.HasSuffix(r.URL.Path, "/login/account"):
+			if r.Header.Get("Authorization") != "Bearer wb-at" {
+				t.Errorf("account authorization = %q", r.Header.Get("Authorization"))
+			}
+			if r.URL.Query().Get("state") != "st-1" {
+				t.Errorf("state = %q", r.URL.Query().Get("state"))
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code": 0,
+				"data": map[string]any{"data": map[string]any{
+					"uid": "uid-1", "enterpriseId": "ent-1", "departmentInfo": "dept-1",
+					"domain": "www.workbuddy.ai", "nickname": "Buddy User",
+				}},
+			})
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	spec := Spec{
+		Mode: "state-poll", Platform: "workbuddy",
+		StateURL:  "https://www.workbuddy.ai/v2/plugin/auth/state",
+		TokenURL:  srv.URL + "/v2/plugin/auth/token",
+		UserAgent: "CLI/test", IntervalSec: 1,
+	}
+	res, err := Poll(context.Background(), srv.Client(), spec, &Initiation{Code: "st-1", ExpiresIn: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Token != "wb-at" || res.UserID != "uid-1" || res.EnterpriseID != "ent-1" ||
+		res.DepartmentInfo != "dept-1" || res.Domain != "www.workbuddy.ai" || res.Email != "Buddy User" {
+		t.Fatalf("result = %+v", res)
+	}
+}

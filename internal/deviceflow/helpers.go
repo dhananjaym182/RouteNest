@@ -92,6 +92,30 @@ func TokenIdentity(token string) (subject, email string) {
 	return subject, email
 }
 
+// TokenClaimValue reads a string claim from a JWT-shaped access token. It never
+// verifies the signature; use it only to fill identity headers already covered
+// by the token itself. Opaque tokens simply yield "".
+func TokenClaimValue(token string, keys ...string) string {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims map[string]any
+	if json.Unmarshal(raw, &claims) != nil {
+		return ""
+	}
+	for _, key := range keys {
+		if value, ok := claims[key].(string); ok && value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
 // RequestHeaderVars builds the substitutions for provider catalogue/inference
 // headers. The caller may add fields such as $machineId.
 func RequestHeaderVars(spec Spec, deviceID string, metadata map[string]string) map[string]string {
@@ -104,12 +128,15 @@ func RequestHeaderVars(spec Spec, deviceID string, metadata map[string]string) m
 		vars["$host"] = host
 	}
 	for key, value := range metadata {
-		if key == "machineId" {
-			vars["$machineId"] = value
-		}
+		// Expose account identity fields (userId, enterpriseId, domain, ...)
+		// so provider request-header templates can bind them.
+		vars["$"+key] = value
 		if key == "deviceId" && deviceID == "" {
 			vars["$deviceId"] = value
 		}
+	}
+	if spec.Platform == "workbuddy" && vars["$domain"] == "" && vars["$host"] != "" {
+		vars["$domain"] = vars["$host"]
 	}
 	return vars
 }
