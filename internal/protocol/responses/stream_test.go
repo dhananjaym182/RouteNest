@@ -79,13 +79,51 @@ func TestSSEWriterTextLifecycle(t *testing.T) {
 func TestSSEWriterReasoningDelta(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s := NewSSEWriter(rec)
-	s.EmitDelta(map[string]any{"reasoning_content": "think"}, &StreamState{})
+	st := &StreamState{}
+	s.EmitDelta(map[string]any{"reasoning_content": "think"}, st)
+	s.EmitDelta(map[string]any{"reasoning_content": "ing"}, st)
 	events := parseSSE(t, rec.Body.String())
-	if len(events) != 1 || events[0].Name != "response.reasoning_summary_text.delta" {
-		t.Fatalf("events = %v", eventNames(events))
+	want := []string{
+		"response.output_item.added",
+		"response.reasoning_summary_part.added",
+		"response.reasoning_summary_text.delta",
+		"response.reasoning_summary_text.delta",
 	}
-	if events[0].Data["delta"] != "think" {
-		t.Fatalf("delta = %v", events[0].Data["delta"])
+	if got := eventNames(events); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("events = %v", got)
+	}
+	if events[0].Data["item"].(map[string]any)["type"] != "reasoning" {
+		t.Fatalf("added item = %v", events[0].Data["item"])
+	}
+	if events[2].Data["delta"] != "think" || events[3].Data["delta"] != "ing" {
+		t.Fatalf("deltas = %v / %v", events[2].Data["delta"], events[3].Data["delta"])
+	}
+	if st.Reasoning.String() != "thinking" {
+		t.Fatalf("reasoning = %q", st.Reasoning.String())
+	}
+}
+
+func TestSSEWriterReasoningCompleteClosesItem(t *testing.T) {
+	rec := httptest.NewRecorder()
+	s := NewSSEWriter(rec)
+	st := &StreamState{}
+	s.EmitDelta(map[string]any{"reasoning": "why"}, st)
+	s.Complete(st, Usage{})
+	events := parseSSE(t, rec.Body.String())
+	want := []string{
+		"response.output_item.added",
+		"response.reasoning_summary_part.added",
+		"response.reasoning_summary_text.delta",
+		"response.reasoning_summary_text.done",
+		"response.reasoning_summary_part.done",
+		"response.output_item.done",
+		"response.completed",
+	}
+	if got := eventNames(events); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("events = %v", got)
+	}
+	if events[3].Data["text"] != "why" {
+		t.Fatalf("done text = %v", events[3].Data["text"])
 	}
 }
 

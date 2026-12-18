@@ -337,6 +337,12 @@ func responsesRequest(ctx context.Context, baseURL, token string, headers map[st
 				"type": "function_call_output", "call_id": callID, "output": textOf(message["content"]),
 			})
 		default:
+			if rc, _ := message["reasoning_content"].(string); rc != "" {
+				input = append(input, map[string]any{
+					"type":    "reasoning",
+					"summary": []any{map[string]any{"type": "summary_text", "text": rc}},
+				})
+			}
 			if text := textOf(message["content"]); text != "" {
 				input = append(input, map[string]any{"role": role, "content": text})
 			}
@@ -366,6 +372,10 @@ func responsesRequest(ctx context.Context, baseURL, token string, headers map[st
 		if v, ok := params[key]; ok {
 			body[key] = v
 		}
+	}
+	if effort := reasoningEffortOf(params); effort != "" {
+		body["reasoning"] = map[string]any{"effort": effort}
+		body["include"] = []any{"reasoning.encrypted_content"}
 	}
 	if tools := responsesTools(params["tools"]); len(tools) > 0 {
 		body["tools"] = tools
@@ -560,6 +570,9 @@ func anthropicRequest(ctx context.Context, baseURL, token string, headers map[st
 			body[key] = v
 		}
 	}
+	if thinking := anthropicThinking(reasoningEffortOf(params)); thinking != nil {
+		body["thinking"] = thinking
+	}
 	switch stop := params["stop"].(type) {
 	case string:
 		if stop != "" {
@@ -580,6 +593,24 @@ func anthropicRequest(ctx context.Context, baseURL, token string, headers map[st
 	req.Header.Set("x-api-key", token)
 	req.Header.Set("anthropic-version", anthropicVersion)
 	return req, nil
+}
+
+// anthropicThinking maps an effort onto Anthropic's thinking block. "none"/off
+// omits thinking; a positive effort requests enabled thinking with a budget.
+func anthropicThinking(effort string) map[string]any {
+	switch strings.ToLower(strings.TrimSpace(effort)) {
+	case "":
+		return nil
+	case "none", "disabled", "off":
+		return map[string]any{"type": "disabled"}
+	case "minimal", "low":
+		return map[string]any{"type": "enabled", "budget_tokens": 1024}
+	case "medium":
+		return map[string]any{"type": "enabled", "budget_tokens": 4096}
+	case "high", "max":
+		return map[string]any{"type": "enabled", "budget_tokens": 8192}
+	}
+	return nil
 }
 
 func anthropicContent(content any) []any {
@@ -719,6 +750,20 @@ func anthropicToChat(raw []byte, model string) (map[string]any, error) {
 	return chat, nil
 }
 
+// reasoningEffortOf reads the client's reasoning effort from chat params,
+// accepting both the top-level key and the nested reasoning object.
+func reasoningEffortOf(params map[string]any) string {
+	if e, ok := params["reasoning_effort"].(string); ok && e != "" {
+		return e
+	}
+	if r, ok := params["reasoning"].(map[string]any); ok {
+		if e, _ := r["effort"].(string); ok && e != "" {
+			return e
+		}
+	}
+	return ""
+}
+
 // ---------------------------------------------------------------------------
 // Google Gemini generateContent
 // ---------------------------------------------------------------------------
@@ -802,6 +847,9 @@ func geminiRequest(ctx context.Context, baseURL, token string, headers map[strin
 	case []any:
 		generation["stopSequences"] = stop
 	}
+	if thinking := geminiThinkingConfig(reasoningEffortOf(params)); thinking != nil {
+		generation["thinkingConfig"] = thinking
+	}
 	if len(generation) > 0 {
 		body["generationConfig"] = generation
 	}
@@ -823,6 +871,23 @@ func geminiRequest(ctx context.Context, baseURL, token string, headers map[strin
 	req.Header.Del("Authorization")
 	req.Header.Set("x-goog-api-key", token)
 	return req, nil
+}
+
+// geminiThinkingConfig maps an OpenAI-style effort onto Gemini's
+// thinkingConfig. includeThoughts makes Gemini return thought summaries as
+// separate parts so they reach the client as reasoning content.
+func geminiThinkingConfig(effort string) map[string]any {
+	switch strings.ToLower(strings.TrimSpace(effort)) {
+	case "none", "disabled", "off":
+		return map[string]any{"thinkingBudget": 0, "includeThoughts": false}
+	case "minimal", "low":
+		return map[string]any{"thinkingBudget": 1024, "includeThoughts": true}
+	case "medium":
+		return map[string]any{"thinkingBudget": 8192, "includeThoughts": true}
+	case "high", "max":
+		return map[string]any{"thinkingBudget": 24576, "includeThoughts": true}
+	}
+	return nil
 }
 
 func geminiParts(content any) []any {
@@ -926,6 +991,7 @@ func geminiToChat(raw []byte, model string) (map[string]any, error) {
 			Content struct {
 				Parts []struct {
 					Text         string `json:"text"`
+					Thought      bool   `json:"thought"`
 					FunctionCall *struct {
 						Name string `json:"name"`
 						Args any    `json:"args"`
@@ -945,14 +1011,18 @@ func geminiToChat(raw []byte, model string) (map[string]any, error) {
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return nil, fmt.Errorf("wire: decode gemini body: %w", err)
 	}
-	var text strings.Builder
+	var text, reasoning strings.Builder
 	var calls []any
 	finish := "stop"
 	if len(payload.Candidates) > 0 {
 		candidate := payload.Candidates[0]
 		for _, part := range candidate.Content.Parts {
 			if part.Text != "" {
-				text.WriteString(part.Text)
+				if part.Thought {
+					reasoning.WriteString(part.Text)
+				} else {
+					text.WriteString(part.Text)
+				}
 			}
 			if part.FunctionCall != nil {
 				args, _ := json.Marshal(part.FunctionCall.Args)
@@ -969,7 +1039,7 @@ func geminiToChat(raw []byte, model string) (map[string]any, error) {
 	if len(calls) > 0 {
 		finish = "tool_calls"
 	}
-	chat := chatCompletion(model, text.String(), calls, "", finish, payload.UsageMetadata.PromptTokenCount, payload.UsageMetadata.CandidatesTokenCount)
+	chat := chatCompletion(model, text.String(), calls, reasoning.String(), finish, payload.UsageMetadata.PromptTokenCount, payload.UsageMetadata.CandidatesTokenCount)
 	return chat, nil
 }
 

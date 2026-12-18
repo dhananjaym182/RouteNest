@@ -52,22 +52,24 @@ func (s *SSEWriter) Fail(message, code string) {
 
 // toolCallState holds per-call accumulation for parallel tool calls.
 type toolCallState struct {
-	ID         string
-	Name       string
-	Args       strings.Builder
-	Emitted    bool
-	OutputIdx  int
-	Index      int // array index from upstream (0-based)
+	ID        string
+	Name      string
+	Args      strings.Builder
+	Emitted   bool
+	OutputIdx int
+	Index     int // array index from upstream (0-based)
 }
 
 // StreamState accumulates text and function-call output across deltas.
 // Supports multiple parallel tool calls via a map keyed by call ID.
 type StreamState struct {
-	TextEmitted   bool
-	Text          strings.Builder
-	ToolCalls     map[string]*toolCallState
-	IndexToKey    map[int]string // maps upstream array index -> toolCalls key
-	NextOutputIdx int            // increments for each new tool call; 0 is reserved for text, so start at 1
+	TextEmitted      bool
+	ReasoningEmitted bool
+	Reasoning        strings.Builder
+	Text             strings.Builder
+	ToolCalls        map[string]*toolCallState
+	IndexToKey       map[int]string // maps upstream array index -> toolCalls key
+	NextOutputIdx    int            // increments for each new tool call; 0 is reserved for text, so start at 1
 }
 
 // EmitDelta handles one chat.completion delta and emits the matching Responses
@@ -91,9 +93,21 @@ func (s *SSEWriter) EmitDelta(delta map[string]any, st *StreamState) {
 			"type": "response.output_text.delta", "item_id": s.MsgID, "output_index": 0, "content_index": 0, "delta": c,
 		})
 	}
-	if r, ok := delta["reasoning_content"].(string); ok && r != "" {
+	if r := reasoningDelta(delta); r != "" {
+		if !st.ReasoningEmitted {
+			st.ReasoningEmitted = true
+			s.Event("response.output_item.added", map[string]any{
+				"type": "response.output_item.added", "output_index": 0,
+				"item": map[string]any{"id": "rs_" + s.RespID, "type": "reasoning", "status": "in_progress", "summary": []any{}},
+			})
+			s.Event("response.reasoning_summary_part.added", map[string]any{
+				"type": "response.reasoning_summary_part.added", "item_id": "rs_" + s.RespID, "output_index": 0, "summary_index": 0,
+				"part": map[string]any{"type": "summary_text", "text": ""},
+			})
+		}
+		st.Reasoning.WriteString(r)
 		s.Event("response.reasoning_summary_text.delta", map[string]any{
-			"type": "response.reasoning_summary_text.delta", "item_id": s.MsgID, "output_index": 0, "content_index": 0, "delta": r,
+			"type": "response.reasoning_summary_text.delta", "item_id": "rs_" + s.RespID, "output_index": 0, "summary_index": 0, "delta": r,
 		})
 	}
 	if tc, ok := delta["tool_calls"].([]any); ok {
@@ -189,8 +203,36 @@ func (s *SSEWriter) EmitDelta(delta map[string]any, st *StreamState) {
 	}
 }
 
+// reasoningDelta reads reasoning text from either the chat-style
+// reasoning_content or the Responses-style reasoning delta field.
+func reasoningDelta(delta map[string]any) string {
+	if r, ok := delta["reasoning_content"].(string); ok && r != "" {
+		return r
+	}
+	if r, ok := delta["reasoning"].(string); ok && r != "" {
+		return r
+	}
+	return ""
+}
+
 // Complete emits the closing output items and response.completed.
 func (s *SSEWriter) Complete(st *StreamState, usage Usage) {
+	if st.ReasoningEmitted {
+		text := st.Reasoning.String()
+		rsID := "rs_" + s.RespID
+		s.Event("response.reasoning_summary_text.done", map[string]any{
+			"type": "response.reasoning_summary_text.done", "item_id": rsID, "output_index": 0, "summary_index": 0, "text": text,
+		})
+		s.Event("response.reasoning_summary_part.done", map[string]any{
+			"type": "response.reasoning_summary_part.done", "item_id": rsID, "output_index": 0, "summary_index": 0,
+			"part": map[string]any{"type": "summary_text", "text": text},
+		})
+		s.Event("response.output_item.done", map[string]any{
+			"type": "response.output_item.done", "output_index": 0,
+			"item": map[string]any{"id": rsID, "type": "reasoning", "status": "completed",
+				"summary": []any{map[string]any{"type": "summary_text", "text": text}}},
+		})
+	}
 	if st.TextEmitted {
 		text := st.Text.String()
 		s.Event("response.output_text.done", map[string]any{

@@ -63,3 +63,25 @@ func TestBuildUpstreamBodyCapsGeminiMaxTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildUpstreamBodyReasoningEffort(t *testing.T) {
+	oldPool := accounts.Pool
+	t.Cleanup(func() { accounts.Pool = oldPool })
+	accounts.Pool = &domain.AccountPool{}
+
+	body := routing.BuildUpstreamBody(map[string]any{
+		"model":     "z-ai/glm-5.3-flash",
+		"reasoning": map[string]any{"effort": "low"},
+	}, false)
+	if body["reasoning_effort"] != "low" {
+		t.Fatalf("nested reasoning.effort not normalized: %v", body["reasoning_effort"])
+	}
+
+	body = routing.BuildUpstreamBody(map[string]any{
+		"model":            "z-ai/glm-5.3-flash",
+		"reasoning_effort": "none",
+	}, false)
+	if _, ok := body["reasoning_effort"]; ok {
+		t.Fatalf("reasoning_effort=none must be dropped, got %v", body["reasoning_effort"])
+	}
+}

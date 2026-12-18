@@ -25,9 +25,16 @@ func ToChat(body map[string]any) (map[string]any, error) {
 	if mt, ok := body["max_output_tokens"].(float64); ok {
 		out["max_tokens"] = int(mt)
 	}
-	for _, k := range []string{"temperature", "top_p", "stop", "seed", "user", "metadata", "logit_bias"} {
+	for _, k := range []string{"temperature", "top_p", "stop", "seed", "user", "metadata", "logit_bias", "include", "previous_response_id"} {
 		if v, ok := body[k]; ok {
 			out[k] = v
+		}
+	}
+	if re, ok := body["reasoning_effort"].(string); ok && re != "" {
+		out["reasoning_effort"] = re
+	} else if r, ok := body["reasoning"].(map[string]any); ok {
+		if e, ok := r["effort"].(string); ok && e != "" {
+			out["reasoning_effort"] = e
 		}
 	}
 	msgs, err := InputToMessages(body["input"])
@@ -55,6 +62,7 @@ func InputToMessages(input any) ([]any, error) {
 	case string:
 		msgs = append(msgs, map[string]any{"role": "user", "content": v})
 	case []any:
+		pendingReasoning := ""
 		for _, item := range v {
 			m, ok := item.(map[string]any)
 			if !ok {
@@ -70,7 +78,12 @@ func InputToMessages(input any) ([]any, error) {
 				if err != nil {
 					return nil, err
 				}
-				msgs = append(msgs, map[string]any{"role": role, "content": content})
+				msg := map[string]any{"role": role, "content": content}
+				if role == "assistant" && pendingReasoning != "" {
+					msg["reasoning_content"] = pendingReasoning
+					pendingReasoning = ""
+				}
+				msgs = append(msgs, msg)
 			case "function_call":
 				callID, _ := m["call_id"].(string)
 				if callID == "" {
@@ -111,11 +124,33 @@ func InputToMessages(input any) ([]any, error) {
 				}
 				msgs = append(msgs, map[string]any{"role": "tool", "content": output, "tool_call_id": callID})
 			case "reasoning":
-				// reasoning items cannot be represented in chat input
+				pendingReasoning += reasoningItemText(m)
 			}
 		}
 	}
 	return msgs, nil
+}
+
+// reasoningItemText extracts the visible reasoning text from a Responses
+// reasoning input item (summary and/or content parts).
+func reasoningItemText(m map[string]any) string {
+	var parts []string
+	collect := func(list any) {
+		arr, ok := list.([]any)
+		if !ok {
+			return
+		}
+		for _, it := range arr {
+			if b, ok := it.(map[string]any); ok {
+				if t, ok := b["text"].(string); ok && t != "" {
+					parts = append(parts, t)
+				}
+			}
+		}
+	}
+	collect(m["summary"])
+	collect(m["content"])
+	return strings.Join(parts, "\n")
 }
 
 // StringifyContent flattens string or content-block input to text.
@@ -194,6 +229,14 @@ func ChatToResponses(chat map[string]any) map[string]any {
 			var text string
 			if msg != nil {
 				text, _ = msg["content"].(string)
+				if rc, ok := msg["reasoning_content"].(string); ok && rc != "" {
+					outputs = append(outputs, map[string]any{
+						"type":    "reasoning",
+						"id":      NewID("rs_"),
+						"status":  "completed",
+						"summary": []any{map[string]any{"type": "summary_text", "text": rc}},
+					})
+				}
 			}
 			if text != "" {
 				outputText.WriteString(text)

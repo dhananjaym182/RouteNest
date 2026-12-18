@@ -210,3 +210,94 @@ func TestNormalizeProtocol(t *testing.T) {
 		}
 	}
 }
+
+func TestGeminiThinkingConfig(t *testing.T) {
+	var payload map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &payload)
+		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"plan","thought":true},{"text":"done"}]},"finishReason":"STOP"}]}`))
+	}))
+	defer server.Close()
+	params := testParams()
+	params["reasoning"] = map[string]any{"effort": "medium"}
+	resp, err := Invoke(context.Background(), server.Client(), "gemini", server.URL, "secret", "", "gemini-2.5-pro", nil, params, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	gen := payload["generationConfig"].(map[string]any)
+	thinking := gen["thinkingConfig"].(map[string]any)
+	if thinking["includeThoughts"] != true || thinking["thinkingBudget"].(float64) != 8192 {
+		t.Fatalf("thinkingConfig = %v", thinking)
+	}
+	var chat map[string]any
+	_ = json.Unmarshal(raw, &chat)
+	msg := chat["choices"].([]any)[0].(map[string]any)["message"].(map[string]any)
+	if msg["reasoning_content"] != "plan" || msg["content"] != "done" {
+		t.Fatalf("message = %v", msg)
+	}
+}
+
+func TestAnthropicForwardsReasoningEffort(t *testing.T) {
+	var payload map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &payload)
+		_, _ = w.Write([]byte(`{"content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`))
+	}))
+	defer server.Close()
+	params := testParams()
+	params["reasoning_effort"] = "low"
+	resp, err := Invoke(context.Background(), server.Client(), "anthropic", server.URL, "secret", "", "claude-sonnet-4-5", nil, params, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	thinking := payload["thinking"].(map[string]any)
+	if thinking["type"] != "enabled" || thinking["budget_tokens"].(float64) != 1024 {
+		t.Fatalf("thinking = %v", thinking)
+	}
+	var chat map[string]any
+	_ = json.Unmarshal(raw, &chat)
+	msg := chat["choices"].([]any)[0].(map[string]any)["message"].(map[string]any)
+	if msg["reasoning_content"] != "hmm" {
+		t.Fatalf("reasoning_content = %v", msg["reasoning_content"])
+	}
+}
+
+func TestResponsesForwardsReasoningAndHistory(t *testing.T) {
+	var payload map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &payload)
+		_, _ = w.Write([]byte(`{"status":"completed","output":[]}`))
+	}))
+	defer server.Close()
+	params := testParams()
+	params["reasoning"] = map[string]any{"effort": "high"}
+	params["messages"] = append(params["messages"].([]any), map[string]any{
+		"role": "assistant", "content": "answer", "reasoning_content": "because",
+	})
+	resp, err := Invoke(context.Background(), server.Client(), "openai-responses", server.URL, "secret", "", "m", nil, params, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	reasoning := payload["reasoning"].(map[string]any)
+	if reasoning["effort"] != "high" {
+		t.Fatalf("reasoning = %v", reasoning)
+	}
+	found := false
+	for _, item := range payload["input"].([]any) {
+		m := item.(map[string]any)
+		if m["type"] == "reasoning" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("reasoning input item missing: %v", payload["input"])
+	}
+}

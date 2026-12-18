@@ -13,6 +13,7 @@ var PassThroughKeys = []string{
 	"temperature", "top_p", "top_k", "stop", "presence_penalty", "frequency_penalty",
 	"response_format", "user", "n", "logit_bias", "seed", "logprobs", "top_logprobs",
 	"stream_options", "metadata",
+	"reasoning_effort", "reasoning", "thinking",
 }
 
 func BuildUpstreamBody(params map[string]any, stream bool) map[string]any {
@@ -66,6 +67,10 @@ func BuildUpstreamBody(params map[string]any, stream bool) map[string]any {
 		body["reasoning_effort"] = re
 	} else if re, ok := params["ReasoningEffort"].(string); ok && re != "" {
 		body["reasoning_effort"] = re
+	} else if r, ok := params["reasoning"].(map[string]any); ok {
+		if e, ok := r["effort"].(string); ok && e != "" {
+			body["reasoning_effort"] = e
+		}
 	}
 
 	if re, _ := body["reasoning_effort"].(string); re == "none" || re == "" {
@@ -73,6 +78,9 @@ func BuildUpstreamBody(params map[string]any, stream bool) map[string]any {
 	}
 
 	for _, key := range PassThroughKeys {
+		if key == "reasoning_effort" {
+			continue // normalized above; re-copying could resurrect "none"/empty
+		}
 		if val, ok := params[key]; ok {
 			body[key] = val
 		}
