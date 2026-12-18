@@ -2,6 +2,14 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.6] - 2026-12-18
+
+### Fixed
+
+- Native thinking controls now reach the upstream on every protocol. A request's reasoning effort (`reasoning.effort` or `reasoning_effort`) is normalised once and mapped to native thinking settings for OpenAI Responses (`reasoning.effort` plus `include: ["reasoning.encrypted_content"]`), Anthropic Messages (`thinking` with an effort-scaled `budget_tokens`, including the explicit disabled state) and Gemini (`thinkingConfig` budget with `includeThoughts`). `"none"`/`"off"` disables thinking instead of being forwarded as an effort string.
+- `/v1/responses` keeps the thinking-related request fields it previously dropped: `include`, `previous_response_id` and the reasoning effort, so clients that ask for encrypted reasoning or follow-up turns get them.
+- Reasoning reaches clients on every protocol. `/v1/responses` streams reasoning as a proper reasoning output item (`response.output_item.added` / `response.reasoning_summary_text.delta` / `...done`) and returns it as a reasoning item in non-streamed responses; Responses input reasoning items are mapped back to assistant `reasoning_content` on translated calls; Gemini `thought` parts are returned as reasoning content instead of being lost.
+
 ## [0.5.5] - 2026-12-18
 
 ### Added
@@ -181,6 +189,8 @@ Notable user-facing changes are grouped by release, newest first. Beta releases 
 
 See [release notes](RELEASE_NOTES.md) for installation and verification commands and [data and upgrades](README.md#data-and-upgrades) for backup details.
 
+[0.5.6]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.5.6
+[0.5.5]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.5.5
 [0.4.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0

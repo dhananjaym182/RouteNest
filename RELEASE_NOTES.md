@@ -1,16 +1,15 @@
-# RouteNest — WorkBuddy account catalog, dialing and endpoint types
+# RouteNest — native thinking controls and reasoning on every protocol
 
-**Stable release.** This build makes WorkBuddy requests use the account's real
-CLI model catalogue and identity headers. WorkBuddy OAuth requests now send
-`X-User-Id`, `X-Enterprise-Id`, `X-Domain` and the WorkBuddy agent headers, the
-model list comes from `GET /v3/config` for that account, and provider logs name
-whether a request used OAuth or an API key. It also keeps the 0.5.4 dial fix for
-the `0.0.0.1`/NAT64 self-CNAME case and the earlier all/free/paid model-scope
-switch with automatic fallback, and it lets custom providers speak OpenAI
-Responses, Anthropic Messages or Google Gemini in addition to OpenAI Chat
-Completions. The v0.5.1 provider work carries forward.
-Headless Linux, Debian and RPM packaging carry forward. Back up existing data
-before upgrading. Desktop artifacts remain unsigned as described below.
+**Stable release.** This build makes client thinking controls reach the upstream
+provider reliably and surfaces reasoning back to clients on every supported
+protocol. Requests now normalise `reasoning.effort` (or `reasoning_effort`) and
+translate it to native thinking settings: OpenAI Responses gets
+`reasoning.effort` and encrypted-reasoning include, Anthropic Messages gets a
+`thinking` block scaled to the effort, and Google Gemini gets a
+`thinkingConfig` budget. Gemini thought parts and Responses reasoning items now
+come back to the client as reasoning content instead of being dropped. All
+v0.5.5 WorkBuddy, dialing, model-scope, endpoint-type and packaging work carries
+forward. Back up existing data before upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Documentation
 
@@ -24,62 +23,44 @@ before upgrading. Desktop artifacts remain unsigned as described below.
 
 ## Highlights
 
-- **WorkBuddy now speaks the account API.** WorkBuddy global resolves a *cli*
-  model whitelist from `/v3/config` for the bound account, so models the account
-  cannot use are no longer offered by the preset or synced as routable. Chat
-  requests send the identity the service expects (`X-User-Id`,
-  `X-Enterprise-Id`, `X-Domain`, `X-Agent-Purpose`, WorkBuddy user agent,
-  origin/referer), or explicit `X-No-*` markers for connections created before
-  the account profile was stored. A provider log line names the credential mode
-  (`mode=oauth`/`mode=api_key`) and bound connection count. After upgrading an
-  existing WorkBuddy provider, run **Select Models** (or **Sync all**), approve
-  the account catalogue, and remove the stale domestic model IDs.
-- **WorkBuddy/CodeBuddy dialing is fixed for the self-CNAME case.** Some CDN
-  answers publish only `0.0.0.1` and an unreachable NAT64 address, and the
-  `www.` host's CNAME points to itself, so the previous CNAME rescue never ran.
-  The dialer now tries `www.<host>.eo.dnse2.com`, the apex domain and the apex
-  zone alias before giving up, and logs which alias answered. Direct provider
-  egress overrides use the same dialer.
-- **Automatic fallback instead of ingress errors.** A request naming a disabled
-  model, a model outside the current scope, or a paid OpenCode model RouteNest
-  cannot proxy now resolves to the first eligible model in the fallback chain,
-  including the built-in free chain. The request log keeps the originally
-  requested model, and an error remains only when no fallback exists. Provider-
-  scoped free offerings are checked before rejecting a model.
-- **A central model scope switch.** The top bar (and the Routing page) exposes
-  All models / Free only / Paid only. It filters the client `/models` list,
-  limits which models requests may use, and keeps the legacy `onlyFree` flag in
-  sync. Paid-only excludes known-free routes while keeping custom endpoints
-  without pricing metadata usable.
-- **Provider endpoint types.** The provider editor now has an Endpoint type
-  selector: OpenAI Chat Completions (default), OpenAI Responses, Anthropic
-  Messages and Google Gemini. RouteNest translates its OpenAI-shaped requests to
-  the selected protocol, converts the answer back to OpenAI chat format, uses
-  the protocol's path and auth headers, and discovers models from native
-  Anthropic and Gemini catalogues. Translated upstream calls are non-streamed;
-  clients still receive a chat SSE stream.
-- **Combos keep going.** A paid OpenCode entry is skipped as temporarily
-  unavailable so the combo continues with its next entry.
-- **Carried forward.** Reliable upstream dialing past CDN and NAT64 sinkholes,
-  complete OAuth catalogues, definition-based account matching, the explicit
-  API-key/OAuth credential cards, searchable provider setup, one-click configure
-  from a connected account, headless Linux amd64/arm64 executables, Debian and
-  RPM packages, hardened systemd unit and `auth setup`, clean desktop archives,
-  gateway diagnostics, live routing preview, one-click Claude Code setup,
+- **Thinking controls reach the upstream provider.** `reasoning.effort` and
+  `reasoning_effort` are read from either the nested `reasoning` object or the
+  top-level key, then mapped to each protocol's native setting: OpenAI Responses
+  receives `reasoning.effort` with `include: ["reasoning.encrypted_content"]`,
+  Anthropic Messages receives a `thinking` block (`disabled` for off, 1k/4k/8k
+  `budget_tokens` for low/medium/high), and Gemini receives `thinkingConfig`
+  (`thinkingBudget` 0/1k/8k/24k, `includeThoughts` for enabled thinking).
+  `"none"`/`"off"` disables thinking rather than being forwarded as an effort.
+- **Responses requests keep their thinking fields.** `/v1/responses` no longer
+  drops `include`, `previous_response_id` and the reasoning effort, so clients
+  that request encrypted reasoning or continue a response get them forwarded.
+- **Reasoning is surfaced on every protocol.** `/v1/responses` streams a proper
+  reasoning output item (`response.output_item.added`,
+  `response.reasoning_summary_text.delta`/`done`,
+  `response.output_item.done`) and includes it in non-streamed responses;
+  reasoning items in Responses input map back to assistant
+  `reasoning_content` on translated calls; Gemini `thought` parts are returned
+  as reasoning content instead of being discarded.
+- **Carried forward.** WorkBuddy account catalogue and identity headers, the
+  self-CNAME dialing fix, all/free/paid model scope with automatic fallback,
+  provider endpoint types (Responses, Anthropic, Gemini), skipped OpenCode combo
+  entries, headless Linux amd64/arm64 executables, Debian and RPM packages,
+  hardened systemd unit and `auth setup`, clean desktop archives, gateway
+  diagnostics, live routing preview, one-click Claude Code setup,
   estimated-token context savings and the deterministic verification pipeline.
 
 ## Downloads
 
 The release tag determines the version in every filename. The examples below use
-`0.5.5`; substitute the actual tag without its leading `v`.
+`0.5.6`; substitute the actual tag without its leading `v`.
 
 ### Desktop
 
 | Platform | Artifact | Runtime requirements |
 | --- | --- | --- |
-| Windows x64 | `routenest_0.5.5_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
-| macOS Apple Silicon | `routenest_0.5.5_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
-| Linux x64 desktop | `routenest_0.5.5_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
+| Windows x64 | `routenest_0.5.6_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
+| macOS Apple Silicon | `routenest_0.5.6_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
+| Linux x64 desktop | `routenest_0.5.6_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
 
 Desktop archives contain `routenest-desktop.exe` (Windows) or
 `routenest-desktop` (macOS/Linux), plus `LICENSE` and
@@ -89,11 +70,11 @@ Desktop archives contain `routenest-desktop.exe` (Windows) or
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
-| Linux amd64 | `routenest_0.5.5_headless_linux_amd64` | Raw static executable; no extraction |
-| Linux arm64 | `routenest_0.5.5_headless_linux_arm64` | Raw static executable; no extraction |
-| Debian/Ubuntu amd64 | `routenest_0.5.5_headless_linux_amd64.deb` | Installs binary, unit and docs |
-| Debian/Ubuntu arm64 | `routenest_0.5.5_headless_linux_arm64.deb` | Same layout |
-| Fedora/RHEL x86_64 | `routenest_0.5.5_headless_linux_amd64.rpm` | Installs binary, unit and docs |
+| Linux amd64 | `routenest_0.5.6_headless_linux_amd64` | Raw static executable; no extraction |
+| Linux arm64 | `routenest_0.5.6_headless_linux_arm64` | Raw static executable; no extraction |
+| Debian/Ubuntu amd64 | `routenest_0.5.6_headless_linux_amd64.deb` | Installs binary, unit and docs |
+| Debian/Ubuntu arm64 | `routenest_0.5.6_headless_linux_arm64.deb` | Same layout |
+| Fedora/RHEL x86_64 | `routenest_0.5.6_headless_linux_amd64.rpm` | Installs binary, unit and docs |
 
 The RPM is published for x86_64 only; arm64 users can use the raw binary or `.deb`. Each headless executable has a matching `.spdx.json` SBOM. `SHA256SUMS` covers
 every archive, executable, package and SBOM. GitHub build attestations cover the
@@ -108,7 +89,7 @@ missing attestation.
 ### Headless binary
 
 ```bash
-version=0.5.5
+version=0.5.6
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -134,7 +115,7 @@ shown once.
 ### Debian/Ubuntu package
 
 ```bash
-version=0.5.5
+version=0.5.6
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -150,7 +131,7 @@ sudo systemctl restart routenest
 ### Fedora/RHEL package
 
 ```bash
-version=0.5.5
+version=0.5.6
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
