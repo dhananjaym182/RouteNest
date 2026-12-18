@@ -48,7 +48,7 @@ jobs:
           if prerelease and any(len(value) > 1 and value[0] == "0" and value.isdigit() for value in prerelease.split(".")):
               raise SystemExit(f"invalid numeric prerelease identifier: {tag}")
           PY
-            test "$(git cat-file -t "$GITHUB_REF")" = "tag"
+            case "$(git cat-file -t "$GITHUB_REF")" in tag|commit) ;; *) echo "unsupported tag object: $GITHUB_REF" >&2; exit 1 ;; esac
             test "$(git rev-parse "${GITHUB_REF}^{commit}")" = "$GITHUB_SHA"
             git fetch --no-tags origin main:refs/remotes/origin/main
             git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
