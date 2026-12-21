@@ -35,6 +35,7 @@ type CandidateAttempt struct {
 	Group           int
 	LogicalModelID  string
 	UpstreamModelID string
+	ThinkingLevels  *[]string // optional immutable offering snapshot; attempts remain comparable
 	ProviderID      domain.ProviderInstanceID
 	ProviderName    string
 	AdapterID       string
@@ -135,6 +136,8 @@ type TraceRecord struct {
 	Group           int                       `json:"group"`
 	ModelID         string                    `json:"modelId"`
 	UpstreamModelID string                    `json:"upstreamModelId"`
+	ReasoningEffort string                    `json:"reasoningEffort,omitempty"`
+	ThinkingBudget  int                       `json:"thinkingBudget,omitempty"`
 	ProviderID      domain.ProviderInstanceID `json:"providerId"`
 	ProviderName    string                    `json:"providerName,omitempty"`
 	CredentialID    domain.CredentialID       `json:"credentialId,omitempty"`

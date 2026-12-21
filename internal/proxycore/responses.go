@@ -163,6 +163,9 @@ func chatStreamToResponses(ctx context.Context, w http.ResponseWriter, upstream 
 				continue
 			}
 			obj = unwrapDataEnvelope(obj)
+			if id, _ := obj["id"].(string); !started && strings.HasPrefix(id, "resp_") {
+				s.RespID = id
+			}
 			if reqLog != nil {
 				restoreToolCallsInResponse(obj, reqLog.ToolNames)
 			}
@@ -223,6 +226,7 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	model, _ := params["model"].(string)
+	requestedModel := model
 	isStream, _ := params["stream"].(bool)
 	log.Printf("  responses: model=%s stream=%v", model, isStream)
 
@@ -238,6 +242,9 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reqLog := domain.RequestLog{StartedAt: time.Now(), Protocol: "responses", Model: model, Stream: isStream}
+	if requestedModel != model {
+		reqLog.RequestedModel = requestedModel
+	}
 
 	// Opt-in nonstream keepalive (NonstreamKeepaliveSeconds): see chatHandler.
 	if !isStream {
@@ -254,8 +261,9 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	// 清洗畸形 tool_calls（空 function.name / 孤儿 tool 结果），避免上游 400
-	if msgs, ok := chat["messages"].([]any); ok {
+	// With previous_response_id, the matching call can live upstream. Chat
+	// adapters still sanitize orphaned results when they build a stateless body.
+	if msgs, ok := chat["messages"].([]any); ok && chat["previous_response_id"] == nil {
 		chat["messages"] = openaichat.SanitizeMessages(msgs)
 	}
 	chatModel, _ := chat["model"].(string)
@@ -265,6 +273,9 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	call, err := startUnifiedDispatch(r.Context(), chat, isStream, "responses", sessionID, &reqLog)
 	if err != nil {
 		log.Printf("  responses api error: %v", err)
+		if reportContextFull(w, &reqLog, err) {
+			return
+		}
 		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)
 		status := unifiedDispatchHTTPStatus(chatModel, err)
 		errType := "api_error"

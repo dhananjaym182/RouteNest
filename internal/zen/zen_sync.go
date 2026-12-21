@@ -89,7 +89,8 @@ func SyncModels() SyncResult {
 			seen[id] = true
 			cost, signal := modelcatalog.Classify(modelcatalog.Entry{ID: id}, false, seedFree)
 			remote = append(remote, Model{
-				ID:            id,
+				ID:             id,
+				ThinkingLevels: item.ThinkingLevels, ThinkingDeclared: len(item.ThinkingLevels) > 0,
 				Provider:      "opencode",
 				Cost:          cost,
 				Status:        "active",
@@ -102,9 +103,10 @@ func SyncModels() SyncResult {
 		fillMeta := func(m Model) Model {
 			if om, ok := oldZen[m.ID]; ok {
 				// 用户手动停用的模型在重建条目时保留标记，避免同步冲掉停用状态。
-				// 能力元数据（thinking/modalities）上游不提供，同样保留旧值。
 				m.Disabled = om.Disabled
-				m.ThinkingLevels = om.ThinkingLevels
+				if len(om.ThinkingLevels) > 0 && (!om.ThinkingDeclared || len(m.ThinkingLevels) == 0) {
+					m.ThinkingLevels, m.ThinkingDeclared = om.ThinkingLevels, om.ThinkingDeclared
+				}
 				m.InputModalities = om.InputModalities
 				m.OutputModalities = om.OutputModalities
 				if om.TierSignal == "manual" {

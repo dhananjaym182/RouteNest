@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"routenest/internal/domain"
 	"routenest/internal/egress"
 	"routenest/internal/platform"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/provideradapters"
 	"routenest/internal/providerreg"
 	"routenest/internal/providerstate"
@@ -65,13 +67,18 @@ func call(p *CustomProvider, params map[string]any, stream bool, options callOpt
 	// modelKey stays the client-visible name: cooldowns, budgets and outcome
 	// statistics are keyed by it. Only the request itself carries the upstream ID.
 	upstreamModel := UpstreamModelFor(*p, modelKey)
-	if upstreamModel != modelKey {
-		sent := make(map[string]any, len(params))
-		for key, value := range params {
-			sent[key] = value
+	params = maps.Clone(params)
+	params["model"] = upstreamModel
+	reasoning.Record(params, nil)
+	if reasoning.Read(params) != "" {
+		var levels []string
+		if declared := currentProviderOffering(*p, modelKey).ThinkingLevels; declared != nil {
+			levels = *declared
 		}
-		sent["model"] = upstreamModel
-		params = sent
+		if len(levels) == 0 {
+			levels = reasoning.LevelsForProtocol(upstreamModel, Protocol(p))
+		}
+		reasoning.Apply(params, levels)
 	}
 	log.Printf("  provider upstream: name=%s model=%v upstream=%s stream=%v msgs=%d", p.Name, modelKey, upstreamModel, stream, messageCount(params))
 

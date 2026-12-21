@@ -1,15 +1,9 @@
-# RouteNest — native thinking controls and reasoning on every protocol
+# RouteNest — opt-in compaction, thinking levels and model visibility
 
-**Stable release.** This build makes client thinking controls reach the upstream
-provider reliably and surfaces reasoning back to clients on every supported
-protocol. Requests now normalise `reasoning.effort` (or `reasoning_effort`) and
-translate it to native thinking settings: OpenAI Responses gets
-`reasoning.effort` and encrypted-reasoning include, Anthropic Messages gets a
-`thinking` block scaled to the effort, and Google Gemini gets a
-`thinkingConfig` budget. Gemini thought parts and Responses reasoning items now
-come back to the client as reasoning content instead of being dropped. All
-v0.5.5 WorkBuddy, dialing, model-scope, endpoint-type and packaging work carries
-forward. Back up existing data before upgrading. Desktop artifacts remain unsigned as described below.
+**Stable release.** RouteNest preserves conversation history by default and
+shows the reasoning setting sent to the selected model. Check **Providers →
+OpenCode Zen** after upgrading: existing saved choices for automatic compaction
+remain in effect. Back up your data before upgrading. Desktop builds remain unsigned.
 
 ## Documentation
 
@@ -23,44 +17,32 @@ forward. Back up existing data before upgrading. Desktop artifacts remain unsign
 
 ## Highlights
 
-- **Thinking controls reach the upstream provider.** `reasoning.effort` and
-  `reasoning_effort` are read from either the nested `reasoning` object or the
-  top-level key, then mapped to each protocol's native setting: OpenAI Responses
-  receives `reasoning.effort` with `include: ["reasoning.encrypted_content"]`,
-  Anthropic Messages receives a `thinking` block (`disabled` for off, 1k/4k/8k
-  `budget_tokens` for low/medium/high), and Gemini receives `thinkingConfig`
-  (`thinkingBudget` 0/1k/8k/24k, `includeThoughts` for enabled thinking).
-  `"none"`/`"off"` disables thinking rather than being forwarded as an effort.
-- **Responses requests keep their thinking fields.** `/v1/responses` no longer
-  drops `include`, `previous_response_id` and the reasoning effort, so clients
-  that request encrypted reasoning or continue a response get them forwarded.
-- **Reasoning is surfaced on every protocol.** `/v1/responses` streams a proper
-  reasoning output item (`response.output_item.added`,
-  `response.reasoning_summary_text.delta`/`done`,
-  `response.output_item.done`) and includes it in non-streamed responses;
-  reasoning items in Responses input map back to assistant
-  `reasoning_content` on translated calls; Gemini `thought` parts are returned
-  as reasoning content instead of being discarded.
-- **Carried forward.** WorkBuddy account catalogue and identity headers, the
-  self-CNAME dialing fix, all/free/paid model scope with automatic fallback,
-  provider endpoint types (Responses, Anthropic, Gemini), skipped OpenCode combo
-  entries, headless Linux amd64/arm64 executables, Debian and RPM packages,
-  hardened systemd unit and `auth setup`, clean desktop archives, gateway
-  diagnostics, live routing preview, one-click Claude Code setup,
-  estimated-token context savings and the deterministic verification pipeline.
+- **History stays intact when compaction is off.** New configurations default
+  to off. This also stops truncation on retry and context-management edits that
+  clear tool results. Explicitly enabled Context Saver and client-side compaction
+  operate independently. A full context returns `context_length_exceeded`.
+- **Thinking levels follow the selected offering.** `/v1/models` advertises
+  known levels. Each attempt translates client effort to the provider's setting.
+  Request Logs show requested and sent values, budgets and upstream model IDs.
+  The provider determines how much reasoning actually runs.
+- **More reliable tool turns.** Responses keeps multipart text results and
+  parallel calls. Native Responses routes retain continuation IDs and summary
+  preferences. Streamed reasoning, text and tool calls use separate output items.
+- **Model Catalog opens first.** Provider saves and imports refresh both views.
+  Shared models appear under every enabled provider that offers them.
 
 ## Downloads
 
 The release tag determines the version in every filename. The examples below use
-`0.5.6`; substitute the actual tag without its leading `v`.
+`0.5.7`; substitute the actual tag without its leading `v`.
 
 ### Desktop
 
 | Platform | Artifact | Runtime requirements |
 | --- | --- | --- |
-| Windows x64 | `routenest_0.5.6_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
-| macOS Apple Silicon | `routenest_0.5.6_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
-| Linux x64 desktop | `routenest_0.5.6_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
+| Windows x64 | `routenest_0.5.7_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
+| macOS Apple Silicon | `routenest_0.5.7_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
+| Linux x64 desktop | `routenest_0.5.7_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
 
 Desktop archives contain `routenest-desktop.exe` (Windows) or
 `routenest-desktop` (macOS/Linux), plus `LICENSE` and
@@ -70,11 +52,11 @@ Desktop archives contain `routenest-desktop.exe` (Windows) or
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
-| Linux amd64 | `routenest_0.5.6_headless_linux_amd64` | Raw static executable; no extraction |
-| Linux arm64 | `routenest_0.5.6_headless_linux_arm64` | Raw static executable; no extraction |
-| Debian/Ubuntu amd64 | `routenest_0.5.6_headless_linux_amd64.deb` | Installs binary, unit and docs |
-| Debian/Ubuntu arm64 | `routenest_0.5.6_headless_linux_arm64.deb` | Same layout |
-| Fedora/RHEL x86_64 | `routenest_0.5.6_headless_linux_amd64.rpm` | Installs binary, unit and docs |
+| Linux amd64 | `routenest_0.5.7_headless_linux_amd64` | Raw static executable; no extraction |
+| Linux arm64 | `routenest_0.5.7_headless_linux_arm64` | Raw static executable; no extraction |
+| Debian/Ubuntu amd64 | `routenest_0.5.7_headless_linux_amd64.deb` | Installs binary, unit and docs |
+| Debian/Ubuntu arm64 | `routenest_0.5.7_headless_linux_arm64.deb` | Same layout |
+| Fedora/RHEL x86_64 | `routenest_0.5.7_headless_linux_amd64.rpm` | Installs binary, unit and docs |
 
 The RPM is published for x86_64 only; arm64 users can use the raw binary or `.deb`. Each headless executable has a matching `.spdx.json` SBOM. `SHA256SUMS` covers
 every archive, executable, package and SBOM. GitHub build attestations cover the
@@ -89,7 +71,7 @@ missing attestation.
 ### Headless binary
 
 ```bash
-version=0.5.6
+version=0.5.7
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -115,7 +97,7 @@ shown once.
 ### Debian/Ubuntu package
 
 ```bash
-version=0.5.6
+version=0.5.7
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -131,7 +113,7 @@ sudo systemctl restart routenest
 ### Fedora/RHEL package
 
 ```bash
-version=0.5.6
+version=0.5.7
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \

@@ -12,6 +12,7 @@ import (
 	"routenest/internal/egress"
 	"routenest/internal/models"
 	"routenest/internal/platform"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/providers"
 	"routenest/internal/routing"
 	"routenest/internal/zen"
@@ -321,7 +322,7 @@ func CallSingleModel(params map[string]any, entry domain.ComboEntry, stream bool
 
 // CompactionModel 取候选条目中最小的有效上下文窗口作为组合压缩预算：
 // 组合里最窄的模型决定上限，压缩后的历史对所有条目都安全。未知模型落到
-// EffectiveCompactContext 的默认封顶。
+// EffectiveCompactContext 的 200K 保守默认值。
 func CompactionModel(combo domain.ModelCombo) domain.Model {
 	var chosen domain.Model
 	best := 0
@@ -402,11 +403,12 @@ func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 		tried[key] = true
 
 		start := time.Now()
+		reasoning.Record(params, nil)
 		resp, acc, upstream, provName, err := CallSingleModel(params, entry, stream, sessionID)
 		elapsed := time.Since(start).Milliseconds()
 		// 上下文超限（400 + context-length error）：整条组合还没截断过时截断一次并
 		// 重试**当前**条目。模型不是 zen 时用零值 Model 兜底 —— FallbackTruncate /
-		// MaybeCompact 的零值默认（200k+封顶）仍会给出合理预算。
+		// MaybeCompact 的零值默认（200K）仍会给出合理预算。
 		if err != nil && routing.IsContextLengthError(err) && !truncatedForRun {
 			truncatedForRun = true
 			if out, changed := compaction.RetryTruncate(params, compaction.ModelForCompaction(reference)); changed {
@@ -419,6 +421,7 @@ func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 			// 截断后（或截断未生效）仍报上下文超限：按可重试错误继续下一个条目，
 			// 不让 400 经 Retryable 判为永久错误而中止整条组合。
 		}
+		sent := reasoning.Sent(params)
 		if err == nil {
 			params["model"] = m
 			if upstream == zen.UpstreamProvider {
@@ -431,6 +434,7 @@ func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 			}
 			trace = append(trace, domain.AttemptLog{
 				Model: m, Order: order, Upstream: upstream, Outcome: "success", DurationMs: elapsed,
+				ReasoningEffort: sent.Effort, ThinkingBudget: sent.Budget,
 				Source: strings.TrimSpace(entry.Source), Provider: strings.TrimSpace(entry.Provider),
 				ProviderName: provName,
 			})
@@ -441,6 +445,7 @@ func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 		lastErr = err
 		trace = append(trace, domain.AttemptLog{
 			Model: m, Order: order, Upstream: upstream, Status: AttemptStatus(err),
+			ReasoningEffort: sent.Effort, ThinkingBudget: sent.Budget,
 			Outcome: "failed", Reason: platform.Truncate(err.Error(), 200), DurationMs: elapsed,
 			Source: strings.TrimSpace(entry.Source), Provider: strings.TrimSpace(entry.Provider),
 			ProviderName: provName,

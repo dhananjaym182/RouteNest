@@ -39,12 +39,15 @@ func handleProviderSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer r.Body.Close()
-	var p providers.CustomProvider
+	var p struct {
+		providers.CustomProvider
+		PreviewID string `json:"previewId"`
+	}
 	if err := json.Unmarshal(body, &p); err != nil {
 		httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: "invalid_json"})
 		return
 	}
-	saved, err := providers.SaveCustomProvider(p)
+	saved, err := providers.SaveCustomProviderWithPreview(p.CustomProvider, p.PreviewID)
 	if err != nil {
 		httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: err.Error()})
 		return

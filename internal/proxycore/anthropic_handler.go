@@ -87,6 +87,7 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	} else if resolved != req.Model {
+		reqLog.RequestedModel = req.Model
 		req.Model = resolved
 		reqLog.Model = resolved
 		openAIReq["model"] = resolved
@@ -170,6 +171,9 @@ func handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	applyContextSaverBypass(r, openAIReq)
 	call, err := startUnifiedDispatch(r.Context(), openAIReq, req.Stream, "anthropic", sessionID, &reqLog)
 	if err != nil {
+		if reportContextFull(w, &reqLog, err) {
+			return
+		}
 		status, errorType := anthropicDispatchError(req.Model, err)
 		log.Printf("  anthropic api error: %v", err)
 		requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)

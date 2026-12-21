@@ -22,6 +22,7 @@ type ModelOfferingState struct {
 	Output            *int        `json:"output,omitempty"`
 	MetaLocked        *bool       `json:"metaLocked,omitempty"`
 	ThinkingLevels    *[]string   `json:"thinkingLevels,omitempty"`
+	ThinkingDeclared  bool        `json:"thinkingDeclared,omitempty"`
 	InputModalities   *[]string   `json:"inputModalities,omitempty"`
 	OutputModalities  *[]string   `json:"outputModalities,omitempty"`
 }

@@ -116,6 +116,7 @@ func UpdateCapabilities(id string, caps Capabilities) bool {
 			}
 			if caps.ThinkingLevels != nil {
 				p.Models[i].ThinkingLevels = caps.ThinkingLevels
+				p.Models[i].ThinkingDeclared = false
 			}
 			if caps.InputModalities != nil {
 				p.Models[i].InputModalities = caps.InputModalities

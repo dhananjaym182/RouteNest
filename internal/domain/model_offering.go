@@ -20,6 +20,7 @@ type ModelOffering struct {
 	Output            int                `json:"output,omitempty"`
 	MetaLocked        bool               `json:"metaLocked,omitempty"`
 	ThinkingLevels    []string           `json:"thinkingLevels,omitempty"`
+	ThinkingDeclared  bool               `json:"-"`
 	InputModalities   []string           `json:"inputModalities,omitempty"`
 	OutputModalities  []string           `json:"outputModalities,omitempty"`
 	// ProviderPolicy is the administrator's Free-only setting for the provider
@@ -78,8 +79,8 @@ type ModelCapabilityEvidence struct {
 }
 
 // CapabilityEvidence classifies existing metadata conservatively:
-//   - modality and thinking values are Manual because only an administrator can
-//     set them; upstream discovery currently does not provide them;
+//   - modalities and administrator-set thinking values are Manual. Catalog
+//     thinking levels are Declared until verified by a provider;
 //   - context/output limits are Manual when locked by an administrator,
 //     otherwise Declared (registry/seed/default metadata, not runtime proof);
 //   - access is Verified only with an explicit allowance verification signal,
@@ -118,10 +119,14 @@ func (offering ModelOffering) CapabilityEvidence() ModelCapabilityEvidence {
 			access.EvidenceAt = offering.TierDecidedAt
 		}
 	}
+	thinking := manualValues(offering.ThinkingLevels)
+	if offering.ThinkingDeclared && len(thinking.Values) > 0 {
+		thinking.Evidence = CapabilityEvidenceDeclared
+	}
 	return ModelCapabilityEvidence{
 		InputModalities:  manualValues(offering.InputModalities),
 		OutputModalities: manualValues(offering.OutputModalities),
-		ThinkingLevels:   manualValues(offering.ThinkingLevels),
+		ThinkingLevels:   thinking,
 		ContextLimit:     limit(offering.Context),
 		OutputLimit:      limit(offering.Output),
 		ToolUse:          CapabilityFact{Evidence: CapabilityEvidenceUnknown},

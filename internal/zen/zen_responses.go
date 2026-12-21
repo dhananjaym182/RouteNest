@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"routenest/internal/protocol/openaichat"
+	"routenest/internal/protocol/reasoning"
 	responsesconv "routenest/internal/protocol/responses"
 	zenupstream "routenest/internal/upstream/zen"
 )
@@ -50,6 +51,7 @@ func zenUpstreamNeedsResponses(params map[string]any) bool {
 // buildZenResponsesBody 把下游 chat 参数构造成 Responses 请求体。
 // 匿名免费层的 agent 形态要求（强制流式 + 核心工具）同样适用于该协议。
 func buildZenResponsesBody(params map[string]any) map[string]any {
+	params = zenThinkingParams(params)
 	opts := BodyOptionsProvider()
 	body := map[string]any{"stream": true}
 	body["model"] = zenUpstreamModelID(params)
@@ -123,26 +125,29 @@ func buildZenResponsesBody(params map[string]any) map[string]any {
 	var instr []string
 	input := make([]any, 0, 16)
 	if msgs, ok := params["messages"].([]any); ok {
-		for _, m := range openaichat.SanitizeMessages(msgs) {
+		if params["previous_response_id"] == nil {
+			msgs = openaichat.SanitizeMessages(msgs)
+		}
+		for _, m := range msgs {
 			mm, ok := m.(map[string]any)
 			if !ok {
 				continue
 			}
 			switch role, _ := mm["role"].(string); role {
-					case "system", "developer":
-						if s, err := responsesconv.StringifyContent(mm["content"]); err == nil && s != "" {
-							instr = append(instr, s)
-						}
-					case "tool":
-						output, err := responsesconv.StringifyContent(mm["content"])
-						if err != nil {
-							output = ""
-						}
-						input = append(input, map[string]any{
-							"type":    "function_call_output",
-							"call_id": mm["tool_call_id"],
-							"output":  output,
-						})
+			case "system", "developer":
+				if s, err := responsesconv.StringifyContent(mm["content"]); err == nil && s != "" {
+					instr = append(instr, s)
+				}
+			case "tool":
+				output, err := responsesconv.StringifyContent(mm["content"])
+				if err != nil {
+					output = ""
+				}
+				input = append(input, map[string]any{
+					"type":    "function_call_output",
+					"call_id": mm["tool_call_id"],
+					"output":  output,
+				})
 			case "assistant":
 				if tcs, ok := mm["tool_calls"].([]any); ok {
 					for _, tc := range tcs {
@@ -195,6 +200,8 @@ func buildZenResponsesBody(params map[string]any) map[string]any {
 	}
 	body["instructions"] = instrText
 	body["input"] = input
+	reasoning.Responses(body, params)
+	reasoning.Record(params, body)
 	// 定稿前清洗 tools（扁平形态）：null 可选字段会被上游网关硬拒 400
 	openaichat.SanitizeTools(body)
 	return body

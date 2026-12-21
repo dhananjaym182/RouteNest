@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -55,6 +56,30 @@ func TestPublishPersistsToDataDir(t *testing.T) {
 	}
 	if len(data) == 0 {
 		t.Fatal("published config file is empty")
+	}
+}
+
+func TestPublishCheckedDoesNotPublishWhenPersistenceFails(t *testing.T) {
+	t.Setenv("ROUTENEST_DATA_DIR", t.TempDir())
+	resetLive(t)
+	oldSave := saveLiveProxy
+	t.Cleanup(func() { saveLiveProxy = oldSave })
+
+	initial := DefaultProxy()
+	if err := PublishChecked(initial); err != nil {
+		t.Fatalf("publish initial config: %v", err)
+	}
+	before := Live()
+	saveErr := errors.New("disk full")
+	saveLiveProxy = func(string, *Proxy) error { return saveErr }
+
+	next := before.Clone()
+	next.ContextSaver.Enabled = true
+	if err := PublishChecked(next); !errors.Is(err, saveErr) {
+		t.Fatalf("PublishChecked error = %v, want %v", err, saveErr)
+	}
+	if got := Live(); got.ContextSaver.Enabled != before.ContextSaver.Enabled {
+		t.Fatalf("failed save published context-saver change: before=%v after=%v", before.ContextSaver.Enabled, got.ContextSaver.Enabled)
 	}
 }
 

@@ -21,6 +21,8 @@ const (
 type AttemptLog struct {
 	Model           string `json:"model"`
 	UpstreamModelID string `json:"upstreamModelId,omitempty"`
+	ReasoningEffort string `json:"reasoningEffort,omitempty"`
+	ThinkingBudget  int    `json:"thinkingBudget,omitempty"`
 	Order           int    `json:"order,omitempty"`
 	Group           int    `json:"group"`
 	Upstream        string `json:"upstream,omitempty"`
@@ -79,13 +81,18 @@ type RequestLog struct {
 	Error           string          `json:"error,omitempty"`
 	SemanticOutcome SemanticOutcome `json:"semanticOutcome,omitempty"`
 	// Combo attribution fields.
-	RequestedModel    string                `json:"requestedModel,omitempty"`
-	ComboID           string                `json:"comboId,omitempty"`
-	ComboName         string                `json:"comboName,omitempty"`
-	FallbackUsed      bool                  `json:"fallbackUsed,omitempty"`
-	FallbackCount     int                   `json:"fallbackCount,omitempty"`
-	Attempts          []AttemptLog          `json:"attempts,omitempty"`
-	PlannerExclusions []PlannerExclusionLog `json:"plannerExclusions,omitempty"`
+	RequestedModel           string                `json:"requestedModel,omitempty"`
+	UpstreamModelID          string                `json:"upstreamModelId,omitempty"`
+	RequestedReasoningEffort string                `json:"requestedReasoningEffort,omitempty"`
+	RequestedThinkingBudget  int                   `json:"requestedThinkingBudget,omitempty"`
+	ReasoningEffort          string                `json:"reasoningEffort,omitempty"`
+	ThinkingBudget           int                   `json:"thinkingBudget,omitempty"`
+	ComboID                  string                `json:"comboId,omitempty"`
+	ComboName                string                `json:"comboName,omitempty"`
+	FallbackUsed             bool                  `json:"fallbackUsed,omitempty"`
+	FallbackCount            int                   `json:"fallbackCount,omitempty"`
+	Attempts                 []AttemptLog          `json:"attempts,omitempty"`
+	PlannerExclusions        []PlannerExclusionLog `json:"plannerExclusions,omitempty"`
 	// ToolNames maps shortened Cline tool names back to originals. It is
 	// intentionally excluded from JSON, matching the former unexported field.
 	ToolNames map[string]string `json:"-"`

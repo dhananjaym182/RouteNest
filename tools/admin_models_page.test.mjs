@@ -94,6 +94,30 @@ function createUI({
 }
 
 // ---------- grouping by source membership ----------
+test('a new provider sharing an existing logical model appears on the first catalog load', () => {
+  const ui = createUI({ models: [{ id: 'shared', source: 'remote', cost: 'free' }], offerings: [
+    { providerId: 'acme', modelId: 'shared', qualifiedId: 'ac/shared', providerName: 'Acme', access: 'paid' },
+    { providerId: 'beta', modelId: 'shared', qualifiedId: 'b/shared', providerName: 'Beta', access: 'free' },
+    { providerId: 'off', modelId: 'shared', qualifiedId: 'off/shared', providerName: 'Switched off' },
+  ] });
+  ui.openAll();
+  ui.run('renderModelList()');
+  assert.deepEqual(ui.groups().map(g => g.key).sort(), ['src:cline', 'src:prov:Acme', 'src:prov:Beta']);
+  ui.run("_modelFilters.provider = 'src:prov:Acme'; renderModelList()");
+  assert.deepEqual(ui.groups().map(g => g.rows), [['shared']]);
+});
+
+test('regular Models navigation opens the catalog, including after viewing availability', () => {
+  const ui = createUI({ store: { cline_admin_subtab_modelviews: 'offerings' } });
+  const item = { style: {}, classList: { remove() {}, add() {} } };
+  ui.elements.set('tab-models', item);
+  Object.assign(ui.context, { refreshSaveBar() {}, setActiveTab() {}, document: { querySelectorAll: () => [], querySelector: () => null } });
+  ui.run(asset('js/02_nav.js'));
+  ui.context.switchPageSubTab = (...args) => ui.subtabs.push(args);
+  ui.run("applyTab('models'); showModelOfferings('shared'); applyTab('models')");
+  assert.deepEqual(ui.subtabs.map(a => a[1]), ['catalog', 'offerings', 'catalog']);
+});
+
 test('a model offered by several sources is listed under every one of them', () => {
   const ui = createUI();
   assert.deepEqual(JSON.parse(ui.run('JSON.stringify(modelSourceKeys(mergeModelsById(_cachedModels).find(m => m.id === "shared")))')).sort(), ['src:cline', 'src:prov:Acme']);

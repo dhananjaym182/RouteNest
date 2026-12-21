@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"routenest/internal/domain"
 	"routenest/internal/platform"
 	"routenest/internal/protocol/openaichat"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/provideradapters"
 	"routenest/internal/providerstate"
 	zenupstream "routenest/internal/upstream/zen"
@@ -93,8 +95,20 @@ func ensureAnonymousTools(body map[string]any) {
 	zenupstream.EnsureAnonymousTools(body)
 }
 
+func zenThinkingParams(params map[string]any) map[string]any {
+	if reasoning.Read(params) == "" {
+		return params
+	}
+	p := maps.Clone(params)
+	id := zenUpstreamModelID(p)
+	m, _ := ResolveInfo(id)
+	reasoning.Apply(p, reasoning.EffectiveLevels(id, m.ThinkingLevels))
+	return p
+}
+
 // buildZenBody constructs a zen chat request body.
 func buildZenBody(params map[string]any, stream bool, anonymous bool) map[string]any {
+	params = zenThinkingParams(params)
 	opts := BodyOptionsProvider()
 	return zenupstream.BuildChatBody(params, stream, anonymous, zenupstream.BodyOptions{
 		PassThroughKeys: opts.PassThroughKeys,

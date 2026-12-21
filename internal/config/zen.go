@@ -62,7 +62,7 @@ func DefaultZen(baseURL string) *Zen {
 		FailoverCount:   3,
 		FailoverMinutes: 5,
 		Compaction: ZenCompact{
-			Auto:       true,
+			Auto:       false, // History changes require an explicit opt-in, including on older configurations.
 			Buffer:     20000,
 			KeepTokens: 8000,
 			MaxSummary: 4096,

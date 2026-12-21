@@ -96,7 +96,7 @@ func cmSetZenCompact(t *testing.T) {
 	}
 	zen.Config.Key = "test-key"
 	zen.Config.Enabled = true
-	zen.Config.Compaction = zen.CompactConfig{KeepTokens: 1, MaxSummary: 64, Buffer: 1}
+	zen.Config.Compaction = zen.CompactConfig{Auto: true, KeepTokens: 1, MaxSummary: 64, Buffer: 1}
 	zen.ConfigMu.Unlock()
 	t.Cleanup(func() {
 		zen.ConfigMu.Lock()
@@ -268,6 +268,7 @@ func TestContextManagementCompactionUpstreamIsOpenAIShaped(t *testing.T) {
 func TestContextManagementClearToolUses(t *testing.T) {
 	baseURL := protocolTestServer(t)
 	cmInstallPool(t)
+	cmSetZenCompact(t)
 	restore := cmMockUpstream(t, `{"id":"x","object":"chat.completion","model":"free","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":1}}`, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 	defer restore()
 

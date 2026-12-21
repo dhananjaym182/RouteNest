@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"routenest/internal/protocol/reasoning"
 )
 
 var ErrImageNotSupported = errors.New("images are not supported in Responses API input; use OpenAI chat/completions with image_url content blocks for multimodal inputs")
@@ -30,12 +32,11 @@ func ToChat(body map[string]any) (map[string]any, error) {
 			out[k] = v
 		}
 	}
-	if re, ok := body["reasoning_effort"].(string); ok && re != "" {
-		out["reasoning_effort"] = re
-	} else if r, ok := body["reasoning"].(map[string]any); ok {
-		if e, ok := r["effort"].(string); ok && e != "" {
-			out["reasoning_effort"] = e
-		}
+	if r, ok := body["reasoning"].(map[string]any); ok {
+		out["reasoning"] = r
+	}
+	if e := reasoning.Read(body); e != "" {
+		out["reasoning_effort"] = e
 	}
 	msgs, err := InputToMessages(body["input"])
 	if err != nil {
@@ -68,7 +69,11 @@ func InputToMessages(input any) ([]any, error) {
 			if !ok {
 				continue
 			}
-			switch m["type"] {
+			kind, _ := m["type"].(string)
+			if kind == "" && m["role"] != nil {
+				kind = "message" // Responses also accepts the shorthand {role, content} form.
+			}
+			switch kind {
 			case "message":
 				role, _ := m["role"].(string)
 				if role == "" {
@@ -99,14 +104,24 @@ func InputToMessages(input any) ([]any, error) {
 						args = string(b)
 					}
 				}
-				msgs = append(msgs, map[string]any{
-					"role":    "assistant",
-					"content": "",
-					"tool_calls": []any{map[string]any{
-						"id":       callID,
-						"type":     "function",
-						"function": map[string]any{"name": name, "arguments": args},
-					}},
+				// Parallel calls are separate Responses items but share a single
+				// assistant turn in Chat. Keep their summary on that turn.
+				var assistant map[string]any
+				if len(msgs) > 0 {
+					assistant, _ = msgs[len(msgs)-1].(map[string]any)
+				}
+				if assistant["role"] != "assistant" {
+					assistant = map[string]any{"role": "assistant", "content": ""}
+					msgs = append(msgs, assistant)
+				}
+				if pendingReasoning != "" {
+					previous, _ := assistant["reasoning_content"].(string)
+					assistant["reasoning_content"] = previous + pendingReasoning
+					pendingReasoning = ""
+				}
+				calls, _ := assistant["tool_calls"].([]any)
+				assistant["tool_calls"] = append(calls, map[string]any{
+					"id": callID, "type": "function", "function": map[string]any{"name": name, "arguments": args},
 				})
 			case "function_call_output":
 				callID, _ := m["call_id"].(string)
@@ -117,6 +132,12 @@ func InputToMessages(input any) ([]any, error) {
 				switch o := m["output"].(type) {
 				case string:
 					output = o
+				case []any:
+					var err error
+					output, err = StringifyContent(o)
+					if err != nil {
+						return nil, err
+					}
 				case map[string]any:
 					if b, err := json.Marshal(o); err == nil {
 						output = string(b)
@@ -166,8 +187,11 @@ func StringifyContent(content any) (string, error) {
 				if t, ok := b["text"].(string); ok {
 					parts = append(parts, t)
 				}
-				if typ, ok := b["type"].(string); ok && typ == "image_url" {
+				if typ, ok := b["type"].(string); ok && (typ == "image_url" || typ == "input_image") {
 					return "", ErrImageNotSupported
+				}
+				if b["type"] == "input_file" {
+					return "", errors.New("file input is not supported in Responses API translation")
 				}
 			}
 		}
@@ -214,6 +238,9 @@ func ChatToResponses(chat map[string]any) map[string]any {
 		"model":       chat["model"],
 		"output":      []any{},
 		"output_text": "",
+	}
+	if id, _ := chat["id"].(string); strings.HasPrefix(id, "resp_") {
+		resp["id"] = id
 	}
 	var outputs []any
 	var outputText strings.Builder

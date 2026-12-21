@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"routenest/internal/domain"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/provideradapters"
 )
 
@@ -183,7 +184,12 @@ func traceReason(err error, body []byte) string {
 }
 
 func (x *Execution) appendTrace(attempt CandidateAttempt, outcome AttemptOutcome, result string, retryable bool) {
+	var sent reasoning.Setting
+	if outcome.InvocationID != "" {
+		sent = reasoning.Sent(x.request.Params)
+	}
 	x.trace = append(x.trace, TraceRecord{
+		ReasoningEffort: sent.Effort, ThinkingBudget: sent.Budget,
 		Order: attempt.Order, Group: attempt.Group,
 		ModelID: attempt.LogicalModelID, UpstreamModelID: attempt.UpstreamModelID,
 		ProviderID: attempt.ProviderID, ProviderName: attempt.ProviderName,
@@ -266,6 +272,7 @@ func waitRetry(ctx context.Context, delay time.Duration) error {
 }
 
 func (x *Execution) attempt(ctx context.Context, attempt CandidateAttempt) (Result, FailureClass, error) {
+	reasoning.Record(x.request.Params, nil)
 	bundle, ok := x.executor.Registry.Get(attempt.AdapterID)
 	if !ok {
 		return Result{}, FailureDeterministic, fmt.Errorf("provider %q references unavailable adapter %q", attempt.ProviderID, attempt.AdapterID)

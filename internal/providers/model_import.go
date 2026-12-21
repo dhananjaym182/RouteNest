@@ -67,6 +67,7 @@ func newImportBatchID() string {
 // buildImportBatch 对条目分类并对比当前池，产出仅内存的待批准批次。
 func buildImportBatch(p CustomProvider, entries []upstreamModelEntry) *importBatch {
 	batch := &importBatch{ID: newImportBatchID(), ProviderID: p.ID, ProviderName: p.Name, CreatedAt: time.Now()}
+	batch.SourceBaseURL, batch.SourceProtocol = p.BaseURL, Protocol(&p)
 	existing := make(map[string]modelcatalog.Existing)
 	for modelID, state := range providerOfferingStates(p, models.Snapshot()) {
 		known := modelcatalog.Existing{Source: models.SourceProvider, TierSignal: state.TierSignal, Cost: state.Cost}
@@ -116,6 +117,7 @@ type ImportSource struct {
 	ID            string
 	Name          string
 	BaseURL       string
+	APIProtocol   *string
 	APIKey        string
 	Headers       map[string]string
 	Free          bool
@@ -156,6 +158,13 @@ func PreviewImport(src ImportSource) (*importBatch, error) {
 	Mu.Unlock()
 	if prov == nil {
 		return nil, ErrProviderNotFound
+	}
+	if src.APIProtocol != nil {
+		protocol, ok := NormalizeAPIProtocol(*src.APIProtocol)
+		if !ok {
+			return nil, &DiscoveryError{Message: "unsupported API protocol"}
+		}
+		prov.APIProtocol = protocol
 	}
 	if err := validateProviderConnections(prov); err != nil {
 		return nil, &DiscoveryError{Message: err.Error()}
@@ -245,7 +254,7 @@ func ApplyImport(batchID string, approve []string) (ImportApplyResult, error) {
 		if !ok || (it.Action != "add" && it.Action != "tier_change") {
 			continue
 		}
-		decisions = append(decisions, offeringDecision{ID: id, Cost: it.Tier, Signal: it.Signal})
+		decisions = append(decisions, offeringDecision{ID: id, Cost: it.Tier, Signal: it.Signal, ThinkingLevels: it.ThinkingLevels})
 	}
 	sort.Slice(decisions, func(i, j int) bool { return decisions[i].ID < decisions[j].ID })
 	now := time.Now().Unix()

@@ -41,26 +41,8 @@ function modelProviderNameButton(offering) {
 }
 
 // ===== 分组：一级 = 真实来源（Cline / Zen / Provider / 自定义），列表只按这一级渲染 =====
-// mergedSourceKey：合并行的主来源，优先级 自定义 > Provider > zen > Cline
-function mergedSourceKey(m) {
-  if (m._customAny) return 'custom';
-  if (m._sources.indexOf('provider') !== -1) return 'provider';
-  if (m._sources.indexOf('zen') !== -1) return 'zen';
-  return 'remote';
-}
-
-// 一级分组 key：src:cline / src:zen / src:prov:<name> / src:custom / src:other
-function sourceGroupKey(m) {
-  const src = mergedSourceKey(m);
-  if (src === 'provider') return 'src:prov:' + ((m._provNames && m._provNames[0]) || m.provider || 'Provider');
-  if (src === 'zen') return 'src:zen';
-  if (src === 'custom') return 'src:custom';
-  if (src === 'remote') return 'src:cline';
-  return 'src:other';
-}
-
 // 模型所属的全部一级来源：一个模型可同时来自 Cline / Zen / 多个 Provider / 自定义。
-// 筛选、分组计数与「全部启用/停用」都按这个集合，主来源 sourceGroupKey 只是其中之一。
+// 筛选、分组计数与「全部启用/停用」都按这个集合。
 function modelSourceKeys(m) {
   const keys = [];
   if (m._sources.indexOf('custom') !== -1 || m._customAny) keys.push('src:custom');
@@ -94,14 +76,6 @@ function vendorKey(m) {
   const idx = (m.id || '').indexOf('/');
   if (idx > 0) return m.id.slice(0, idx);
   return m.provider || '__other';
-}
-
-function vendorLabel(key) { return key === '__other' ? t('其他') : key; }
-
-function vendorSortKey(a, b) {
-  if (a === '__other') return 1;
-  if (b === '__other') return -1;
-  return a.localeCompare(b);
 }
 
 function modelSource(m) {
@@ -152,6 +126,23 @@ function mergeModelsById(models) {
     if (!prev.provider && m.provider) prev.provider = m.provider;
     if ((m.context || 0) > prev.context) prev.context = m.context || 0;
     if ((m.output || 0) > prev.output) prev.output = m.output || 0;
+  }
+  // The logical catalog stores one owner when IDs overlap. Join enabled
+  // offerings by instance so a new source appears even for an existing ID.
+  const data = typeof _globalData !== 'undefined' && _globalData;
+  if (data) {
+    const instances = new Map((data.instances || []).map(p => [p.id, p]));
+    for (const o of data.offerings || []) {
+      const row = map.get(o.modelId), provider = instances.get(o.providerId);
+      if (!row || !provider || !provider.enabled || provider.runtimeBuiltin || o.providerId === 'cline' || o.providerId === 'opencode') continue;
+      const name = provider.name || o.providerName || o.providerId;
+      if (!row._sources.includes('provider')) row._sources.push('provider');
+      if (!row._provNames.includes(name)) row._provNames.push(name);
+      const cost = o.access === 'free' ? 'free' : o.access === 'paid' ? 'pass' : '';
+      if (cost && !row._costs.includes(cost)) row._costs.push(cost);
+      row._delistedAll = row._delistedAll && !!o.delisted;
+      row._delistedAny = row._delistedAny || !!o.delisted;
+    }
   }
   return Array.from(map.values());
 }
@@ -277,6 +268,10 @@ function renderModelRow(m, scope) {
   const argument = value => escAttr(JSON.stringify(value));
   const names = scope ? (m._providerModelNames || []).filter(o => scope.has(o.providerId)) : (m._providerModelNames || []);
   let tags = '';
+  const levels = names.length === 1 && names[0].thinkingLevels;
+  if (Array.isArray(levels) && levels.length) {
+    tags += '<span class="model-source-badge">' + esc(t('推理等级') + ': ' + levels.join(' · ')) + '</span>';
+  }
   const hasFree = m._costs.indexOf('free') !== -1;
   const hasPass = m._costs.indexOf('pass') !== -1;
   if (hasFree && hasPass) {

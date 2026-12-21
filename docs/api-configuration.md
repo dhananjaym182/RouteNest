@@ -46,7 +46,11 @@ zero-cost guarantee.
 
 ## Approve models
 
-Open **Models & Offerings**:
+Open **Models & Offerings**. Normal navigation opens **Model Catalog**. A shortcut
+to a specific provider or model can open **Provider availability** directly.
+After saving an enabled provider, each of its declared models appears under its
+provider group, including IDs shared with another provider. A login alone does
+not create a provider instance.
 
 1. Run or review model discovery. New entries wait in a batch for approval.
 2. Enable the models you trust and set a default model.
@@ -71,7 +75,15 @@ Open **Routing Policy** and **Routing Combos**:
 A pinned model fails with an error instead of silently switching provider. This is
 intentional: a pin is a routing constraint.
 
-Context savings are opt-in and live under **Runtime Tuning → Context Savings** in
+**Automatic context compaction** is a global setting under **Providers → OpenCode
+Zen**. New installations and configurations without `compaction.auto` leave it off.
+Upgrades preserve an existing `true` or `false`. With it off, RouteNest skips
+automatic summaries, truncation on retry and client-requested history edits.
+If a provider reports a full context and routing cannot serve the request, the
+client receives HTTP 400 with `error.code: "context_length_exceeded"`. A client
+can still compact its own history before it calls RouteNest.
+
+Context savings are independently opt-in and live under **Runtime Tuning → Context Savings** in
 the routing workspace. The exact labels and the bypass header are documented in
 [README.md § Context savings](../README.md#context-savings).
 
@@ -121,11 +133,41 @@ export ANTHROPIC_AUTH_TOKEN="$ROUTENEST_KEY"
 
 Anthropic clients use the gateway root as the base URL; OpenAI clients use `/v1`.
 
+### Request a thinking level
+
+Inspect `GET /v1/models` (also `/models`). When known, `thinking_levels` and
+`supported_reasoning_efforts` list selectable modes, `supported_reasoning_levels`
+contains effort objects, and `reasoning` is true. Shared IDs and combos list
+common modes. Use a provider-qualified ID to see one offering's choices. Some
+clients require their own variant configuration to display these fields.
+
+| Endpoint | Example request fields |
+| --- | --- |
+| `/v1/chat/completions` | `"reasoning_effort": "high"` |
+| `/v1/responses` | `"reasoning": {"effort": "xhigh", "summary": "auto"}` |
+| `/v1/messages` | `"thinking": {"type": "adaptive"}, "output_config": {"effort": "max"}` |
+
+Exact declared levels win. `normal` can map to `medium`, and `ultra` can map to
+`max`, `xhigh` or `high` depending on the offering. Unsupported efforts without a
+mapping are omitted. `none` and `off` request disabled thinking where supported;
+some models always reason. Each fallback starts with the original request.
+Older Claude models use token budgets below `max_tokens` (at least 1024 tokens);
+newer models can use adaptive thinking. Gemini uses a model-specific level or
+budget. On a stateless Chat route, send the full assistant call and matching
+tool result. `previous_response_id` requires a native Responses upstream with
+access to that response. Keep the provider and account stable across turns.
+
 ## Check the result
 
 Open **Request Logs** and inspect the attempt: upstream, latency, tokens, outcome,
 fallbacks and any context-savings receipt. **Usage & Quotas** shows limits and
 cooldowns; **Provider Health** shows availability.
+
+For example, `ultra → xhigh` means the client selected `ultra` and the gateway
+sent `xhigh`. The detail view includes the upstream model ID and any translated
+token budget. `Not sent` means there was no corresponding outbound control.
+These fields describe the request; only the upstream controls the computation.
+The new fields contain settings only and do not store generated reasoning text.
 
 ## Common problems
 

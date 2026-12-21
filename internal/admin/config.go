@@ -11,6 +11,7 @@ import (
 	"routenest/internal/adminapi"
 	"routenest/internal/adminauth"
 	"routenest/internal/buildinfo"
+	"routenest/internal/config"
 	"routenest/internal/i18n"
 	"routenest/internal/proxycore"
 )
@@ -22,8 +23,9 @@ var adminConfig = &adminapi.Config{
 	SetProxy: func(cfg *ProxyConfig) {
 		SetProxyConfig(cfg)
 	},
-	Models:       routing.AllModels,
-	DefaultModel: routing.DefaultModel,
+	SetProxyChecked: config.PublishChecked,
+	Models:          routing.AllModels,
+	DefaultModel:    routing.DefaultModel,
 	SetDefaultModel: func(model string) {
 		p := accounts.LoadPool()
 		accounts.PoolMu.Lock()

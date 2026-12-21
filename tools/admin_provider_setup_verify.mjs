@@ -496,7 +496,7 @@ try {
       }
       await page.evaluate(() => { hideConnectionImport(); discardProviderForm(); hideProviderEditor(); applyTab('models'); });
       step = label + ': Models subviews and typography';
-      await page.locator('#modelCatalogTab').click();
+      check(await page.locator('#modelCatalogTab').getAttribute('aria-selected') === 'true', 'Models initially opens the catalog');
       check(await page.locator('#modelCatalogView').isVisible() && !await page.locator('#modelOfferingsView').isVisible(), 'Models catalog has its own visible subview');
       check(await page.locator('#modelCatalogTab').getAttribute('aria-selected') === 'true', 'catalog tab selected accessibly');
       await interTypography(page, '#tab-models .large-title, #modelsList');
@@ -504,6 +504,8 @@ try {
       check(await page.locator('#modelOfferingsView').isVisible() && !await page.locator('#modelCatalogView').isVisible(), 'Models offerings has its own visible subview');
       check(await page.locator('#modelOfferingsTab').getAttribute('aria-selected') === 'true', 'offerings tab selected accessibly');
       await interTypography(page, '#modelOfferingsView');
+      await page.evaluate(() => { applyTab('providers'); applyTab('models'); });
+      check(await page.locator('#modelCatalogView').isVisible() && !await page.locator('#modelOfferingsView').isVisible(), 'returning to Models opens the catalog after an availability visit');
       await duplicateIDs(page);
       check(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth) <= innerWidth + 1), 'new workflows have no page overflow');
       if (theme === 'light' && width === 1440) {

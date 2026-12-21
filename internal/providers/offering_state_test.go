@@ -9,11 +9,56 @@ import (
 
 	"routenest/internal/accounts"
 	"routenest/internal/domain"
+	"routenest/internal/modelcatalog"
 	"routenest/internal/models"
 	"routenest/internal/store/syncstate"
 )
 
 const offeringStateSharedModel = "shared/model"
+
+func TestDraftProviderCarriesPreviewLevelsOnFirstSave(t *testing.T) {
+	alpha, _ := sharedOfferingStateProviders()
+	alpha.ID = ""
+	installModelPrefixTest(t, nil)
+	entries, err := modelcatalog.ParseModels([]byte(`{"data":[{"id":"shared/model","thinking_levels":["normal","ultra"]},{"id":"not-selected","thinking_levels":["low"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch := buildImportBatch(*alpha, entries)
+	saved, err := SaveCustomProviderWithPreview(*alpha, batch.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := offeringForStateTest(t, saved.ID)
+	if !reflect.DeepEqual(got.ThinkingLevels, []string{"normal", "ultra"}) || !got.ThinkingDeclared || len(saved.ModelIDs) != 1 {
+		t.Fatalf("preview metadata=%+v declared IDs=%v", got, saved.ModelIDs)
+	}
+}
+
+func TestImportDiscoversThinkingForOneOffering(t *testing.T) {
+	alpha, beta := sharedOfferingStateProviders()
+	alpha.ModelIDs = nil
+	installOfferingStateTest(t, nil, alpha, beta)
+	SyncModels()
+	entries, err := modelcatalog.ParseModels([]byte(`{"data":[{"id":"shared/model","supported_reasoning_efforts":["Low"," normal ","high","xhigh","max","ultra","Low", "invalid text"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch := buildImportBatch(*alpha, entries)
+	if _, err := ApplyImport(batch.ID, []string{offeringStateSharedModel}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"low", "normal", "high", "xhigh", "max", "ultra"}
+	for i := 0; i < 2; i++ {
+		if got := offeringForStateTest(t, alpha.ID).ThinkingLevels; !reflect.DeepEqual(got, want) {
+			t.Fatalf("imported levels = %v", got)
+		}
+		if got := offeringForStateTest(t, beta.ID).ThinkingLevels; len(got) != 0 {
+			t.Fatalf("sibling inherited %v", got)
+		}
+		restartOfferingStateTest(t)
+	}
+}
 
 func installOfferingStateTest(t *testing.T, records []domain.Model, provs ...*CustomProvider) {
 	t.Helper()
@@ -79,6 +124,23 @@ func offeringForStateTest(t *testing.T, providerID string) domain.ModelOffering 
 	}
 	t.Fatalf("shared model offering missing for provider %q: %+v", providerID, offerings)
 	return domain.ModelOffering{}
+}
+
+func TestLockedLegacyMetadataOverridesStaleProviderOffering(t *testing.T) {
+	alpha, _ := sharedOfferingStateProviders()
+	installOfferingStateTest(t, []domain.Model{{
+		ID: offeringStateSharedModel, Provider: alpha.Name, Source: models.SourceProvider,
+		Cost: models.CostPass, TierSignal: tierSignalPricingPaid, Status: "active",
+	}}, alpha)
+	SyncModels()
+
+	if !models.UpdateContext(offeringStateSharedModel, 32768, 4096) {
+		t.Fatal("model metadata update did not find the legacy provider model")
+	}
+	got := offeringForStateTest(t, alpha.ID)
+	if got.Context != 32768 || got.Output != 4096 || !got.MetaLocked {
+		t.Fatalf("locked legacy metadata hidden by stale offering state: %+v", got)
+	}
 }
 
 func TestProviderOfferingStateCostIsolation(t *testing.T) {

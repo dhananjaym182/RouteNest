@@ -30,6 +30,7 @@ func configBodyErrorStatus(err error) int {
 type Config struct {
 	Proxy              func() *configpkg.Proxy
 	SetProxy           func(*configpkg.Proxy)
+	SetProxyChecked    func(*configpkg.Proxy) error
 	Models             func() []domain.Model
 	DefaultModel       func() string
 	SetDefaultModel    func(string)
@@ -402,8 +403,16 @@ func (h *Config) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if changed && h.SetProxy != nil {
-		h.SetProxy(cfg)
+	if changed {
+		if h.SetProxyChecked != nil {
+			if err := h.SetProxyChecked(cfg); err != nil {
+				h.logf("admin: proxy config persistence failed: %v", err)
+				httpx.WriteAPI(w, http.StatusInternalServerError, httpx.Response{Error: h.msg(r, "proxy_config_update_failed")})
+				return
+			}
+		} else if h.SetProxy != nil {
+			h.SetProxy(cfg)
+		}
 	}
 	host := ""
 	if h.ListenHost != nil {

@@ -18,6 +18,10 @@ func TestIsContextLengthError(t *testing.T) {
 		{errors.New("prompt exceeds the context window"), true},
 		{errors.New("request has too many tokens"), true},
 		{errors.New("input exceeds token limit"), true},
+		{errors.New(`upstream p returned status 400: {"code":"context_length_exceeded"}`), true},
+		{errors.New("API 400: prompt is too long: 301000 tokens"), true},
+		{errors.New("API 429: token limit per minute exceeded"), false},
+		{errors.New("upstream p returned status 429: too many tokens per minute"), false},
 		{errors.New("API 500: internal error"), false},
 		{errors.New("invalid api key"), false},
 	}

@@ -15,9 +15,10 @@ import (
 var ErrAmbiguousModelOffering = errors.New("providerId is required when multiple providers offer this model")
 
 type offeringDecision struct {
-	ID     string
-	Cost   string
-	Signal string
+	ThinkingLevels []string
+	ID             string
+	Cost           string
+	Signal         string
 }
 
 func boolValue(value bool) *bool { return &value }
@@ -122,6 +123,7 @@ func seedProviderOffering(provider CustomProvider, modelID string, legacy domain
 		state.MetaLocked = boolValue(legacy.MetaLocked)
 		if legacy.ThinkingLevels != nil {
 			state.ThinkingLevels = stringsValue(legacy.ThinkingLevels)
+			state.ThinkingDeclared = legacy.ThinkingDeclared
 		}
 		if legacy.InputModalities != nil {
 			state.InputModalities = stringsValue(legacy.InputModalities)
@@ -199,6 +201,7 @@ func mergeProviderOfferingState(base, overlay domain.ModelOfferingState) domain.
 	}
 	if overlay.ThinkingLevels != nil {
 		base.ThinkingLevels = overlay.ThinkingLevels
+		base.ThinkingDeclared = overlay.ThinkingDeclared
 	}
 	if overlay.InputModalities != nil {
 		base.InputModalities = overlay.InputModalities
@@ -222,6 +225,19 @@ func stateForModel(provider CustomProvider, modelID string, persisted map[string
 	base := seedProviderOffering(provider, modelID, model, hasLegacy, allowLegacy)
 	if state, ok := persisted[modelID]; ok && state.Valid() {
 		base = mergeProviderOfferingState(base, state)
+	}
+	if hasLegacy && providerOwnsLegacyModel(provider, model, allowLegacy) && model.ThinkingLevels != nil && !model.ThinkingDeclared {
+		base.ThinkingLevels = stringsValue(model.ThinkingLevels)
+		base.ThinkingDeclared = false
+	}
+	// Administrator metadata edits (UpdateContext) are persisted on the
+	// compatibility model row with MetaLocked=true. Offering overlays seeded
+	// before that edit can still carry context=0/false, which would otherwise
+	// hide the configured window from routing and compaction.
+	if hasLegacy && allowLegacy && providerOwnsLegacyModel(provider, model, allowLegacy) && model.MetaLocked {
+		base.Context = intValue(model.Context)
+		base.Output = intValue(model.Output)
+		base.MetaLocked = boolValue(true)
 	}
 	// ModelMap is the single source of truth for the upstream ID. A persisted
 	// value can only be stale (written before the mapping changed).
@@ -377,6 +393,7 @@ func applyProviderOfferingDecisions(provider CustomProvider, decisions []offerin
 			changed++
 		}
 		current.UpstreamModelID = UpstreamModelFor(provider, decision.ID)
+		setDeclaredLevels(&current, decision.ThinkingLevels)
 		current.Cost = decision.Cost
 		current.Access = access
 		current.TierSignal = decision.Signal
@@ -424,6 +441,17 @@ func setProviderOfferingCost(provider CustomProvider, modelID, cost string, now 
 }
 
 func applyProviderOfferingDelisting(provider CustomProvider, toMark []string, upstream map[string]bool) (marked, total int) {
+	return reconcileProviderOfferings(provider, toMark, upstream, nil)
+}
+
+func setDeclaredLevels(state *domain.ModelOfferingState, levels []string) {
+	if len(levels) > 0 && (state.ThinkingLevels == nil || state.ThinkingDeclared) {
+		state.ThinkingLevels = stringsValue(levels)
+		state.ThinkingDeclared = true
+	}
+}
+
+func reconcileProviderOfferings(provider CustomProvider, toMark []string, upstream map[string]bool, levels map[string][]string) (marked, total int) {
 	records := models.Snapshot()
 	legacy := legacyModelsByID(records)
 	legacyOwners := providerLegacyOwnerCounts(providersIncluding(provider))
@@ -459,6 +487,7 @@ func applyProviderOfferingDelisting(provider CustomProvider, toMark []string, up
 			marked++
 		}
 		offering.Delisted = boolValue(wantDelisted)
+		setDeclaredLevels(&offering, levels[UpstreamModelFor(provider, modelID)])
 		state.Offerings[modelID] = offering
 		if wantDelisted {
 			total++

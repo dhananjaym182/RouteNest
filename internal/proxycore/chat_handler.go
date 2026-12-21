@@ -17,6 +17,22 @@ import (
 	"time"
 )
 
+// Report an exhausted context before opening SSE. A client can then decide
+// which history to keep or choose a model with a larger window.
+func reportContextFull(w http.ResponseWriter, entry *domain.RequestLog, err error) bool {
+	if !routing.IsContextLengthError(err) {
+		return false
+	}
+	const message = "prompt is too long: the request exceeds the model's context window. Shorten the conversation or select a model with a larger context window."
+	requestlog.Finalize(entry, TokenUsage{}, time.Time{}, entry.StartedAt, false, err.Error(), domain.SemanticNonRetryable)
+	body := map[string]any{"error": map[string]string{"message": message, "type": "invalid_request_error", "code": "context_length_exceeded"}}
+	if entry.Protocol == "anthropic" {
+		body["type"] = "error"
+	}
+	httpx.WriteJSON(w, http.StatusBadRequest, body)
+	return true
+}
+
 func unifiedDispatchHTTPStatus(model string, err error) int {
 	if providerUnavailable(err) {
 		return http.StatusServiceUnavailable
@@ -67,6 +83,7 @@ func newChatCompletionsHandler() http.HandlerFunc {
 			}
 		}
 		model, _ := params["model"].(string)
+		requestedModel := model
 		log.Printf("  client: stream=%v tools=%d model=%s", isStream, toolCount, model)
 
 		// Administrator model policy: alias rewrite + wildcard exclusions,
@@ -80,9 +97,10 @@ func newChatCompletionsHandler() http.HandlerFunc {
 			model = resolved
 			params["model"] = resolved
 		}
-		routing.ApplyThinkingPolicy(params, model)
-
 		reqLog := domain.RequestLog{StartedAt: time.Now(), Protocol: "openai", Model: model, Stream: isStream}
+		if requestedModel != model {
+			reqLog.RequestedModel = requestedModel
+		}
 
 		// Opt-in nonstream keepalive (NonstreamKeepaliveSeconds): a single
 		// space every interval while the upstream call blocks, to outlive
@@ -120,6 +138,9 @@ func newChatCompletionsHandler() http.HandlerFunc {
 		call, err := startUnifiedDispatch(r.Context(), params, isStream, "chat", sessionID, &reqLog)
 		if err != nil {
 			log.Printf("  api error: %v", err)
+			if reportContextFull(w, &reqLog, err) {
+				return
+			}
 			requestlog.Finalize(&reqLog, TokenUsage{}, time.Time{}, reqLog.StartedAt, false, err.Error(), domain.SemanticRetryable)
 			status := unifiedDispatchHTTPStatus(model, err)
 			errType := "api_error"

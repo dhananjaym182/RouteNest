@@ -10,6 +10,7 @@ import (
 	"routenest/internal/domain"
 	"routenest/internal/modelcatalog"
 	"routenest/internal/models"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/providers"
 	"routenest/internal/zen"
 )
@@ -87,6 +88,8 @@ func allModelsFrom(pool *domain.AccountPool) []domain.Model {
 // 不受范围过滤影响（组合是管理员显式选择的集合，不是单一计费模型）。
 func BuildModelsList(scope config.ModelScope) []map[string]any {
 	all := AllModels()
+	offerings, _ := ModelOfferings()
+	levels := listingLevels(scope, offerings)
 	list := make([]map[string]any, 0, len(all))
 	seen := make(map[string]int, len(all))
 	for _, m := range all {
@@ -125,9 +128,10 @@ func BuildModelsList(scope config.ModelScope) []map[string]any {
 		if m.Output > 0 {
 			entry["max_output_tokens"] = m.Output
 		}
-		if len(m.ThinkingLevels) > 0 {
-			entry["thinking_levels"] = m.ThinkingLevels
+		if _, ok := levels[m.ID]; !ok {
+			levels[m.ID] = reasoning.EffectiveLevels(m.ID, m.ThinkingLevels)
 		}
+		advertiseThinking(entry, levels[m.ID])
 		if len(m.InputModalities) > 0 {
 			entry["input_modalities"] = m.InputModalities
 		}
@@ -145,15 +149,32 @@ func BuildModelsList(scope config.ModelScope) []map[string]any {
 			continue
 		}
 		seen[c.ID] = len(list)
-		list = append(list, map[string]any{
+		entry := map[string]any{
 			"id":       c.ID,
 			"object":   "model",
 			"created":  time.Now().UnixMilli(),
 			"owned_by": "combo",
-		})
+		}
+		first := true
+		for _, member := range c.Entries {
+			if member.Disabled {
+				continue
+			}
+			modes := levels[ComboEntryModelReference(member)]
+			if first {
+				levels[c.ID] = modes
+				first = false
+			} else {
+				levels[c.ID] = commonLevels(levels[c.ID], modes)
+			}
+		}
+		advertiseThinking(entry, levels[c.ID])
+		list = append(list, entry)
 	}
 	for _, entry := range AliasListingEntries(scope) {
 		id, _ := entry["id"].(string)
+		resolved, _ := ResolveClientModel(id)
+		advertiseThinking(entry, levels[resolved])
 		if index, exists := seen[id]; exists {
 			if alias, ok := liveConfig().AliasFor(id); ok && alias.Force {
 				list[index] = entry
@@ -163,7 +184,7 @@ func BuildModelsList(scope config.ModelScope) []map[string]any {
 		seen[id] = len(list)
 		list = append(list, entry)
 	}
-	list = append(list, ProviderModelListingEntries(scope)...)
+	list = append(list, providerListingEntries(scope, offerings)...)
 	return list
 }
 

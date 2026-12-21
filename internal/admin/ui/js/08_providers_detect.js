@@ -44,8 +44,7 @@ async function recheckProvider(id, btn) {
       _provRowResults['recheck:' + id] = { ok: true, text: bits.length ? bits.join(' · ') : t('无变化') };
       if (out) out.innerHTML = renderTestResultHTML(true, _provRowResults['recheck:' + id].text);
     }
-    await loadProviders();
-    await loadModels();
+    await refreshProviderModels();
   } catch (e) {
     toast(t('检测失败') + ': ' + e.message, 'error');
   } finally {
@@ -112,6 +111,12 @@ async function discardAutoBatches(btn) {
   finally { if (btn) { btn.disabled = false; btn.innerHTML = orig; } }
 }
 
+// The logical catalog and the offering inventory are independent reads.
+// Invalidate both after a membership change, even if the editor closes.
+function refreshProviderModels() {
+  return Promise.allSettled([loadProviders(), loadGlobal(false), loadModels()]);
+}
+
 // toggleProvider 快速切换 provider 启停（不打开编辑表单）：拉取最新配置，
 // 翻转 enabled 后原样回存，其余字段不动。停用即时退出路由与模型同步。
 async function toggleProvider(id, enable, btn) {
@@ -131,8 +136,7 @@ async function toggleProvider(id, enable, btn) {
     else { p.connectionIds = []; p.connectionId = ''; }
     await api('POST', '/providers/save', p);
     toast(t(enable ? '已启用' : '已停用') + ': ' + p.name, 'success');
-    loadProviders();
-    loadGlobal(false);
+    await refreshProviderModels();
   } catch (e) { toast(t('保存失败: ') + e.message, 'error'); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = orig; } }
 }
@@ -592,7 +596,7 @@ function toggleProvModelsAdv() {
   if (!open) { try { _('provModels').focus(); } catch (e) {} }
 }
 
-async function saveProvider(btn) {
+async function saveProvider(btn, previewId) {
   // Token 配额：int64（可达 10^12）超出 parseInt 安全解析习惯，用 Number；空=0，非数值/负数校验拦截
   const tokenRaw = _('provTokenLimit').value.trim();
   const tokenNum = tokenRaw === '' ? 0 : Number(tokenRaw);
@@ -634,14 +638,15 @@ async function saveProvider(btn) {
   const orig = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('保存中...'); }
   const isNew = !payload.id;
+  const preview = importPreviewCacheGet(importPreviewCacheKey(payload));
+  if (previewId || preview && preview.id) payload.previewId = previewId || preview.id;
   try {
     const d = await api('POST', '/providers/save', payload);
     _provBaseData = payload; // 刚保存的状态即新基线（不重刷表单，避免服务端脱敏字段覆盖输入）
     rebaselineProvForm();
     toast(t('Provider 已保存'), 'success');
     hideProviderEditor();
-    loadProviders();
-    loadGlobal(false);
+    void refreshProviderModels();
     // 保存后池状态已变：先失效预览缓存，再按需重新拉取（不能复用保存前的批次）
     invalidateImportPreviewCache();
     // 从免费/免密钥预设新建后，自动跑一次分级预览，弹出勾选导入（仍受控，不静默写入）
@@ -688,8 +693,7 @@ async function deleteProvider(id) {
     delete _provRowResults['recheck:' + id];
     invalidateImportPreviewCache('id:' + id);
     toast(t('已删除'), 'success');
-    loadProviders();
-    loadGlobal(false);
+    void refreshProviderModels();
   } catch (e) { toast(t('删除失败: ') + e.message, 'error'); }
 }
 

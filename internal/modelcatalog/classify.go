@@ -27,6 +27,7 @@ const (
 // Entry is one parsed /models item (OpenAI list plus OpenRouter-style pricing).
 type Entry struct {
 	ID             string
+	ThinkingLevels []string `json:"thinking_levels,omitempty"`
 	Name           string
 	PricingPrompt  *float64
 	PricingComplet *float64

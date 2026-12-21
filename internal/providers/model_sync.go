@@ -132,8 +132,12 @@ func recheckProviderModels(p CustomProvider) providerRecheckState {
 	}
 
 	upstream := make(map[string]bool, len(entries))
+	levels := make(map[string][]string)
 	for _, e := range entries {
 		upstream[e.ID] = true
+		if len(e.ThinkingLevels) > 0 {
+			levels[e.ID] = e.ThinkingLevels
+		}
 	}
 	declared := make(map[string]bool, len(p.ModelIDs))
 	for _, id := range p.ModelIDs {
@@ -196,7 +200,7 @@ func recheckProviderModels(p CustomProvider) providerRecheckState {
 		}
 
 		// 2) 写 provider-scoped offering：同 ID 的其他 provider 不受影响。
-		marked, _ = applyProviderOfferingDelisting(p, presence.ToDelist, present)
+		marked, _ = reconcileProviderOfferings(p, presence.ToDelist, present, levels)
 		syncProviderDelistedProjection(providersIncluding(p))
 	}
 

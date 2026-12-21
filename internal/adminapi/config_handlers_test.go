@@ -78,7 +78,7 @@ func TestOpencodeUpdateReportsRuntimeRefreshFailure(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 	h.Update(rec, postJSON("/admin/api/opencode/config/update", `{}`))
-	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "opencode_config_refresh_failed") {
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "opencode_config_update_failed") {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }

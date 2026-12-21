@@ -1,9 +1,9 @@
 package routing
 
 import (
-	"log"
 	"routenest/internal/config"
 	"routenest/internal/domain"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/providers"
 	"strings"
 	"time"
@@ -118,40 +118,15 @@ func catalogHasModel(id string) bool {
 	return ok
 }
 
-// modelEntryMeta returns the capability metadata stored for a model id.
-func modelEntryMeta(id string) (model, bool) {
-	return ModelForReference(id)
-}
-
-// ApplyThinkingPolicy drops reasoning-effort parameters the resolved model does
-// not declare. A model without metadata keeps the client's request untouched.
+// ApplyThinkingPolicy is for callers that have already resolved a single model.
+// Dispatch uses the same policy on each attempt, after selecting the offering.
 func ApplyThinkingPolicy(params map[string]any, model string) {
-	effort, _ := params["reasoning_effort"].(string)
-	if effort == "" {
-		if r, ok := params["reasoning"].(map[string]any); ok {
-			effort, _ = r["effort"].(string)
-		}
-	}
-	if effort == "" {
+	m, _ := ModelForReference(model)
+	levels := reasoning.EffectiveLevels(model, m.ThinkingLevels)
+	if effort, ok := params["reasoning_effort"].(string); ok && strings.EqualFold(effort, reasoning.Resolve(reasoning.Read(params), levels)) {
 		return
 	}
-	m, ok := modelEntryMeta(model)
-	if !ok || len(m.ThinkingLevels) == 0 {
-		return
-	}
-	for _, level := range m.ThinkingLevels {
-		if strings.EqualFold(level, effort) {
-			return
-		}
-	}
-	log.Printf("  thinking policy: model %q does not support effort %q, parameter dropped", model, effort)
-	delete(params, "reasoning_effort")
-	if r, ok := params["reasoning"].(map[string]any); ok {
-		delete(r, "effort")
-		if len(r) == 0 {
-			delete(params, "reasoning")
-		}
-	}
+	reasoning.Apply(params, levels)
 }
 
 // ExcludedForListing filters pool models, combos, and alias entries for

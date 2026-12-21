@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"log"
 	"sync"
 	"sync/atomic"
@@ -59,13 +60,20 @@ func Snapshot() *Proxy {
 	return current().Clone()
 }
 
-// Publish stores a clone of c as the live configuration and persists it. Stable
-// provider namespaces are retained across stale snapshots, and configurations
-// carrying those namespaces are persisted before publication. Rejected updates
-// are logged; callers cannot observe a partially published configuration.
+// Publish stores a clone of c as the live configuration and persists it. Errors
+// are logged for compatibility; admin handlers should use PublishChecked so a
+// failed write is visible to the caller.
 func Publish(c *Proxy) {
+	if err := PublishChecked(c); err != nil {
+		log.Printf("proxy config publish failed: %v", err)
+	}
+}
+
+// PublishChecked validates and persists c before publishing it. A failed write
+// leaves the currently active configuration unchanged.
+func PublishChecked(c *Proxy) error {
 	if c == nil {
-		return
+		return nil
 	}
 	Mu.Lock()
 	defer Mu.Unlock()
@@ -73,8 +81,7 @@ func Publish(c *Proxy) {
 	next.RuntimeState.Normalize()
 	for prefix, providerID := range heldLocked().ProviderModelPrefixes {
 		if incoming, present := next.ProviderModelPrefixes[prefix]; present && incoming != providerID {
-			log.Printf("proxy config publish rejected: provider model prefix %q is reserved for provider %q", prefix, providerID)
-			return
+			return fmt.Errorf("provider model prefix %q is reserved for provider %q", prefix, providerID)
 		}
 		if next.ProviderModelPrefixes == nil {
 			next.ProviderModelPrefixes = make(map[string]string)
@@ -82,19 +89,13 @@ func Publish(c *Proxy) {
 		next.ProviderModelPrefixes[prefix] = providerID
 	}
 	if err := next.ValidateProviderModelPrefixes(); err != nil {
-		log.Printf("proxy config publish rejected: %v", err)
-		return
+		return err
 	}
-	if len(next.ProviderModelPrefixes) > 0 {
-		if err := saveLiveProxy(platform.ResolveDataPath(ProxyPath, nil), next); err != nil {
-			log.Printf("proxy config save failed: %v", err)
-			return
-		}
-		live.Store(next)
-		return
+	if err := saveLiveProxy(platform.ResolveDataPath(ProxyPath, nil), next); err != nil {
+		return fmt.Errorf("persist proxy config: %w", err)
 	}
 	live.Store(next)
-	SaveLocked()
+	return nil
 }
 
 // SaveLocked persists the live configuration. The caller must hold Mu.

@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"routenest/internal/protocol/openaichat"
+	"routenest/internal/protocol/reasoning"
 )
 
 // BodyOptions supplies root-owned limits to the request builder.
@@ -70,6 +71,8 @@ func BuildChatBody(params map[string]any, stream bool, opts BodyOptions) map[str
 		}
 	}
 	openaichat.SanitizeTools(body)
+	reasoning.Chat(body)
+	reasoning.Record(params, body)
 	return body
 }
 

@@ -15,6 +15,7 @@ import (
 	"routenest/internal/dispatch"
 	"routenest/internal/domain"
 	"routenest/internal/egress"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/provideradapters"
 	"routenest/internal/providers"
 	"routenest/internal/providerstate"
@@ -104,6 +105,11 @@ func resolveCustomAttempt(request dispatch.Request, attempt dispatch.CandidateAt
 		timeout = 5 * time.Minute
 	}
 	params := cloneDispatchParams(request.Params, attempt.UpstreamModelID)
+	var levels []string
+	if attempt.ThinkingLevels != nil {
+		levels = *attempt.ThinkingLevels
+	}
+	reasoning.Apply(params, reasoning.EffectiveLevels(attempt.UpstreamModelID, levels))
 	affinityKey := providers.SessionKeyFromParams(request.Params)
 	credential := providerCredential(connection)
 	if credential.ID == "" && provider.APIKey != "" {
@@ -288,6 +294,7 @@ func comboTrace(trace []domain.AttemptLog) []dispatch.TraceRecord {
 	for _, attempt := range trace {
 		out = append(out, dispatch.TraceRecord{
 			Order: attempt.Order, ModelID: attempt.Model, ProviderName: attempt.ProviderName,
+			ReasoningEffort: attempt.ReasoningEffort, ThinkingBudget: attempt.ThinkingBudget,
 			StatusCode: attempt.Status, Outcome: attempt.Outcome, Reason: attempt.Reason,
 			DurationMS: attempt.DurationMs,
 		})
@@ -303,6 +310,9 @@ func legacyResult(requestID string, params map[string]any, response *http.Respon
 	switch {
 	case providerID != "":
 		attempt.ProviderID = domain.ProviderInstanceID(providerID)
+		if p := providers.Find(providerID); p != nil {
+			attempt.UpstreamModelID = providers.UpstreamModelFor(*p, model)
+		}
 	case account != nil:
 		attempt.ProviderID = "cline"
 		attempt.CredentialID = domain.ClineCredentialID(account.AccountID, account.Email)

@@ -24,14 +24,19 @@ func TestMain(m *testing.M) {
 	}
 	_ = os.Setenv(platform.DataDirEnv, tmp)
 
-	app.Configure()
-
 	accounts.PoolPath = filepath.Join(tmp, ".cline-accounts.json")
 	requestlog.Path = filepath.Join(tmp, ".cline-request-logs.json")
 
 	accounts.PoolMu.Lock()
 	accounts.Pool = nil // 强制从临时路径重新加载
 	accounts.PoolMu.Unlock()
+	// Initialize the isolated store before a test server creates any other
+	// installation files. Otherwise a standalone ingress test fails closed.
+	accounts.LoadPool()
+	if err := accounts.PoolStorageError(); err != nil {
+		panic(err)
+	}
+	app.Configure()
 
 	code := m.Run()
 

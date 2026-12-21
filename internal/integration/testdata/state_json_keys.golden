@@ -46,6 +46,7 @@ models[].outputModalities
 models[].provider
 models[].source
 models[].status
+models[].thinkingDeclared
 models[].thinkingLevels
 models[].tierDecidedAt
 models[].tierSignal
@@ -181,6 +182,7 @@ provider-a.offerings.fixture-key.metaLocked
 provider-a.offerings.fixture-key.output
 provider-a.offerings.fixture-key.outputModalities
 provider-a.offerings.fixture-key.status
+provider-a.offerings.fixture-key.thinkingDeclared
 provider-a.offerings.fixture-key.thinkingLevels
 provider-a.offerings.fixture-key.tierDecidedAt
 provider-a.offerings.fixture-key.tierSignal
@@ -284,8 +286,10 @@ proxyStrategy
 [].attempts[].provider
 [].attempts[].providerName
 [].attempts[].reason
+[].attempts[].reasoningEffort
 [].attempts[].source
 [].attempts[].status
+[].attempts[].thinkingBudget
 [].attempts[].upstream
 [].attempts[].upstreamModelId
 [].budgetAttemptId
@@ -322,13 +326,18 @@ proxyStrategy
 [].protocol
 [].providerId
 [].providerName
+[].reasoningEffort
 [].requestedModel
+[].requestedReasoningEffort
+[].requestedThinkingBudget
 [].semanticOutcome
 [].startedAt
 [].stream
+[].thinkingBudget
 [].totalTokens
 [].ttftMs
 [].upstream
+[].upstreamModelId
 [].usageAvailable
 == .routenest-zen.json
 baseURL

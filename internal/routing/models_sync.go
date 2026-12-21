@@ -177,7 +177,8 @@ func syncClineModels() SyncResult {
 				seen[m.ID] = true
 				tier, signal := modelcatalog.Classify(m, false, nil)
 				entry := model{
-					ID:            m.ID,
+					ID:             m.ID,
+					ThinkingLevels: m.ThinkingLevels, ThinkingDeclared: len(m.ThinkingLevels) > 0,
 					Provider:      remoteProvider(m.ID),
 					Cost:          tier,
 					Status:        "active",
@@ -188,10 +189,11 @@ func syncClineModels() SyncResult {
 				}
 				// 用户手动停用的模型（Disabled）在重建条目时保留标记，
 				// 避免周期同步把停用状态冲掉（与 MetaLocked 同思路）。
-				// 能力元数据（thinking/modalities）上游不提供，同样保留旧值。
 				if old, ok := oldRemote[m.ID]; ok {
 					entry.Disabled = old.Disabled
-					entry.ThinkingLevels = old.ThinkingLevels
+					if len(old.ThinkingLevels) > 0 && (!old.ThinkingDeclared || len(entry.ThinkingLevels) == 0) {
+						entry.ThinkingLevels, entry.ThinkingDeclared = old.ThinkingLevels, old.ThinkingDeclared
+					}
 					entry.InputModalities = old.InputModalities
 					entry.OutputModalities = old.OutputModalities
 					if old.TierSignal == "manual" {

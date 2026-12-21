@@ -26,6 +26,21 @@
       "id": "custom/beta",
       "object": "model",
       "owned_by": "cline",
+      "reasoning": true,
+      "supported_reasoning_efforts": [
+        "low",
+        "high"
+      ],
+      "supported_reasoning_levels": [
+        {
+          "description": "low",
+          "effort": "low"
+        },
+        {
+          "description": "high",
+          "effort": "high"
+        }
+      ],
       "thinking_levels": [
         "low",
         "high"
@@ -48,7 +63,26 @@
       "created": "\u003ctimestamp\u003e",
       "id": "fixture-fast",
       "object": "model",
-      "owned_by": "alias"
+      "owned_by": "alias",
+      "reasoning": true,
+      "supported_reasoning_efforts": [
+        "low",
+        "high"
+      ],
+      "supported_reasoning_levels": [
+        {
+          "description": "low",
+          "effort": "low"
+        },
+        {
+          "description": "high",
+          "effort": "high"
+        }
+      ],
+      "thinking_levels": [
+        "low",
+        "high"
+      ]
     },
     {
       "alias_of": "custom/beta",
@@ -58,7 +92,22 @@
       "owned_by": "cline",
       "providerId": "cline",
       "providerName": "Cline",
+      "reasoning": true,
       "source": "cline",
+      "supported_reasoning_efforts": [
+        "low",
+        "high"
+      ],
+      "supported_reasoning_levels": [
+        {
+          "description": "low",
+          "effort": "low"
+        },
+        {
+          "description": "high",
+          "effort": "high"
+        }
+      ],
       "thinking_levels": [
         "low",
         "high"

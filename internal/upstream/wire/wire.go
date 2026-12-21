@@ -15,6 +15,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"routenest/internal/protocol/reasoning"
 )
 
 const (
@@ -280,6 +282,9 @@ func chatStreamBody(chat map[string]any) []byte {
 		b.WriteString("\n\n")
 	}
 	write(chunk(map[string]any{"role": "assistant"}, nil))
+	if reasoning, _ := message["reasoning_content"].(string); reasoning != "" {
+		write(chunk(map[string]any{"reasoning_content": reasoning}, nil))
+	}
 	text, _ := message["content"].(string)
 	if text != "" {
 		write(chunk(map[string]any{"content": text}, nil))
@@ -294,9 +299,6 @@ func chatStreamBody(chat map[string]any) []byte {
 			})
 		}
 		write(chunk(map[string]any{"tool_calls": deltas}, nil))
-	}
-	if reasoning, _ := message["reasoning_content"].(string); reasoning != "" {
-		write(chunk(map[string]any{"reasoning_content": reasoning}, nil))
 	}
 	write(chunk(map[string]any{}, finish))
 	b.WriteString("data: [DONE]\n\n")
@@ -373,10 +375,8 @@ func responsesRequest(ctx context.Context, baseURL, token string, headers map[st
 			body[key] = v
 		}
 	}
-	if effort := reasoningEffortOf(params); effort != "" {
-		body["reasoning"] = map[string]any{"effort": effort}
-		body["include"] = []any{"reasoning.encrypted_content"}
-	}
+	reasoning.Responses(body, params)
+	reasoning.Record(params, body)
 	if tools := responsesTools(params["tools"]); len(tools) > 0 {
 		body["tools"] = tools
 		if choice := responsesToolChoice(params["tool_choice"]); choice != nil {
@@ -437,6 +437,7 @@ func responsesToolChoice(raw any) any {
 
 func responsesToChat(raw []byte, model string) (map[string]any, error) {
 	var payload struct {
+		ID     string `json:"id"`
 		Output []struct {
 			Type      string `json:"type"`
 			Role      string `json:"role"`
@@ -444,7 +445,10 @@ func responsesToChat(raw []byte, model string) (map[string]any, error) {
 			Name      string `json:"name"`
 			Arguments string `json:"arguments"`
 			Status    string `json:"status"`
-			Content   []struct {
+			Summary   []struct {
+				Text string `json:"text"`
+			} `json:"summary"`
+			Content []struct {
 				Type string `json:"type"`
 				Text string `json:"text"`
 			} `json:"content"`
@@ -478,6 +482,9 @@ func responsesToChat(raw []byte, model string) (map[string]any, error) {
 				}
 			}
 		case "reasoning":
+			for _, part := range item.Summary {
+				reasoning.WriteString(part.Text)
+			}
 			for _, part := range item.Content {
 				reasoning.WriteString(part.Text)
 			}
@@ -492,6 +499,9 @@ func responsesToChat(raw []byte, model string) (map[string]any, error) {
 		finish = "length"
 	}
 	chat := chatCompletion(model, text.String(), calls, reasoning.String(), finish, payload.Usage.InputTokens, payload.Usage.OutputTokens)
+	if strings.HasPrefix(payload.ID, "resp_") {
+		chat["id"] = payload.ID
+	}
 	return chat, nil
 }
 
@@ -570,9 +580,8 @@ func anthropicRequest(ctx context.Context, baseURL, token string, headers map[st
 			body[key] = v
 		}
 	}
-	if thinking := anthropicThinking(reasoningEffortOf(params)); thinking != nil {
-		body["thinking"] = thinking
-	}
+	setAnthropicThinking(body, params, model, maxTokens)
+	reasoning.Record(params, body)
 	switch stop := params["stop"].(type) {
 	case string:
 		if stop != "" {
@@ -595,22 +604,56 @@ func anthropicRequest(ctx context.Context, baseURL, token string, headers map[st
 	return req, nil
 }
 
-// anthropicThinking maps an effort onto Anthropic's thinking block. "none"/off
-// omits thinking; a positive effort requests enabled thinking with a budget.
-func anthropicThinking(effort string) map[string]any {
-	switch strings.ToLower(strings.TrimSpace(effort)) {
-	case "":
-		return nil
-	case "none", "disabled", "off":
-		return map[string]any{"type": "disabled"}
-	case "minimal", "low":
-		return map[string]any{"type": "enabled", "budget_tokens": 1024}
-	case "medium":
-		return map[string]any{"type": "enabled", "budget_tokens": 4096}
-	case "high", "max":
-		return map[string]any{"type": "enabled", "budget_tokens": 8192}
+// Newer Claude models use adaptive thinking and output_config.effort. Older
+// models require a token budget of at least 1024, strictly below max_tokens.
+func setAnthropicThinking(body, params map[string]any, model string, maxTokens int) {
+	e := reasoning.Resolve(reasoning.Read(params), nil)
+	if e == "" {
+		return
 	}
-	return nil
+	if e == "none" {
+		body["thinking"] = map[string]any{"type": "disabled"}
+		return
+	}
+	native, _ := params["thinking"].(map[string]any)
+	id := reasoning.BaseID(model)
+	if reasoning.AdaptiveClaude(id) || native["type"] == "adaptive" && !strings.HasPrefix(id, "claude-") {
+		if e == "minimal" {
+			e = "low"
+		}
+		if e == "xhigh" && strings.Contains(id, "-4-6") {
+			e = "max"
+		}
+		switch e {
+		case "low", "medium", "high", "xhigh", "max":
+			body["output_config"] = map[string]any{"effort": e}
+			body["thinking"] = map[string]any{"type": "adaptive"}
+		}
+	} else {
+		budget, _ := intOf(native["budget_tokens"])
+		if budget <= 0 {
+			budget = map[string]int{"minimal": 1024, "low": 1024, "medium": 4096, "high": 8192, "xhigh": 16384, "max": 32768}[e]
+		}
+		if budget == 0 {
+			return
+		}
+		if params["max_tokens"] == nil && params["max_completion_tokens"] == nil && budget >= maxTokens && budget <= 32768 {
+			maxTokens = budget + anthropicMaxTokens
+			body["max_tokens"] = maxTokens
+		}
+		if maxTokens <= 1024 {
+			return
+		}
+		budget = min(max(budget, 1024), maxTokens-1)
+		body["thinking"] = map[string]any{"type": "enabled", "budget_tokens": budget}
+	}
+	if thinking, ok := body["thinking"].(map[string]any); ok {
+		if display := native["display"]; display == "summarized" || display == "omitted" {
+			thinking["display"] = display
+		}
+		delete(body, "temperature")
+		delete(body, "top_p")
+	}
 }
 
 func anthropicContent(content any) []any {
@@ -750,20 +793,6 @@ func anthropicToChat(raw []byte, model string) (map[string]any, error) {
 	return chat, nil
 }
 
-// reasoningEffortOf reads the client's reasoning effort from chat params,
-// accepting both the top-level key and the nested reasoning object.
-func reasoningEffortOf(params map[string]any) string {
-	if e, ok := params["reasoning_effort"].(string); ok && e != "" {
-		return e
-	}
-	if r, ok := params["reasoning"].(map[string]any); ok {
-		if e, _ := r["effort"].(string); ok && e != "" {
-			return e
-		}
-	}
-	return ""
-}
-
 // ---------------------------------------------------------------------------
 // Google Gemini generateContent
 // ---------------------------------------------------------------------------
@@ -847,12 +876,13 @@ func geminiRequest(ctx context.Context, baseURL, token string, headers map[strin
 	case []any:
 		generation["stopSequences"] = stop
 	}
-	if thinking := geminiThinkingConfig(reasoningEffortOf(params)); thinking != nil {
+	if thinking := geminiThinkingConfig(model, reasoning.Read(params)); thinking != nil {
 		generation["thinkingConfig"] = thinking
 	}
 	if len(generation) > 0 {
 		body["generationConfig"] = generation
 	}
+	reasoning.Record(params, body)
 	if tools := geminiTools(params["tools"]); len(tools) > 0 {
 		body["tools"] = tools
 		if config := geminiToolConfig(params["tool_choice"]); config != nil {
@@ -876,15 +906,30 @@ func geminiRequest(ctx context.Context, baseURL, token string, headers map[strin
 // geminiThinkingConfig maps an OpenAI-style effort onto Gemini's
 // thinkingConfig. includeThoughts makes Gemini return thought summaries as
 // separate parts so they reach the client as reasoning content.
-func geminiThinkingConfig(effort string) map[string]any {
-	switch strings.ToLower(strings.TrimSpace(effort)) {
+func geminiThinkingConfig(model, effort string) map[string]any {
+	id := reasoning.BaseID(model)
+	if strings.HasPrefix(id, "gemini-3") || strings.HasPrefix(id, "gemini-4") || id == "gemini-helium" {
+		if effort == "medium" && strings.HasPrefix(id, "gemini-3-pro") {
+			effort = "high"
+		}
+		level := reasoning.Resolve(effort, reasoning.Levels(id))
+		switch level {
+		case "minimal", "low", "medium", "high", "xhigh":
+			return map[string]any{"thinkingLevel": strings.ToUpper(level), "includeThoughts": true}
+		}
+		return nil
+	}
+	switch reasoning.Resolve(effort, nil) {
 	case "none", "disabled", "off":
+		if strings.HasPrefix(id, "gemini-2.5-pro") {
+			return nil
+		}
 		return map[string]any{"thinkingBudget": 0, "includeThoughts": false}
 	case "minimal", "low":
 		return map[string]any{"thinkingBudget": 1024, "includeThoughts": true}
 	case "medium":
 		return map[string]any{"thinkingBudget": 8192, "includeThoughts": true}
-	case "high", "max":
+	case "high", "xhigh", "max":
 		return map[string]any{"thinkingBudget": 24576, "includeThoughts": true}
 	}
 	return nil

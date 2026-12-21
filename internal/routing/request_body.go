@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"routenest/internal/protocol/openaichat"
+	"routenest/internal/protocol/reasoning"
 )
 
 var PassThroughKeys = []string{
@@ -45,10 +46,9 @@ func BuildUpstreamBody(params map[string]any, stream bool) map[string]any {
 	}
 
 	body := map[string]any{
-		"model":            model,
-		"max_tokens":       maxTokens,
-		"session_id":       sessionID,
-		"reasoning_effort": ReasoningEffort(),
+		"model":      model,
+		"max_tokens": maxTokens,
+		"session_id": sessionID,
 	}
 
 	if msgsRaw, ok := params["messages"]; ok {
@@ -63,28 +63,29 @@ func BuildUpstreamBody(params map[string]any, stream bool) map[string]any {
 		body["stream"] = true
 	}
 
-	if re, ok := params["reasoning_effort"].(string); ok && re != "" {
-		body["reasoning_effort"] = re
-	} else if re, ok := params["ReasoningEffort"].(string); ok && re != "" {
-		body["reasoning_effort"] = re
-	} else if r, ok := params["reasoning"].(map[string]any); ok {
-		if e, ok := r["effort"].(string); ok && e != "" {
-			body["reasoning_effort"] = e
-		}
-	}
-
-	if re, _ := body["reasoning_effort"].(string); re == "none" || re == "" {
-		delete(body, "reasoning_effort")
-	}
-
 	for _, key := range PassThroughKeys {
-		if key == "reasoning_effort" {
-			continue // normalized above; re-copying could resurrect "none"/empty
-		}
 		if val, ok := params[key]; ok {
 			body[key] = val
 		}
 	}
+	effort := reasoning.Read(params)
+	if effort == "" {
+		effort = ReasoningEffort()
+	}
+	body["reasoning_effort"] = effort
+	var levels []string
+	for _, m := range ModelsProvider() {
+		if m.ID == model && (m.Source == "remote" || m.Source == "" || m.Custom) {
+			levels = m.ThinkingLevels
+			break
+		}
+	}
+	reasoning.Apply(body, reasoning.EffectiveLevels(model, levels))
+	reasoning.Chat(body)
+	if body["reasoning_effort"] == "none" {
+		delete(body, "reasoning_effort")
+	}
+	reasoning.Record(params, body)
 
 	openaichat.SanitizeTools(body)
 

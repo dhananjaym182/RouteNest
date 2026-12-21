@@ -12,9 +12,10 @@ const IMPORT_PREVIEW_TTL_MS = 60000;
 const _importPreviewCache = {}; // key -> { batch, ts }
 
 function importPreviewCacheKey(payload) {
-  if (payload && payload.id) return 'id:' + payload.id;
+  const protocol = payload && payload.apiProtocol ? '|protocol:' + payload.apiProtocol : '';
+  if (payload && payload.id) return 'id:' + payload.id + protocol;
   const url = String((payload && payload.baseURL) || '').trim().replace(/\/+$/, '').toLowerCase();
-  return 'draft:' + url + '|free:' + (payload && payload.free === true ? '1' : '0');
+  return 'draft:' + url + '|free:' + (payload && payload.free === true ? '1' : '0') + protocol;
 }
 function importPreviewCacheGet(key) {
   const hit = _importPreviewCache[key];
@@ -26,7 +27,10 @@ function importPreviewCacheSet(key, batch) {
   if (key && batch) _importPreviewCache[key] = { batch: batch, ts: Date.now() };
 }
 function invalidateImportPreviewCache(key) {
-  if (key) { delete _importPreviewCache[key]; return; }
+  if (key) {
+    for (const k of Object.keys(_importPreviewCache)) if (k === key || k.startsWith(key + '|protocol:')) delete _importPreviewCache[k];
+    return;
+  }
   Object.keys(_importPreviewCache).forEach(k => { delete _importPreviewCache[k]; });
 }
 
@@ -391,11 +395,12 @@ async function importPreviewApply(btn) {
       .filter(id => !seen[id] && (seen[id] = true));
     input.value = merged.join(', ');
     renderProvModelChips();
+    const previewId = _importBatch.id;
     closeImportPreview();
     _importBatch = null;
     invalidateImportPreviewCache();
     toast(t('所选模型已并入，正在保存 Provider...'), 'info');
-    await saveProvider(null);
+    await saveProvider(null, previewId);
     return;
   }
   const orig = btn ? btn.innerHTML : '';
@@ -407,8 +412,7 @@ async function importPreviewApply(btn) {
     closeImportPreview();
     _importBatch = null;
     invalidateImportPreviewCache();
-    loadProviders();
-    loadModels();
+    await refreshProviderModels();
   } catch (e) {
     toast(t('导入失败: ') + esc(e.message), 'error');
   } finally {

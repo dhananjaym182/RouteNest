@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,7 +43,7 @@ func ParseModels(body []byte) ([]Entry, error) {
 				continue
 			}
 			seen[id] = true
-			e := Entry{ID: id}
+			e := Entry{ID: id, ThinkingLevels: declaredThinkingLevels(it)}
 			if n, ok := it["name"].(string); ok {
 				e.Name = strings.TrimSpace(n)
 			} else if n, ok := it["display_name"].(string); ok {
@@ -98,6 +99,47 @@ func ParseModels(body []byte) ([]Entry, error) {
 		return nil, ErrNoModels
 	}
 	return out, nil
+}
+
+var levelName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
+// A parameter name or a reasoning boolean alone does not identify valid modes.
+// Accept declared strings, Codex level objects and native Anthropic capabilities.
+func declaredThinkingLevels(item map[string]any) []string {
+	caps, _ := item["capabilities"].(map[string]any)
+	for _, fields := range []map[string]any{item, caps} {
+		for _, key := range []string{"thinking_levels", "thinkingLevels", "supported_reasoning_efforts", "reasoning_efforts", "supported_reasoning_levels"} {
+			list, _ := fields[key].([]any)
+			var levels []string
+			seen := map[string]bool{}
+			for _, v := range list {
+				if obj, ok := v.(map[string]any); ok {
+					v = obj["effort"]
+				}
+				s, _ := v.(string)
+				s = strings.ToLower(strings.TrimSpace(s))
+				if levelName.MatchString(s) && !seen[s] {
+					levels = append(levels, s)
+					seen[s] = true
+					if len(levels) == 32 {
+						break
+					}
+				}
+			}
+			if len(levels) > 0 {
+				return levels
+			}
+		}
+	}
+	effort, _ := caps["effort"].(map[string]any)
+	var levels []string
+	for _, level := range []string{"low", "medium", "high", "xhigh", "max"} {
+		fact, _ := effort[level].(map[string]any)
+		if fact["supported"] == true || effort[level] == true {
+			levels = append(levels, level)
+		}
+	}
+	return levels
 }
 
 func rawNum(v any) *float64 {
@@ -279,7 +321,7 @@ func ParseGitHubModels(body []byte) ([]Entry, error) {
 		}
 		seen[id] = true
 		name, _ := item["name"].(string)
-		out = append(out, Entry{ID: id, Name: strings.TrimSpace(name)})
+		out = append(out, Entry{ID: id, Name: strings.TrimSpace(name), ThinkingLevels: declaredThinkingLevels(item)})
 	}
 	if len(out) == 0 {
 		return nil, ErrNoModels

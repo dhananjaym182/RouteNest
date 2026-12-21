@@ -144,6 +144,13 @@ func ApplyContextManagement(ctx context.Context, model string, raw json.RawMessa
 				compactEdit = &ce
 			}
 		case "clear_tool_uses_20250919":
+			if !AutoEnabled() {
+				result.AppliedEdits = append(result.AppliedEdits, CMAppliedEdit{
+					Type:   e.Type,
+					Status: "disabled",
+				})
+				continue
+			}
 			est := estimateRequestTokens(openAIReq)
 			triggered := true
 			if e.Trigger != nil && e.Trigger.Type == "input_tokens" && e.Trigger.Value > 0 {
@@ -182,8 +189,13 @@ func ApplyContextManagement(ctx context.Context, model string, raw json.RawMessa
 		}
 	}
 
-	// Handle compaction if requested.
+	// Handle compaction if requested. Automatic compaction off disables both
+	// summarisation and its fallback truncation, matching every other path.
 	if compactEdit != nil {
+		if !AutoEnabled() {
+			result.CompactionStatus = "skipped"
+			return result, nil
+		}
 		status, summary, paused := runCompaction(ctx, model, openAIReq, compactEdit, messages)
 		result.CompactionStatus = status
 		result.Summary = summary
@@ -300,6 +312,9 @@ func applyClearToolUses(openAIReq map[string]any, e *CMEdit) (int, int) {
 // ---------- compaction ----------
 
 func runCompaction(ctx context.Context, model string, openAIReq map[string]any, edit *CMEdit, origMessages []any) (status, summary string, paused bool) {
+	if !AutoEnabled() {
+		return "skipped", "", false
+	}
 	cfg := zen.GetConfig()
 	messages, _ := openAIReq["messages"].([]any)
 	if len(messages) == 0 {

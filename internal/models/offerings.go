@@ -52,6 +52,7 @@ func makeOffering(model domain.Model, instance domain.ProviderInstance, state do
 		Output:           model.Output,
 		MetaLocked:       model.MetaLocked,
 		ThinkingLevels:   append([]string(nil), model.ThinkingLevels...),
+		ThinkingDeclared: model.ThinkingDeclared,
 		InputModalities:  append([]string(nil), model.InputModalities...),
 		OutputModalities: append([]string(nil), model.OutputModalities...),
 		ProviderPolicy:   instance.AccessPolicy.Effective(),
@@ -100,6 +101,7 @@ func makeOffering(model domain.Model, instance domain.ProviderInstance, state do
 	}
 	if state.ThinkingLevels != nil {
 		offering.ThinkingLevels = append([]string(nil), (*state.ThinkingLevels)...)
+		offering.ThinkingDeclared = state.ThinkingDeclared
 	}
 	if state.InputModalities != nil {
 		offering.InputModalities = append([]string(nil), (*state.InputModalities)...)

@@ -59,6 +59,8 @@ function renderAttempts(attempts) {
     const meta = [];
     const upLabel = attemptUpstreamLabel(a);
     if (upLabel) meta.push(esc(upLabel));
+    if (a.upstreamModelId && a.upstreamModelId !== a.model) meta.push(esc(a.upstreamModelId));
+    if (a.reasoningEffort) meta.push(esc(logThinkingLabel(a)));
     if (a.status) meta.push('HTTP ' + esc(String(a.status)));
     if (typeof a.durationMs === 'number' && a.durationMs > 0) meta.push(formatDuration(a.durationMs));
     return '<li>' +
@@ -93,9 +95,19 @@ function logAttemptStatus(attempts) {
   return 0;
 }
 
+function logThinkingLabel(l) {
+  const requested = l.requestedReasoningEffort || '';
+  const sent = l.reasoningEffort || '';
+  if (!requested && !sent) return '';
+  const value = sent ? sent + (l.thinkingBudget ? ' (' + l.thinkingBudget + ')' : '') : t('未发送');
+  return requested && requested !== sent ? requested + ' → ' + value : value;
+}
+
 // 日志模型单元格：服务模型 + 组合徽章 + 回退计数（requestedModel 与服务模型不同时一并显示）
 function logModelCell(l) {
   let html = '<span class="mono hint-xs">' + esc(l.model || '-') + '</span>';
+  const effort = logThinkingLabel(l);
+  if (effort) html += '<span class="log-req-model">' + t('推理等级') + ': ' + esc(effort) + '</span>';
   if (l.requestedModel && l.requestedModel !== l.model) {
     html += '<span class="log-req-model">' + t('请求: ') + esc(l.requestedModel) + '</span>';
   }
@@ -158,7 +170,7 @@ function logMatches(l) {
   }
   if (_logSearch) {
     const q = _logSearch.toLowerCase();
-    const hay = [l.model, l.requestedModel, l.accountEmail, l.connectionEmail, l.providerName, l.id,
+    const hay = [l.model, l.requestedModel, l.upstreamModelId, l.requestedReasoningEffort, l.reasoningEffort, l.accountEmail, l.connectionEmail, l.providerName, l.id,
       (l.comboName || ''), (l.error || '')].filter(Boolean).join(' ').toLowerCase();
     if (hay.indexOf(q) === -1) return false;
   }
@@ -271,7 +283,7 @@ function renderLogList() {
     const st = l.completed
       ? '<span class="log-status ok">' + t('完成') + '</span>'
       : '<span class="log-status fail">' + t('失败') + '</span>';
-    const model = l.requestedModel || l.model || '-';
+    const model = [l.model || l.requestedModel || '-', logThinkingLabel(l)].filter(Boolean).join(' · ');
     const status = logAttemptStatus(attempts);
     const result = status ? 'HTTP ' + esc(String(status)) : (l.completed ? t('完成') : t('失败'));
     const when = l.startedAt ? new Date(l.startedAt).toLocaleTimeString(LC()) : '-';
@@ -453,6 +465,10 @@ function openLogDetail(idx) {
     [t('模型'), l.model || '-']
   ];
   if (l.requestedModel) summaryRows.push([t('请求模型'), l.requestedModel]);
+  if (l.upstreamModelId) summaryRows.push([t('上游模型 ID'), l.upstreamModelId]);
+  if (l.requestedReasoningEffort) summaryRows.push([t('请求推理等级'), l.requestedReasoningEffort + (l.requestedThinkingBudget ? ' (' + l.requestedThinkingBudget + ')' : '')]);
+  if (l.requestedReasoningEffort || l.reasoningEffort) summaryRows.push([t('发送的推理设置'), l.reasoningEffort || t('未发送')]);
+  if (l.thinkingBudget) summaryRows.push([t('推理 Token 预算'), formatTokenCount(l.thinkingBudget)]);
   if (l.comboId) summaryRows.push([t('组合'), l.comboName || l.comboId]);
   const fallbackCount = Number(l.fallbackCount) || 0;
   summaryRows.push([t('回退'), l.fallbackUsed

@@ -217,9 +217,13 @@ var apiMessages = map[string]map[locale]string{
 		localeZH: "opencode 配置已保存",
 		localeEN: "OpenCode config saved",
 	},
-	"opencode_config_refresh_failed": {
-		localeZH: "OpenCode 配置已保存，但运行状态刷新失败",
-		localeEN: "OpenCode config was saved, but runtime refresh failed",
+	"opencode_config_update_failed": {
+		localeZH: "OpenCode 配置更新未能完整应用，请检查服务日志",
+		localeEN: "OpenCode config update could not be fully applied; check the service log",
+	},
+	"proxy_config_update_failed": {
+		localeZH: "代理配置未能更新，请检查服务日志",
+		localeEN: "Proxy configuration could not be updated; check the service log",
 	},
 	"opencode_runtime_reset": {
 		localeZH: "Zen 本地状态已清除，请重新发送请求验证上游状态",

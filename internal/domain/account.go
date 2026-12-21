@@ -49,7 +49,8 @@ type Model struct {
 	// ThinkingLevels lists the reasoning efforts the model actually accepts
 	// (e.g. ["low","medium","high"]). Empty means unknown; a requested effort
 	// outside a non-empty list is dropped before the upstream call.
-	ThinkingLevels []string `json:"thinkingLevels,omitempty"`
+	ThinkingLevels   []string `json:"thinkingLevels,omitempty"`
+	ThinkingDeclared bool     `json:"thinkingDeclared,omitempty"` // supplied by discovery; manual settings take priority
 	// InputModalities / OutputModalities describe what the model accepts and
 	// produces ("text", "image", "audio", ...). Empty means unknown.
 	InputModalities  []string `json:"inputModalities,omitempty"`

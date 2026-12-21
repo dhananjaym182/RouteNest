@@ -20,6 +20,9 @@ type MessagesRequest struct {
 	TopK              int               `json:"top_k,omitempty"`
 	Stop              json.RawMessage   `json:"stop_sequences,omitempty"`
 	Thinking          json.RawMessage   `json:"thinking,omitempty"`
+	OutputConfig      map[string]any    `json:"output_config,omitempty"`
+	ReasoningEffort   string            `json:"reasoning_effort,omitempty"`
+	Reasoning         map[string]any    `json:"reasoning,omitempty"`
 	Tools             json.RawMessage   `json:"tools,omitempty"`
 	ToolChoice        json.RawMessage   `json:"tool_choice,omitempty"`
 	Metadata          json.RawMessage   `json:"metadata,omitempty"`
@@ -38,6 +41,7 @@ func MessagesToOpenAI(req MessagesRequest, opts Options) (map[string]any, error)
 		Model: req.Model, MaxTokens: req.MaxTokens, Stream: req.Stream,
 		Temperature: req.Temperature, TopP: req.TopP, System: req.System,
 		Messages: msgs, Tools: req.Tools, ToolChoice: req.ToolChoice, Thinking: req.Thinking,
+		OutputConfig: req.OutputConfig, ReasoningEffort: req.ReasoningEffort, Reasoning: req.Reasoning,
 	}, opts)
 	return openAIReq, err
 }

@@ -389,3 +389,18 @@ func TestConfigUpdateValidatesContextSaver(t *testing.T) {
 		t.Fatalf("legacy context saver not migrated = %+v", f.cfg.ContextSaver)
 	}
 }
+
+func TestConfigUpdateReturnsProxyPersistenceFailure(t *testing.T) {
+	h, f := newConfigHandler()
+	wantErr := errors.New("disk full")
+	h.SetProxyChecked = func(*configpkg.Proxy) error { return wantErr }
+	before := f.cfg.Clone()
+	rec := httptest.NewRecorder()
+	h.Update(rec, httptest.NewRequest(http.MethodPost, "/admin/api/config/update", strings.NewReader(`{"contextSaver":{"enabled":true,"minTokens":128}}`)))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusInternalServerError, rec.Body.String())
+	}
+	if f.cfg.ContextSaver.Enabled != before.ContextSaver.Enabled {
+		t.Fatalf("failed persistence changed live fixture: before=%+v after=%+v", before.ContextSaver, f.cfg.ContextSaver)
+	}
+}

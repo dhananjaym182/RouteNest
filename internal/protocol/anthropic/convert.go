@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"routenest/internal/protocol"
+	"routenest/internal/protocol/reasoning"
 )
 
 // Message is one Anthropic message with an already-decoded content value.
@@ -20,16 +21,19 @@ type Message struct {
 
 // Request is the subset of the Anthropic request used for conversion.
 type Request struct {
-	Model       string
-	MaxTokens   int
-	Stream      bool
-	Temperature float64
-	TopP        float64
-	System      json.RawMessage
-	Messages    []Message
-	Tools       json.RawMessage
-	ToolChoice  json.RawMessage
-	Thinking    json.RawMessage
+	Model           string
+	MaxTokens       int
+	Stream          bool
+	Temperature     float64
+	TopP            float64
+	System          json.RawMessage
+	Messages        []Message
+	Tools           json.RawMessage
+	ToolChoice      json.RawMessage
+	Thinking        json.RawMessage
+	OutputConfig    map[string]any
+	ReasoningEffort string
+	Reasoning       map[string]any
 }
 
 // Options carries caller policy that is not part of the wire request.
@@ -118,20 +122,31 @@ func ToOpenAI(req Request, opts Options) (map[string]any, error) {
 	if req.TopP != 0 {
 		openAI["top_p"] = req.TopP
 	}
-	// Anthropic thinking maps to OpenAI reasoning_effort: disabled -> "none"
-	// (removed later by the upstream body builder), enabled/adaptive -> default.
+	// Keep native controls for a Messages upstream, and derive a portable
+	// effort for Chat, Responses and Gemini. An explicit effort wins over a default.
+	if req.OutputConfig != nil {
+		openAI["output_config"] = req.OutputConfig
+	}
+	if req.Reasoning != nil {
+		openAI["reasoning"] = req.Reasoning
+	}
+	if req.ReasoningEffort != "" {
+		openAI["reasoning_effort"] = req.ReasoningEffort
+	}
 	if req.Thinking != nil {
-		var thinking struct {
-			Type string `json:"type"`
-		}
+		var thinking map[string]any
 		if err := json.Unmarshal(req.Thinking, &thinking); err == nil {
-			switch thinking.Type {
-			case "enabled", "adaptive":
-				openAI["reasoning_effort"] = opts.ReasoningEffort
-			case "disabled":
-				openAI["reasoning_effort"] = "none"
+			switch thinking["type"] {
+			case "enabled", "adaptive", "disabled":
+				if thinking["budget_tokens"] == nil && reasoning.Read(openAI) == "" && opts.ReasoningEffort != "" {
+					openAI["reasoning_effort"] = opts.ReasoningEffort
+				}
+				openAI["thinking"] = thinking
 			}
 		}
+	}
+	if effort := reasoning.Read(openAI); effort != "" {
+		openAI["reasoning_effort"] = effort
 	}
 	if req.Tools != nil {
 		var toolsArr []any

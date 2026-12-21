@@ -155,7 +155,7 @@ func TestSSEWriterToolCalls(t *testing.T) {
 			completed = e.Data
 		}
 	}
-	if added == nil || added["output_index"] != float64(1) {
+	if added == nil || added["output_index"] != float64(0) {
 		t.Fatalf("tool item not announced: %v", added)
 	}
 	if argsDone == nil || argsDone["arguments"] != `{"q":"x"}` {
@@ -212,6 +212,42 @@ func TestSSEWriterCompleteText(t *testing.T) {
 	}
 }
 
+func TestStreamReasoningAndParallelToolsHaveDistinctItems(t *testing.T) {
+	rec := httptest.NewRecorder()
+	s := NewSSEWriter(rec)
+	st := &StreamState{}
+	s.EmitDelta(map[string]any{"reasoning_content": "summary"}, st)
+	s.EmitDelta(map[string]any{"content": "answer"}, st)
+	s.EmitDelta(map[string]any{"tool_calls": []any{
+		map[string]any{"id": "a", "function": map[string]any{"name": "read", "arguments": "{}"}},
+		map[string]any{"id": "b", "function": map[string]any{"name": "read", "arguments": "{}"}},
+	}}, st)
+	s.Complete(st, Usage{})
+	ids := map[string]bool{}
+	var completed []any
+	for _, e := range parseSSE(t, rec.Body.String()) {
+		if e.Name == "response.output_item.added" {
+			id := e.Data["item"].(map[string]any)["id"].(string)
+			if ids[id] || e.Data["output_index"] != float64(len(ids)) {
+				t.Errorf("duplicate or out-of-order stream item: %v", e.Data)
+			}
+			ids[id] = true
+		}
+		if e.Name == "response.completed" {
+			completed = e.Data["response"].(map[string]any)["output"].([]any)
+		}
+	}
+	if len(completed) != 4 {
+		t.Fatalf("got %d complete items", len(completed))
+	}
+	for i, kind := range []string{"reasoning", "message", "function_call", "function_call"} {
+		item := completed[i].(map[string]any)
+		if item["type"] != kind || !ids[item["id"].(string)] {
+			t.Errorf("wrong completed item %v", item)
+		}
+	}
+}
+
 func TestSSEWriterParallelToolCalls(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s := NewSSEWriter(rec)
@@ -233,7 +269,7 @@ func TestSSEWriterParallelToolCalls(t *testing.T) {
 
 	events := parseSSE(t, rec.Body.String())
 
-	// Should have two output_item.added for tool calls (indices 1 and 2)
+	// With no text, the calls are the first two output items.
 	addedCount := 0
 	argsDoneCount := 0
 	itemDoneCount := 0
@@ -241,19 +277,19 @@ func TestSSEWriterParallelToolCalls(t *testing.T) {
 	for _, e := range events {
 		switch e.Name {
 		case "response.output_item.added":
-			if e.Data["output_index"] != float64(0) { // skip text output_index 0
+			if e.Data["item"].(map[string]any)["type"] == "function_call" {
 				addedCount++
 			}
 		case "response.function_call_arguments.done":
 			argsDoneCount++
 			idx := e.Data["output_index"]
-			if idx == float64(1) {
+			if idx == float64(0) {
 				call1Args = e.Data["arguments"].(string)
-			} else if idx == float64(2) {
+			} else if idx == float64(1) {
 				call2Args = e.Data["arguments"].(string)
 			}
 		case "response.output_item.done":
-			if e.Data["output_index"] != float64(0) {
+			if e.Data["item"].(map[string]any)["type"] == "function_call" {
 				itemDoneCount++
 			}
 		}
@@ -314,10 +350,10 @@ func TestSSEWriterInterleavedToolCalls(t *testing.T) {
 	if len(argsDone) != 2 {
 		t.Fatalf("expected 2 tool calls, got %d", len(argsDone))
 	}
-	if argsDone[1] != `{"a":12` {
-		t.Fatalf("call 1 args = %q, want %q", argsDone[1], `{"a":12`)
+	if argsDone[0] != `{"a":12` {
+		t.Fatalf("call 1 args = %q, want %q", argsDone[0], `{"a":12`)
 	}
-	if argsDone[2] != `{"b":3` {
-		t.Fatalf("call 2 args = %q, want %q", argsDone[2], `{"b":3`)
+	if argsDone[1] != `{"b":3` {
+		t.Fatalf("call 2 args = %q, want %q", argsDone[1], `{"b":3`)
 	}
 }

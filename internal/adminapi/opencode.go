@@ -219,7 +219,7 @@ func (h *Opencode) Update(w http.ResponseWriter, r *http.Request) {
 	if h.SetChecked != nil {
 		if err := h.SetChecked(cfg); err != nil {
 			h.logf("admin: opencode config runtime refresh failed: %v", err)
-			httpx.WriteAPI(w, http.StatusInternalServerError, httpx.Response{Error: h.msg(r, "opencode_config_refresh_failed")})
+			httpx.WriteAPI(w, http.StatusInternalServerError, httpx.Response{Error: h.msg(r, "opencode_config_update_failed")})
 			return
 		}
 	} else {

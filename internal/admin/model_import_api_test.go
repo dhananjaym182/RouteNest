@@ -60,6 +60,22 @@ func TestModelImportAdapterContracts(t *testing.T) {
 	}
 }
 
+func TestNativeDraftPreviewUsesConfiguredProtocol(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-goog-api-key") != "fixture" || r.URL.Path != "/v1beta/models" {
+			w.WriteHeader(400)
+			return
+		}
+		_, _ = w.Write([]byte(`{"models":[{"name":"models/gemini-3-flash-preview"}]}`))
+	}))
+	defer srv.Close()
+	rec := httptest.NewRecorder()
+	handleModelImportPreview(rec, httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"baseURL":"`+srv.URL+`/v1beta","apiProtocol":"gemini","apiKey":"fixture","name":"New"}`)))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"modelId":"gemini-3-flash-preview"`) {
+		t.Fatalf("draft preview status=%d: %s", rec.Code, rec.Body.String())
+	}
+}
+
 // Upstream discovery failure is a 200 with {error}, not an HTTP error.
 func TestModelImportPreviewDiscoveryFailureEnvelope(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

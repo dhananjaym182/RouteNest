@@ -198,6 +198,12 @@ func TestSelectRecentMessagesKeepsToolBlockIntact(t *testing.T) {
 // TestFallbackTruncateDropsOrphanToolResults ensures backward truncation never
 // keeps a `tool` message without its preceding assistant tool_calls.
 func TestFallbackTruncateDropsOrphanToolResults(t *testing.T) {
+	resetZenState(t)
+	cfg := zen.DefaultConfig()
+	cfg.Compaction.Auto = true
+	zen.ConfigMu.Lock()
+	zen.Config = cfg
+	zen.ConfigMu.Unlock()
 	params := map[string]any{"messages": []any{
 		map[string]any{"role": "system", "content": "sys"},
 		map[string]any{
@@ -242,6 +248,88 @@ func TestClampCompactTriggerUsesModelWindow(t *testing.T) {
 	}
 	if got := clampCompactTrigger(200000, 20000, 0); got != 200000 {
 		t.Fatalf("unknown context should leave trigger unchanged, got %d", got)
+	}
+}
+
+func TestEffectiveCompactContextHonorsModelWindow(t *testing.T) {
+	cases := []struct {
+		name  string
+		model domain.Model
+		want  int
+	}{
+		{"locked 1M", domain.Model{Context: 1048576, MetaLocked: true}, 1048576},
+		{"unlocked 1M", domain.Model{Context: 1048576}, 1048576},
+		{"remote synthetic 1M", domain.Model{ID: "remote/unknown", Source: "remote", Context: 1048576}, DefaultCompactContext},
+		{"remote known 1M", domain.Model{ID: "google/gemini-3.8-flash", Source: "remote", Context: 1048576}, 1048576},
+		{"remote locked synthetic-looking 1M", domain.Model{ID: "remote/unknown", Source: "remote", Context: 1048576, MetaLocked: true}, 1048576},
+		{"catalog window", domain.Model{Context: 32000}, 32000},
+		{"unknown", domain.Model{}, DefaultCompactContext},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := EffectiveCompactContext(tc.model); got != tc.want {
+				t.Fatalf("EffectiveCompactContext(%+v) = %d, want %d", tc.model, got, tc.want)
+			}
+		})
+	}
+}
+
+// A 1M-window model with ~160K tokens in the request must not be compacted;
+// the retired 128K ceiling used to fire well before the real window.
+func TestMaybeCompactHonorsLargeModelWindow(t *testing.T) {
+	resetZenState(t)
+	cfg := zen.DefaultConfig()
+	cfg.Compaction.Auto = true
+	zen.ConfigMu.Lock()
+	zen.Config = cfg
+	zen.ConfigMu.Unlock()
+
+	params := map[string]any{
+		"model": "wide-model",
+		"messages": []any{
+			map[string]any{"role": "user", "content": strings.Repeat("x", 500000)},
+		},
+	}
+	before, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zm := domain.Model{ID: "wide-model", Context: 1048576, Output: 32768}
+	if out := MaybeCompact(params, zm, ""); out.Changed {
+		t.Fatalf("compaction fired below the model window: %+v", out)
+	}
+	after, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("messages changed below the model window")
+	}
+}
+
+func TestFallbackTruncateHonorsAutoToggle(t *testing.T) {
+	resetZenState(t)
+	cfg := zen.DefaultConfig()
+	cfg.Compaction.Auto = false
+	zen.ConfigMu.Lock()
+	zen.Config = cfg
+	zen.ConfigMu.Unlock()
+	params := map[string]any{"messages": []any{
+		map[string]any{"role": "user", "content": strings.Repeat("x", 4000)},
+	}}
+	before, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := FallbackTruncate(params, domain.Model{ID: "m", Context: 1000, Output: 100}); out.Changed {
+		t.Fatalf("fallback truncation ran while compaction was disabled: %+v", out)
+	}
+	after, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("fallback truncation mutated messages while disabled")
 	}
 }
 

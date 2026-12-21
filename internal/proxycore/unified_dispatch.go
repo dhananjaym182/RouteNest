@@ -12,6 +12,7 @@ import (
 	"routenest/internal/contextsaving"
 	"routenest/internal/dispatch"
 	"routenest/internal/domain"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/providers"
 	"routenest/internal/routing"
 	"routenest/internal/zen"
@@ -90,6 +91,7 @@ func traceToAttemptLog(trace []dispatch.TraceRecord) []domain.AttemptLog {
 		}
 		out = append(out, domain.AttemptLog{
 			Model: record.ModelID, UpstreamModelID: record.UpstreamModelID,
+			ReasoningEffort: record.ReasoningEffort, ThinkingBudget: record.ThinkingBudget,
 			Order: record.Order, Group: record.Group, Status: record.StatusCode,
 			Outcome: outcome, DispatchOutcome: record.Outcome,
 			Reason: record.Reason, DurationMs: record.DurationMS,
@@ -116,11 +118,13 @@ func (call *unifiedDispatchCall) applyPlanMetadata(combo domain.ModelCombo, isCo
 		return
 	}
 	call.reqLog.PlannerExclusions = exclusionLogs(call.diagnostics.Exclusions)
-	if call.diagnostics.RequestedModel != "" && call.diagnostics.RequestedModel != call.reqLog.Model {
+	if call.reqLog.RequestedModel == "" && call.diagnostics.RequestedModel != "" && call.diagnostics.RequestedModel != call.reqLog.Model {
 		call.reqLog.RequestedModel = call.diagnostics.RequestedModel
 	}
 	if isCombo {
-		call.reqLog.RequestedModel = combo.ID
+		if call.reqLog.RequestedModel == "" {
+			call.reqLog.RequestedModel = combo.ID
+		}
 		call.reqLog.ComboID = combo.ID
 		call.reqLog.ComboName = combo.Name
 	}
@@ -140,6 +144,9 @@ func (call *unifiedDispatchCall) apply(result dispatch.Result) {
 	if serving.LogicalModelID != "" {
 		call.params["model"] = serving.LogicalModelID
 		if call.reqLog != nil {
+			if call.reqLog.RequestedModel == "" && call.request.RequestedModel != serving.LogicalModelID {
+				call.reqLog.RequestedModel = call.request.RequestedModel
+			}
 			call.reqLog.Model = serving.LogicalModelID
 		}
 	}
@@ -158,6 +165,9 @@ func (call *unifiedDispatchCall) apply(result dispatch.Result) {
 		call.reqLog.ID = result.RequestID
 	}
 	call.reqLog.BudgetAttemptID = result.AttemptID
+	sent := reasoning.Sent(call.params)
+	call.reqLog.ReasoningEffort, call.reqLog.ThinkingBudget = sent.Effort, sent.Budget
+	call.reqLog.UpstreamModelID = serving.UpstreamModelID
 	stampUpstream(call.reqLog, call.params)
 	if serving.ProviderID == "opencode" {
 		call.reqLog.Upstream = zen.UpstreamOpenCode
@@ -208,7 +218,7 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 		return nil, err
 	} else if replaced {
 		log.Printf("  %s model %q %s; falling back to %q", protocol, model, reason, target)
-		if reqLog != nil {
+		if reqLog != nil && reqLog.RequestedModel == "" {
 			reqLog.RequestedModel = model
 		}
 		model = target
@@ -253,6 +263,8 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 	}
 	if reqLog != nil {
 		reqLog.ToolNames = clampParamsToolNames(params)
+		requested := reasoning.Track(params)
+		reqLog.RequestedReasoningEffort, reqLog.RequestedThinkingBudget = requested.Effort, requested.Budget
 	}
 	mode := cfg.DispatchMode
 	var (

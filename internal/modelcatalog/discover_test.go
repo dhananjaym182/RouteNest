@@ -249,3 +249,16 @@ func TestParseGitHubModelsFiltersUnsupportedAndDisabled(t *testing.T) {
 		t.Fatalf("entries = %+v", entries)
 	}
 }
+func TestCatalogReasoningDeclarations(t *testing.T) {
+	entries, err := ParseModels([]byte(`{"data":[
+		{"id":"codex","supported_reasoning_levels":[{"effort":"high"},{"effort":"xhigh"}]},
+		{"id":"messages","capabilities":{"effort":{"low":{"supported":true},"max":{"supported":true},"medium":{"supported":false}}}},
+		{"id":"unknown","supported_parameters":["reasoning"],"reasoning":true}
+	]}`))
+	if err != nil || len(entries) != 3 {
+		t.Fatalf("%v %v", entries, err)
+	}
+	if strings.Join(entries[0].ThinkingLevels, ",") != "high,xhigh" || strings.Join(entries[1].ThinkingLevels, ",") != "low,max" || len(entries[2].ThinkingLevels) != 0 {
+		t.Fatalf("levels = %+v", entries)
+	}
+}

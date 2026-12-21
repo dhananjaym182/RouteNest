@@ -16,8 +16,27 @@ func TestDefaultZen(t *testing.T) {
 	if z.MaxConcurrency != 8 || z.Retries != 3 || !z.Failover {
 		t.Errorf("unexpected tuning defaults: %+v", z)
 	}
-	if !z.Compaction.Auto || z.Compaction.Buffer != 20000 || z.Compaction.KeepTokens != 8000 || z.Compaction.MaxSummary != 4096 {
+	if z.Compaction.Auto || z.Compaction.Buffer != 20000 || z.Compaction.KeepTokens != 8000 || z.Compaction.MaxSummary != 4096 {
 		t.Errorf("unexpected compaction defaults: %+v", z.Compaction)
+	}
+}
+
+func TestZenCompactionRequiresOptIn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ZenPath)
+	for _, tc := range []struct {
+		data string
+		auto bool
+	}{
+		{`{}`, false}, {`{"compaction":{"buffer":1000}}`, false},
+		{`{"compaction":{"auto":false}}`, false}, {`{"compaction":{"auto":true}}`, true},
+	} {
+		if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		z, err := LoadZen(path, testZenBase)
+		if err != nil || z.Compaction.Auto != tc.auto {
+			t.Errorf("%s: auto=%t, err=%v", tc.data, z.Compaction.Auto, err)
+		}
 	}
 }
 

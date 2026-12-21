@@ -42,6 +42,9 @@ func TestBuildModelsListAppliesPolicy(t *testing.T) {
 		if id == "gpt-5" {
 			entry = e
 		}
+		if (id == "fast" || id == "gpt-5") && (e["reasoning"] != true || fmt.Sprint(e["supported_reasoning_efforts"]) != "[low]" || fmt.Sprint(e["thinking_levels"]) != "[low]") {
+			t.Errorf("missing reasoning declaration on %s: %v", id, e)
+		}
 	}
 	joined := strings.Join(ids, ",")
 	if strings.Contains(joined, "gpt-4-mini") {

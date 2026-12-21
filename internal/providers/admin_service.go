@@ -52,8 +52,15 @@ func AccountOutcomes(logs []domain.RequestLog) map[string][]int {
 // model projection. A validation failure returns an error whose message is
 // meant for the operator.
 func SaveCustomProvider(p CustomProvider) (CustomProvider, error) {
+	return SaveCustomProviderWithPreview(p, "")
+}
+
+// SaveCustomProviderWithPreview attaches levels only for explicitly selected
+// IDs. A missing or superseded preview cannot change the saved membership.
+func SaveCustomProviderWithPreview(p CustomProvider, previewID string) (CustomProvider, error) {
 	modelLifecycleMu.Lock()
 	defer modelLifecycleMu.Unlock()
+	previousID := p.ID
 	p.Name = strings.TrimSpace(p.Name)
 	p.BaseURL = strings.TrimSpace(strings.TrimRight(p.BaseURL, "/"))
 	p.APIKey = strings.TrimSpace(p.APIKey)
@@ -202,6 +209,22 @@ func SaveCustomProvider(p CustomProvider) (CustomProvider, error) {
 	}
 	saved := Upsert(&p)
 	syncModels() // 模型列表 / 回退链立即反映变更
+	if previewID != "" {
+		if batch, err := PendingImport(previewID); err == nil && batch.ProviderID == previousID && batch.SourceBaseURL == saved.BaseURL && batch.SourceProtocol == Protocol(&saved) && time.Since(batch.CreatedAt) < time.Hour {
+			levels := make(map[string][]string)
+			for _, item := range batch.Items {
+				if len(item.ThinkingLevels) > 0 {
+					levels[item.ModelID] = item.ThinkingLevels
+				}
+			}
+			if len(levels) > 0 {
+				reconcileProviderOfferings(saved, nil, nil, levels)
+			}
+			if previousID == "" {
+				DiscardImport(previewID)
+			}
+		}
+	}
 	log.Printf("admin: provider saved name=%s models=%d enabled=%v", saved.Name, len(saved.ModelIDs), saved.Enabled)
 	return saved, nil
 }

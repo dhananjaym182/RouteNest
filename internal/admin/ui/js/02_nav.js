@@ -111,7 +111,10 @@ function applyTab(name){
     if (typeof applyRoutingAccess === 'function') applyRoutingAccess();
     loadModels().then(() => { loadConfig(); if (typeof maybeLoadRouteInspector === 'function') maybeLoadRouteInspector(); });
   }
-  else if (name === 'models') { loadGlobal(); loadModels().then(() => { loadConfig(); }); }
+  else if (name === 'models') {
+    switchPageSubTab('modelviews', 'catalog', true);
+    loadGlobal(); loadModels().then(() => { loadConfig(); });
+  }
   else if (name === 'combos') { loadCombos(); }
   else if (name === 'network') { loadGlobal(); loadClineProxyConfig(); }
   else if (name === 'providers') { loadGlobal(); loadProviders(); loadConnections(); }
@@ -265,7 +268,9 @@ function switchPageSubTab(page, sub, skipSave) {
     });
   }
   if (!skipSave) {
-    try { localStorage.setItem(SUBTAB_KEY_PREFIX + page, sub); } catch(e) {}
+    if (page !== 'modelviews') {
+      try { localStorage.setItem(SUBTAB_KEY_PREFIX + page, sub); } catch(e) {}
+    }
     onPageSubTabShown(page, sub);
     // 子页切换后立即刷新悬浮保存条：调优卡的保存条只在其子页显示，切走即收起
     refreshSaveBar();
@@ -298,6 +303,7 @@ document.querySelectorAll('.page-subtabs').forEach(nav => {
     });
   });
   // 恢复上次选中的子页
+  if (nav.dataset.page === 'modelviews') return;
   let saved = null;
   try { saved = localStorage.getItem(SUBTAB_KEY_PREFIX + nav.dataset.page); } catch(e) {}
   if (saved && saved !== nav.querySelector('.subtab.active')?.dataset.sub && nav.querySelector('.subtab[data-sub="' + saved + '"]')) {

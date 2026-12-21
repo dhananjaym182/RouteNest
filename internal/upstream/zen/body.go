@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"routenest/internal/protocol/openaichat"
+	"routenest/internal/protocol/reasoning"
 )
 
 // AnonymousCoreTools are the tool names the anonymous free tier expects. The
@@ -293,8 +294,8 @@ func BuildChatBody(params map[string]any, stream bool, anonymous bool, opts Body
 			body["model"] = strings.TrimPrefix(model, "opencode/")
 		}
 	}
-	delete(body, "reasoning_effort")
-	delete(body, "reasoningEffort")
+	reasoning.Chat(body)
+	reasoning.Record(params, body)
 	openaichat.SanitizeTools(body)
 	return body
 }

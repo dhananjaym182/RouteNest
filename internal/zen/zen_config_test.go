@@ -1,6 +1,8 @@
 package zen
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -8,6 +10,36 @@ import (
 	"routenest/internal/domain"
 	"routenest/internal/providerstate"
 )
+
+func TestSetConfigCheckedDoesNotPublishWhenPersistenceFails(t *testing.T) {
+	ConfigMu.Lock()
+	oldConfig := Config
+	Config = DefaultConfig()
+	ConfigMu.Unlock()
+	oldResolver := DataPathResolver
+	dir := t.TempDir()
+	blocker := filepath.Join(dir, "not-a-directory")
+	if err := os.WriteFile(blocker, []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	DataPathResolver = func(string) string { return filepath.Join(blocker, "zen.json") }
+	t.Cleanup(func() {
+		ConfigMu.Lock()
+		Config = oldConfig
+		ConfigMu.Unlock()
+		DataPathResolver = oldResolver
+	})
+
+	before := GetConfig()
+	next := GetConfig()
+	next.Compaction.Auto = !before.Compaction.Auto
+	if err := SetConfigChecked(next); err == nil {
+		t.Fatal("SetConfigChecked returned nil after the config save failed")
+	}
+	if got := GetConfig(); got.Compaction.Auto != before.Compaction.Auto {
+		t.Fatalf("failed config save published auto=%v, want prior value %v", got.Compaction.Auto, before.Compaction.Auto)
+	}
+}
 
 // GetConfig returns a private snapshot: editing it cannot change published
 // state, so request-path readers never race with an admin update.

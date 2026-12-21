@@ -119,12 +119,13 @@ func SetConfigChecked(c *ConfigData) error {
 	c.NormalizeForSave(APIBase)
 	ConfigMu.Lock()
 	previous := cloneConfig(getConfigLocked())
+	if err := config.SaveZen(DataPathResolver(config.ZenPath), c); err != nil {
+		ConfigMu.Unlock()
+		log.Printf("zen config save failed: %v", err)
+		return err
+	}
 	Config = c
 	ConfigMu.Unlock()
-
-	if err := config.SaveZen(DataPathResolver(config.ZenPath), c); err != nil {
-		log.Printf("zen config save failed: %v", err)
-	}
 	// 关闭故障转移时立即解除已武装的窗口：否则 UI 仍显示“故障转移中”，
 	// 反向降级 clineFailoverToZen 也会被旧窗口挡住直到超时。
 	if !c.Failover {

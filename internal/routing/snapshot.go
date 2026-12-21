@@ -571,6 +571,11 @@ func DispatchAttempts(plan CandidatePlan) []dispatch.CandidateAttempt {
 	order := 0
 	for _, candidate := range plan.Candidates {
 		credentials := candidate.Credentials
+		var levels *[]string
+		if len(candidate.Offering.ThinkingLevels) > 0 {
+			values := append([]string(nil), candidate.Offering.ThinkingLevels...)
+			levels = &values
+		}
 		if len(credentials) == 0 {
 			credentials = []domain.CredentialID{""}
 		}
@@ -583,7 +588,8 @@ func DispatchAttempts(plan CandidatePlan) []dispatch.CandidateAttempt {
 			attempts = append(attempts, dispatch.CandidateAttempt{
 				Order: order, Group: candidate.Group,
 				LogicalModelID: candidate.ModelID, UpstreamModelID: candidate.UpstreamModelID,
-				ProviderID: candidate.ProviderID, ProviderName: candidate.ProviderName,
+				ThinkingLevels: levels,
+				ProviderID:     candidate.ProviderID, ProviderName: candidate.ProviderName,
 				AdapterID: candidate.AdapterID, CredentialID: credentialID,
 				EgressID: candidate.Egress.Endpoint, EgressMode: string(candidate.Egress.Mode),
 				EgressSource: candidate.Egress.Source, EgressProxyURL: proxyURL,

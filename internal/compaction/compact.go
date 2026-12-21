@@ -483,25 +483,32 @@ type CompactOutcome struct {
 	Note    string
 }
 
-// DefaultCompactContextCeiling 压缩预算的保守封顶：cline-pool 远程同步会给未知模型
-// 默认 1M 上下文（models_sync），但真实窗口往往小得多 —— 不封顶的话压缩阈值高达
-// ~4MB，永远不触发，等上游先报错。此封顶只影响压缩/截断预算，展示值不变。
-const DefaultCompactContextCeiling = 128000
+// DefaultCompactContext 是模型没有声明上下文窗口时使用的保守默认值。
+const DefaultCompactContext = 200000
 
-// EffectiveCompactContext 返回用于压缩/截断预算的有效上下文窗口：
-// 管理页显式锁定（MetaLocked）的值优先；否则把解析出的窗口封顶在保守上限。
+// DefaultCompactContextCeiling is retained for callers that need a fallback
+// context when no candidate model metadata exists. It is no longer a cap:
+// explicit and catalog-defined model windows (including 1M) are honoured as-is.
+const DefaultCompactContextCeiling = DefaultCompactContext
+
+// EffectiveCompactContext 返回用于压缩/截断预算的有效上下文窗口。
+// 模型声明了上下文窗口（管理页锁定值、provider 元数据或同步目录）时直接采用，
+// 不再被固定上限截断；只有完全未知时才回落到 200K 默认值。
 func EffectiveCompactContext(zm domain.Model) int {
-	if zm.MetaLocked && zm.Context > 0 {
+	// Cline's model sync fills missing limits with 1M for display/edit
+	// prefill only. That synthetic value is not evidence of a real context
+	// window and would postpone both proactive compaction and emergency
+	// truncation until well after many upstreams reject the request.
+	if zm.Source == models.SourceRemote && !zm.MetaLocked && zm.Context == 1048576 {
+		if meta, ok := routing.LookupClineModelMeta(zm.ID); ok && meta.Context > 0 {
+			return meta.Context
+		}
+		return DefaultCompactContext
+	}
+	if zm.Context > 0 {
 		return zm.Context
 	}
-	context := zm.Context
-	if context <= 0 {
-		context = 200000
-	}
-	if context > DefaultCompactContextCeiling {
-		return DefaultCompactContextCeiling
-	}
-	return context
+	return DefaultCompactContext
 }
 
 // ModelForCompaction resolves the best-known context/output metadata for a
@@ -759,13 +766,16 @@ func findExistingSummary(messages []any, upTo int) string {
 }
 
 // FallbackTruncate 摘要失败时退回尾部截断：保留 system + 尾部消息至 60% 预算。
+// 自动压缩关闭时它是 no-op，避免任何调用路径静默改写历史。
 func FallbackTruncate(params map[string]any, zm domain.Model) CompactOutcome {
+	if !AutoEnabled() {
+		return CompactOutcome{}
+	}
 	messages, _ := params["messages"].([]any)
 	if len(messages) == 0 {
 		return CompactOutcome{}
 	}
-	// 预算同 MaybeCompact 走有效窗口（默认 1M 会被封顶到保守上限），零值 domain.Model 也
-	// 会落到 200k 默认并封顶，截断预算始终合理。
+	// 预算同 MaybeCompact 走模型的真实上下文窗口；零值 domain.Model 落到默认值。
 	ctxBudget := EffectiveCompactContext(zm)
 	budget := int(float64(ctxBudget) * 0.6)
 	// Tool schemas are sent on every request and cannot be dropped here; leave

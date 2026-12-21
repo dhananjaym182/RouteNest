@@ -1,6 +1,7 @@
 package routing
 
 import (
+	"slices"
 	"sort"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"routenest/internal/domain"
 	"routenest/internal/modelcatalog"
 	"routenest/internal/models"
+	"routenest/internal/protocol/reasoning"
 	"routenest/internal/providers"
 	"routenest/internal/zen"
 )
@@ -48,6 +50,7 @@ func ModelOfferings() ([]domain.ModelOffering, error) {
 		}
 		projected := models.ProjectOfferings([]domain.Model{model}, []models.OfferingSource{{Instance: byProvider[providerID]}})
 		if len(projected) > 0 {
+			projected[0].ThinkingLevels = reasoning.EffectiveLevels(model.ID, model.ThinkingLevels)
 			byKey[key] = projected[0]
 		}
 	}
@@ -74,6 +77,10 @@ func ProviderModelListingEntries(scope config.ModelScope) []map[string]any {
 	if err != nil {
 		return nil
 	}
+	return providerListingEntries(scope, offerings)
+}
+
+func providerListingEntries(scope config.ModelScope, offerings []domain.ModelOffering) []map[string]any {
 	instances, err := providers.SnapshotInstances()
 	if err != nil {
 		return nil
@@ -113,9 +120,7 @@ func ProviderModelListingEntries(scope config.ModelScope) []map[string]any {
 		if offering.Output > 0 {
 			entry["max_output_tokens"] = offering.Output
 		}
-		if len(offering.ThinkingLevels) > 0 {
-			entry["thinking_levels"] = append([]string(nil), offering.ThinkingLevels...)
-		}
+		advertiseThinking(entry, offering.ThinkingLevels)
 		if len(offering.InputModalities) > 0 {
 			entry["input_modalities"] = append([]string(nil), offering.InputModalities...)
 		}
@@ -128,6 +133,51 @@ func ProviderModelListingEntries(scope config.ModelScope) []map[string]any {
 		out = append(out, entry)
 	}
 	return out
+}
+
+func advertiseThinking(entry map[string]any, levels []string) {
+	if len(levels) == 0 {
+		return
+	}
+	entry["reasoning"] = true
+	entry["thinking_levels"] = slices.Clone(levels)
+	entry["supported_reasoning_efforts"] = slices.Clone(levels)
+	options := make([]map[string]string, 0, len(levels))
+	for _, level := range levels {
+		options = append(options, map[string]string{"effort": level, "description": level})
+	}
+	entry["supported_reasoning_levels"] = options
+}
+
+// Unpinned IDs and combos only promise modes common to all eligible routes.
+// A provider-specific name always retains its own declared modes.
+func commonLevels(a, b []string) []string {
+	var out []string
+	for _, level := range a {
+		if slices.Contains(b, level) {
+			out = append(out, level)
+		}
+	}
+	return out
+}
+
+func listingLevels(scope config.ModelScope, offerings []domain.ModelOffering) map[string][]string {
+	byID := map[string][]string{}
+	cfg := liveConfig()
+	for _, o := range offerings {
+		if !o.ProviderEnabled || o.Disabled || o.Delisted || !offeringScopeAllows(scope, o) {
+			continue
+		}
+		levels := o.ThinkingLevels
+		if prefix := cfg.ProviderModelPrefix(string(o.ProviderID)); prefix != "" {
+			byID[prefix+"/"+o.ModelID] = levels
+		}
+		if prev, ok := byID[o.ModelID]; ok {
+			levels = commonLevels(prev, levels)
+		}
+		byID[o.ModelID] = levels
+	}
+	return byID
 }
 
 // offeringScopeAllows reports whether an offering belongs in the client model

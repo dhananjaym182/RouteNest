@@ -15,10 +15,11 @@ function provEditorPayload() {
   const flow = (typeof _providerSetupAuthContext !== 'undefined' && _providerSetupAuthContext && _providerSetupAuthContext.flow) || '';
   const keyInput = _('provKey');
   const apiKey = keyInput ? keyInput.value.trim() : '';
+  const apiProtocol = _('provAPIProtocol') ? _('provAPIProtocol').value : '';
   if (_editingProviderId) {
     // Saved providers still need the account selected in this editor so
     // "read models from this account" does not reuse the old snapshot.
-    const payload = { id: _editingProviderId, authType: authMode };
+    const payload = { id: _editingProviderId, authType: authMode, apiProtocol };
     if (definitionID) payload.definitionId = definitionID;
     if (flow) payload.authFlow = flow;
     if (authMode === 'oauth') payload.connectionIds = (_provConnSel || []).slice();
@@ -27,6 +28,7 @@ function provEditorPayload() {
   }
   return {
     baseURL: _('provBaseURL').value.trim(),
+    apiProtocol,
     apiKey: authMode === 'oauth' ? '' : apiKey,
     headers: parseHeaderText(_('provHeaders').value),
     connectionIds: authMode === 'oauth' ? (_provConnSel || []).slice() : [],
