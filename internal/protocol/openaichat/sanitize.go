@@ -4,9 +4,9 @@
 package openaichat
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
-	"time"
 )
 
 // MaxToolNameLength is the upstream limit for a tool function name: OpenRouter's
@@ -274,7 +274,7 @@ func sanitizeToolFields(m map[string]any) {
 
 // GenToolUseID returns a fallback tool_use block ID for upstreams that omit one.
 func GenToolUseID() string {
-	return fmt.Sprintf("toolu_%x", time.Now().UnixNano())
+	return "toolu_" + rand.Text()
 }
 
 // HasToolUseBlocks reports whether an Anthropic content block array contains a

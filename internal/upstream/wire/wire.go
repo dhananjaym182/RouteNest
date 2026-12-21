@@ -8,6 +8,7 @@ package wire
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -306,7 +307,7 @@ func chatStreamBody(chat map[string]any) []byte {
 }
 
 func randomID() string {
-	return fmt.Sprintf("%x", time.Now().UnixNano())
+	return rand.Text()
 }
 
 func upstreamModel(params map[string]any, fallback string) string {

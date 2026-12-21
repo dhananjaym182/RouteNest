@@ -1,9 +1,8 @@
 package anthropic
 
 import (
-	"fmt"
+	"crypto/rand"
 	"sort"
-	"time"
 
 	"routenest/internal/protocol"
 )
@@ -56,7 +55,7 @@ func (s *StreamState) newToolID() string {
 	if s.ToolID != nil {
 		return s.ToolID()
 	}
-	return fmt.Sprintf("toolu_%x", time.Now().UnixNano())
+	return "toolu_" + rand.Text()
 }
 
 // HasContent reports whether any content event has been produced. Until then the

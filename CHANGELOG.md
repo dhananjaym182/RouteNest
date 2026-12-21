@@ -2,13 +2,14 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
-## [0.5.7] - 2026-12-22
+## [0.5.8] - 2026-12-22
 
 ### Fixed
 
 - Automatic context compaction requires explicit opt-in. Turning it off also prevents emergency truncation and Anthropic history edits. Full contexts return a client-readable `context_length_exceeded` error. Context Saver remains a separate, optional setting.
 - Model discovery exposes reasoning levels for known models and provider declarations. Each routing attempt translates the requested setting using its own offering. Request Logs show the requested and forwarded settings, including thinking budgets and the upstream model ID.
 - Responses preserves shorthand messages, multipart text results, parallel function calls and continuation IDs on native Responses routes. Streamed summaries, messages and tool calls have distinct output items and appear in the completed response.
+- Generated tool and Responses item IDs remain distinct when parallel calls start in the same clock tick on Windows. The v0.5.7 build failed this check and was never published.
 - Models & Offerings opens on Model Catalog. Provider changes refresh both views, and providers that share a model ID appear in their own groups.
 
 ## [0.5.6] - 2026-12-18
@@ -198,7 +199,7 @@ Notable user-facing changes are grouped by release, newest first. Beta releases 
 
 See [release notes](RELEASE_NOTES.md) for installation and verification commands and [data and upgrades](README.md#data-and-upgrades) for backup details.
 
-[0.5.7]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.5.7
+[0.5.8]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.5.8
 [0.5.6]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.5.6
 [0.5.5]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.5.5
 [0.4.0]: https://github.com/dhananjaym182/RouteNest/releases/tag/v0.4.0

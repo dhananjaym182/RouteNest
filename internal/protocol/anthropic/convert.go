@@ -4,6 +4,7 @@
 package anthropic
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -54,7 +55,7 @@ func (o Options) newToolUseID() string {
 	if o.NewToolUseID != nil {
 		return o.NewToolUseID()
 	}
-	return fmt.Sprintf("toolu_%x", time.Now().UnixNano())
+	return "toolu_" + rand.Text()
 }
 
 // ToolsToOpenAI converts Anthropic tool definitions to OpenAI function tools.

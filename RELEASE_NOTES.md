@@ -34,15 +34,15 @@ remain in effect. Back up your data before upgrading. Desktop builds remain unsi
 ## Downloads
 
 The release tag determines the version in every filename. The examples below use
-`0.5.7`; substitute the actual tag without its leading `v`.
+`0.5.8`; substitute the actual tag without its leading `v`.
 
 ### Desktop
 
 | Platform | Artifact | Runtime requirements |
 | --- | --- | --- |
-| Windows x64 | `routenest_0.5.7_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
-| macOS Apple Silicon | `routenest_0.5.7_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
-| Linux x64 desktop | `routenest_0.5.7_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
+| Windows x64 | `routenest_0.5.8_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
+| macOS Apple Silicon | `routenest_0.5.8_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
+| Linux x64 desktop | `routenest_0.5.8_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
 
 Desktop archives contain `routenest-desktop.exe` (Windows) or
 `routenest-desktop` (macOS/Linux), plus `LICENSE` and
@@ -52,11 +52,11 @@ Desktop archives contain `routenest-desktop.exe` (Windows) or
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
-| Linux amd64 | `routenest_0.5.7_headless_linux_amd64` | Raw static executable; no extraction |
-| Linux arm64 | `routenest_0.5.7_headless_linux_arm64` | Raw static executable; no extraction |
-| Debian/Ubuntu amd64 | `routenest_0.5.7_headless_linux_amd64.deb` | Installs binary, unit and docs |
-| Debian/Ubuntu arm64 | `routenest_0.5.7_headless_linux_arm64.deb` | Same layout |
-| Fedora/RHEL x86_64 | `routenest_0.5.7_headless_linux_amd64.rpm` | Installs binary, unit and docs |
+| Linux amd64 | `routenest_0.5.8_headless_linux_amd64` | Raw static executable; no extraction |
+| Linux arm64 | `routenest_0.5.8_headless_linux_arm64` | Raw static executable; no extraction |
+| Debian/Ubuntu amd64 | `routenest_0.5.8_headless_linux_amd64.deb` | Installs binary, unit and docs |
+| Debian/Ubuntu arm64 | `routenest_0.5.8_headless_linux_arm64.deb` | Same layout |
+| Fedora/RHEL x86_64 | `routenest_0.5.8_headless_linux_amd64.rpm` | Installs binary, unit and docs |
 
 The RPM is published for x86_64 only; arm64 users can use the raw binary or `.deb`. Each headless executable has a matching `.spdx.json` SBOM. `SHA256SUMS` covers
 every archive, executable, package and SBOM. GitHub build attestations cover the
@@ -71,7 +71,7 @@ missing attestation.
 ### Headless binary
 
 ```bash
-version=0.5.7
+version=0.5.8
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -97,7 +97,7 @@ shown once.
 ### Debian/Ubuntu package
 
 ```bash
-version=0.5.7
+version=0.5.8
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -113,7 +113,7 @@ sudo systemctl restart routenest
 ### Fedora/RHEL package
 
 ```bash
-version=0.5.7
+version=0.5.8
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \

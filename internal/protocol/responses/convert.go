@@ -3,9 +3,9 @@
 package responses
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -223,9 +223,10 @@ func ToolsToChat(tools []any) []any {
 	return out
 }
 
-// NewID builds a Responses-style object id.
+// NewID builds a Responses-style object ID. Parallel calls can be created in
+// the same clock tick, particularly on Windows, so a timestamp isn't unique.
 func NewID(prefix string) string {
-	return prefix + fmt.Sprintf("%x", time.Now().UnixNano())
+	return prefix + rand.Text()
 }
 
 // ChatToResponses converts a chat completion to a Responses response object.
