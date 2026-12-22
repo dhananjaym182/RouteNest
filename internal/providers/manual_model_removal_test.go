@@ -21,7 +21,7 @@ const manualRemovalLiteralID = "org/shared-model@revision"
 
 func manualRemovalServiceFixture(t *testing.T) (*CustomProvider, *CustomProvider) {
 	t.Helper()
-	t.Setenv(platform.DataDirEnv, t.TempDir())
+	t.Setenv(platform.DataDirEnv, privateTestDir(t))
 	beforeConfig := config.Snapshot()
 	config.Mu.Lock()
 	*config.Held() = *config.DefaultProxy()

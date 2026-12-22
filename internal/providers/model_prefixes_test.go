@@ -16,7 +16,7 @@ import (
 
 func installModelPrefixTest(t *testing.T, records []domain.Model, providers ...*CustomProvider) {
 	t.Helper()
-	t.Setenv("ROUTENEST_DATA_DIR", t.TempDir())
+	t.Setenv("ROUTENEST_DATA_DIR", privateTestDir(t))
 	before := config.Snapshot()
 	// Serial package fixtures initialize and restore private test state directly:
 	// Publish intentionally cannot release a durable namespace reservation.

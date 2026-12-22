@@ -20,7 +20,7 @@ import (
 
 func removalFixture(t *testing.T) (*CustomProvider, *CustomProvider) {
 	t.Helper()
-	t.Setenv("ROUTENEST_DATA_DIR", t.TempDir())
+	t.Setenv("ROUTENEST_DATA_DIR", privateTestDir(t))
 	alpha, beta := sharedOfferingStateProviders()
 	installOfferingStateTest(t, []domain.Model{{ID: offeringStateSharedModel, Provider: alpha.Name, Source: models.SourceProvider, Status: "active", Cost: "pass"}}, alpha, beta)
 	SyncModels()

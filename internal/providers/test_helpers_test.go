@@ -88,9 +88,22 @@ func admitTestUsage(t *testing.T, provider CustomProvider, model, attemptID, eve
 	}
 }
 
+// privateTestDir returns a temp directory that already carries the private
+// ACL/permissions the production data-directory checks expect. On Windows,
+// EnvDataDir re-secures the directory on every resolve and panics when the
+// ACL does not match, so test fixtures must secure their temp dirs up front.
+func privateTestDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := platform.EnsurePrivateDir(dir); err != nil {
+		t.Fatalf("secure private test directory: %v", err)
+	}
+	return dir
+}
+
 func installProviders(t *testing.T, provs ...*CustomProvider) {
 	t.Helper()
-	tmp := t.TempDir()
+	tmp := privateTestDir(t)
 	t.Setenv(platform.DataDirEnv, tmp)
 	Mu.Lock()
 	oldPath, oldCooldownsPath := FilePath, CooldownsPath
