@@ -60,6 +60,13 @@
         <div id="modelsList" class="model-list"><div class="sk-stack"><span class="skeleton"></span><span class="skeleton w70"></span><span class="skeleton w45"></span><span class="skeleton w70"></span></div></div>
       </div>
     </div>
+    <div class="section system-section" id="modelFamilySection" hidden>
+      <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7v7H3zM14 7h7v7h-7zM6.5 14v3h11v-3"/></svg><span>Provider family 路由</span>
+        <span class="title-tools"><select id="modelFilterFamily" aria-label="按 Provider family 筛选" onchange="onModelFamilyFilterChange(this.value)"><option value="">全部 Provider families</option></select></span>
+      </div>
+      <div class="section-desc">同一 raw model 在不同 family 下是独立 offering。这里为裸模型名选择默认 family；上面的目录仍然是启停、测试与上下文配置的地方。</div>
+      <div class="section-body" id="modelFamilySectionBody"></div>
+    </div>
   </div>
 
   <div class="page-subpage" data-subpage="offerings" id="modelOfferingsView" role="tabpanel" aria-labelledby="modelOfferingsTab" style="display:none" aria-hidden="true">

@@ -81,3 +81,9 @@
   .provider-family-migration-actions .btn{flex:1 1 150px}
   .provider-family-migration-summary-inline{max-width:52%;text-align:right}
 }
+
+/* Family routing sits under the operational catalog rather than replacing it. */
+#modelFamilySection{margin-top:20px}
+.model-family-section-head{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 12px;color:var(--text2);font-size:13px}
+.model-family-section-head b{color:var(--text);font-variant-numeric:tabular-nums}
+#modelFilterFamily{min-height:34px;padding:6px 10px;font-family:var(--font-ui);font-size:13px;max-width:280px}

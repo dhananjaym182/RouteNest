@@ -485,7 +485,6 @@ function showMoreModelRows(btn) {
 function renderModelList() {
   const listEl = _('modelsList');
   if (!listEl) return;
-  if (typeof renderProviderFamilyModelCatalog === 'function' && renderProviderFamilyModelCatalog()) return;
   const merged = mergeModelsById(_cachedModels);
   renderModelStats(merged);
   buildProviderOptions(merged);
@@ -555,6 +554,7 @@ function renderModelList() {
         (sOpen ? modelGroupBodyHTML(sk) : '') + '</div>' +
     '</div>';
   }).join('');
+  if (typeof renderProviderFamilyCatalogSection === 'function') renderProviderFamilyCatalogSection();
 }
 
 // 重绘后把焦点还给原来的控件（开关、测试按钮、列头排序等），键盘与读屏用户不会掉回页首

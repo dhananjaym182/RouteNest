@@ -183,9 +183,24 @@ function providerFamilyCatalogHTML(row) {
       (details || '<span class="hint-sm">' + esc(pfT('No provider instances')) + '</span>') + '</div></details></article>';
 }
 
-function renderProviderFamilyModelCatalog() {
-  const list = _('modelsList');
-  if (!list) return true;
+// Provider family routing is an added dimension, not a replacement for the
+// catalog: the rows above stay the place to toggle, test and edit a model, and
+// the family section below carries identity, defaults and instance mapping.
+function renderProviderFamilyCatalogSection() {
+  const host = _('modelFamilySection');
+  if (!host) return;
+  if (typeof renderProviderFamilyModelCatalog !== 'function') { host.hidden = true; host.innerHTML = ''; return; }
+  if (renderProviderFamilyModelCatalog(host)) { host.hidden = false; return; }
+  host.hidden = true;
+  host.innerHTML = '';
+}
+
+// Renders into #modelFamilySection (not #modelsList): the family catalog is an
+// additional routing view, and the operational catalog keeps its own controls.
+function renderProviderFamilyModelCatalog(host) {
+  const section = host || _('modelFamilySection');
+  if (!section) return true;
+  const list = _('modelFamilySectionBody') || section;
   if (!_providerFamilyLoaded) return false;
   if (!_providerFamilyData) {
     list.innerHTML = '<div class="system-empty" role="alert"><strong>' + esc(pfT('Provider family catalog unavailable')) + '</strong><span>' + esc(_providerFamilyError || pfT('Refresh to retry.')) + '</span><button type="button" class="btn btn-sm" onclick="loadProviderFamilies(true)">' + esc(pfT('Retry')) + '</button></div>';
@@ -199,25 +214,35 @@ function renderProviderFamilyModelCatalog() {
   if (status === 'disabled') rows = rows.filter(row => Number(row.eligibleCount) === 0);
   if (status === 'enabled') rows = rows.filter(row => Number(row.eligibleCount) > 0);
   if (_modelFilters && _modelFilters.provider) rows = rows.filter(row => row.familyId === _modelFilters.provider);
-  const providerSelect = _('modelFilterProvider');
-  if (providerSelect) {
-    const selected = _modelFilters && _modelFilters.provider || '';
-    providerSelect.innerHTML = '<option value="">' + esc(pfT('All provider families')) + '</option>' + providerFamilyRows().filter(f => !f.tombstoned).map(f =>
-      '<option value="' + escAttr(f.id) + '"' + (selected === f.id ? ' selected' : '') + '>' + esc(f.name || f.id) + ' · ' + esc(f.prefix) + '/</option>').join('');
-    providerSelect.value = selected;
-  }
-  const stats = _('modelStatsBar');
-  if (stats) stats.innerHTML = '<span>' + esc(pfT('Provider family offerings')) + ' <b>' + providerFamilyCatalogRows().length + '</b></span>' +
-    '<span>' + esc(pfT('Distinct raw model IDs')) + ' <b>' + new Set(providerFamilyCatalogRows().map(row => row.modelId)).size + '</b></span>';
-  const clear = _('modelClearFilters');
-  if (clear) clear.hidden = !(q || cost || status || _modelFilters && _modelFilters.provider);
+  const familyFilter = String(((_('modelFilterFamily') || {}).value) || '');
+  if (familyFilter) rows = rows.filter(row => row.familyId === familyFilter);
+  // The shared provider filter keeps its normal catalog meaning (source); the
+  // family list only narrows further when a family id happens to be selected.
   if (!rows.length) {
+    // Keep the section chrome (and its family filter) so an empty result is
+    // still recoverable without clearing every catalog filter.
     list.innerHTML = '<div class="system-empty"><strong>' + esc(pfT(providerFamilyCatalogRows().length ? 'No matching family offerings' : 'No provider family offerings')) + '</strong>' +
       (providerFamilyCatalogRows().length ? '<button type="button" class="btn btn-sm" onclick="clearModelFilters()">' + esc(pfT('Clear filters')) + '</button>' : '') + '</div>';
     return true;
   }
-  list.innerHTML = '<div class="provider-family-catalog" aria-label="' + escAttr(pfT('Provider family model catalog')) + '">' + rows.map(providerFamilyCatalogHTML).join('') + '</div>';
+  const all = providerFamilyCatalogRows();
+  const select = _('modelFilterFamily');
+  if (select) {
+    const families = providerFamilyRows().filter(family => !family.tombstoned);
+    select.innerHTML = '<option value="">' + esc(pfT('全部 Provider families')) + '</option>' + families.map(family =>
+      '<option value="' + escAttr(family.id) + '"' + (family.id === familyFilter ? ' selected' : '') + '>' + esc((family.name || family.id) + ' · ' + family.prefix + '/') + '</option>').join('');
+    select.value = familyFilter;
+  }
+  list.innerHTML = '<div class="model-family-section-head">' +
+      '<span>' + esc(pfT('Provider family offerings')) + ' <b>' + all.length + '</b></span>' +
+      '<span>' + esc(pfT('Distinct raw model IDs')) + ' <b>' + new Set(all.map(row => row.modelId)).size + '</b></span>' +
+    '</div>' +
+    '<div class="provider-family-catalog" aria-label="' + escAttr(pfT('Provider family model catalog')) + '">' + rows.map(providerFamilyCatalogHTML).join('') + '</div>';
   return true;
+}
+
+function onModelFamilyFilterChange(value) {
+  renderProviderFamilyModelCatalog();
 }
 
 async function setDefaultProviderFamily(modelID, familyID) {
