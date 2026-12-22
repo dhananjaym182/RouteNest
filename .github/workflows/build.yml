@@ -420,7 +420,12 @@ jobs:
 
   assemble:
     name: Assemble release assets
+    # The build matrix marks macOS targets optional, but a cancelled macOS job
+    # still fails the whole `build` job, which would skip assemble and every
+    # job after it. `always()` plus the artifact check below lets the release
+    # proceed on the artifacts that did arrive.
     needs: [metadata, build]
+    if: always() && needs.metadata.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'failure' || needs.build.result == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -483,7 +488,7 @@ jobs:
   attest:
     name: Attest release assets
     needs: [metadata, assemble]
-    if: github.ref_type == 'tag'
+    if: always() && github.ref_type == 'tag' && needs.assemble.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -561,7 +566,7 @@ jobs:
   release:
     name: Create draft release
     needs: [metadata, attest]
-    if: github.ref_type == 'tag'
+    if: always() && github.ref_type == 'tag' && needs.attest.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
