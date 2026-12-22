@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"routenest/internal/config"
 	"routenest/internal/domain"
 	"routenest/internal/i18n"
 	"routenest/internal/providers"
@@ -58,6 +59,23 @@ func knownModelIDs() map[string]bool {
 		}
 	}
 	return known
+}
+
+// comboEntryLeavesOpenCode reports whether a combo entry is served by a
+// provider other than OpenCode Zen. A paid Zen model can only be proxied when
+// the entry names an owner: a provider family, a qualified provider/model
+// reference, or an explicit source pin. Validation must mirror CallSingleModel,
+// which routes family-pinned entries to that provider before the paid-Zen
+// reject path is ever reached; rejecting those entries here blocks a combo
+// that would run.
+func comboEntryLeavesOpenCode(en domain.ComboEntry) bool {
+	if strings.TrimSpace(string(en.ProviderFamilyID)) != "" {
+		return true
+	}
+	if _, _, qualified := config.Live().SplitProviderModel(en.Model); qualified {
+		return true
+	}
+	return strings.TrimSpace(en.Source) != "" || strings.TrimSpace(en.Provider) != ""
 }
 
 // ============================================================================
@@ -124,8 +142,8 @@ func ValidateCombo(c domain.ModelCombo, existing []domain.ModelCombo) error {
 		if !known[m] {
 			return fmt.Errorf("unknown model reference %q", m)
 		}
-		if strings.TrimSpace(en.Source) == "" && zen.RouteModel(m) == "reject" {
-			return fmt.Errorf("model %q is a paid opencode model and cannot be used in a combo", m)
+		if strings.TrimSpace(en.Source) == "" && zen.RouteModel(m) == "reject" && !comboEntryLeavesOpenCode(en) {
+			return fmt.Errorf("model %q is a paid opencode model and can only be used in a combo when pinned to a provider that offers it", m)
 		}
 		if err := validateComboEntryPin(en, m); err != nil {
 			return err
