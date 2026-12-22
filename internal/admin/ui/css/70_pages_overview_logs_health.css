@@ -310,3 +310,5 @@
 .ctx-token-row{display:flex;align-items:center;gap:8px}
 .ctx-token-row input{flex:1 1 auto;min-width:0}
 .ctx-token-row select{flex:0 0 auto;width:auto;min-width:96px}
+/* Four equal fields; the threshold keeps its pair but never inflates the row. */
+.ctx-saver-row .ctx-token-field{min-width:0}

@@ -85,6 +85,12 @@ body{font-family:var(--font-ui);background:var(--bg);color:var(--text);font-size
 .nav-item .nav-label{flex:1}
 .nav-item.dragging{opacity:0.5}
 .nav-item.drop-target{box-shadow:inset 0 2px 0 var(--accent)}
+/* Sidebar sub-page links (e.g. API Keys under Accounts & Credentials) */
+.nav-sub-item{padding-left:20px;font-size:13px}
+.nav-sub-item svg{width:16px;height:16px}
+.nav-item.nav-parent-active{color:var(--text)}
+html[data-nav="collapsed"] .nav-sub-item{padding-left:0}
+html[data-nav="collapsed"] .nav-sub-item .nav-label{display:none}
 .top-tools{position:sticky;top:0;z-index:70;display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:6px 0 8px;background:var(--bg);pointer-events:none}
 .top-tools>*{pointer-events:auto}
 .tool-btn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border2);border-radius:var(--radius-pill);background:var(--surface2);color:var(--text2);cursor:pointer;transition:all 0.15s var(--ease)}

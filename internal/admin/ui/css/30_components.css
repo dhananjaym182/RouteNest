@@ -270,13 +270,17 @@ tbody tr:hover{background:var(--surface2)}
 /* ===== Inputs ===== */
 input,textarea,select{width:100%;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:var(--fs-md);font-family:inherit;transition:border-color 0.18s var(--ease),box-shadow 0.18s var(--ease)}
 input:not([type="checkbox"]):not([type="radio"]),select{min-height:var(--control-h)}
+/* One font stack for controls: monospace inputs (mono-plain) otherwise render a
+   different line box and sit 2-3px taller than their siblings in a row. */
+input,textarea,select{line-height:var(--fs-md)}
+input.mono-plain,textarea.mono-plain{font-family:var(--font-mono);font-size:calc(var(--fs-md) - 1px)}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 input:disabled,select:disabled,textarea:disabled{background:var(--surface2);color:var(--text2);cursor:not-allowed}
 textarea{resize:vertical;min-height:88px;font-family:ui-monospace,'SF Mono','Cascadia Code','Consolas',monospace;font-size:var(--fs-sm);line-height:1.6}
 ::placeholder{color:var(--text3)}
 
 /* ===== Forms ===== */
-.form-row{display:flex;gap:var(--sp-3);align-items:flex-end;margin-bottom:var(--sp-3)}
+.form-row{display:flex;gap:var(--sp-3);align-items:flex-start;margin-bottom:var(--sp-3)}
 .form-row .field{flex:1;min-width:0}
 .form-row .field label{display:block;font-size:var(--fs-base);color:var(--text2);margin-bottom:6px;font-weight:500}
 /* 调度与限额（Provider 抽屉）：两列排布 —— Token 配额行数字框占余下宽度、重置周期下拉固定窄宽；出口代理比权重更宽 */

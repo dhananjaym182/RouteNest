@@ -464,7 +464,7 @@ const TUN_FIELD_LABELS = {
   'contextSaver.engine': '压缩引擎',
   'contextSaver.url': 'Headroom 地址',
   'contextSaver.timeoutMs': '压缩超时(毫秒)',
-  'contextSaver.minTokens': '压缩触发阈值（请求 Token）',
+  'contextSaver.minTokens': '压缩阈值',
   'contextSaver.compressUserMessages': '压缩用户消息',
   modelAliases: '模型别名',
   excludedModels: '排除模型',

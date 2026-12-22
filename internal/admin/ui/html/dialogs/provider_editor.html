@@ -116,8 +116,8 @@
         <div class="field field-win"><label for="provTokenWindow">重置周期</label><select id="provTokenWindow" onchange="syncProvTokenWindowUI()"><option value="monthly" selected>月度</option><option value="daily">每日</option></select></div>
       </div>
       <div class="form-row proxy-row">
-        <div class="field field-proxy"><label for="provProxyUrl">出口代理（空=继承全局；- 表示直连）</label><input type="text" id="provProxyUrl" placeholder="http://127.0.0.1:7890 或 -" class="mono-plain"></div>
-        <div class="field"><label for="provWeight">权重（加权轮询；0=按1，-1=排除）</label><input type="number" id="provWeight" value="0" min="-1" max="1000000"></div>
+        <div class="field field-proxy"><label for="provProxyUrl" title="空=继承全局；- 表示直连">出口代理</label><input type="text" id="provProxyUrl" placeholder="http://127.0.0.1:7890 或 -" class="mono-plain"></div>
+        <div class="field"><label for="provWeight" title="加权轮询；0=按 1 处理，-1=排除该 Provider">权重</label><input type="number" id="provWeight" value="0" min="-1" max="1000000"></div>
       </div>
       <div class="field-hint">配额提示：<span id="provQuotaWinHint">Token 配额按月度重置（每月 1 日 UTC），0=不限。</span>填入免费层限额后，路由会在派发前自动避开打满额度的上游，改用组内其他 provider，不再拿 429 试错</div>
     </div>
@@ -130,9 +130,8 @@
           <select id="provEnabled"><option value="true">启用</option><option value="false">停用</option></select>
         </div>
         <div class="field">
-          <label for="provFree">免费来源（供统计）</label>
+          <label for="provFree" title="仅用于统计和分组，不影响「仅免费模型」。要控制放行范围，请用下面的设置。">免费来源（供统计）</label>
           <select id="provFree"><option value="true">免费</option><option value="false">付费</option></select>
-          <div class="field-hint">仅用于统计和分组，不影响「仅免费模型」。要控制放行范围，请用下面的设置。</div>
         </div>
       </div>
       <div class="field">

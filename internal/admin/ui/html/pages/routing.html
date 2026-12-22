@@ -141,14 +141,17 @@
     <div class="section-desc">在请求发出前压缩工具输出，并在请求日志记录节省。内置引擎无需额外进程。</div>
     <div class="field-hint">这里只压缩工具输出，不等同于 Providers 页的「自动上下文压缩」（摘要）；两个开关相互独立。</div>
     <div class="section-body">
-      <div class="form-row">
+      <div class="form-row ctx-saver-row">
         <div class="field"><label for="tunCtxSaverEnabled">启用</label>
           <select id="tunCtxSaverEnabled"><option value="false">关闭</option><option value="true">开启</option></select>
         </div>
         <div class="field"><label for="tunCtxSaverEngine">压缩引擎</label>
           <select id="tunCtxSaverEngine" onchange="syncCtxSaverFields()"><option value="native">内置（推荐）</option><option value="headroom">Headroom（外部服务）</option></select>
         </div>
-        <div class="field ctx-token-field"><label for="tunCtxSaverMinTokens">压缩触发阈值（请求 Token）</label>
+        <div class="field"><label for="tunCtxSaverUser">压缩用户消息</label>
+          <select id="tunCtxSaverUser"><option value="false">关闭（推荐）</option><option value="true">开启</option></select>
+        </div>
+        <div class="field ctx-token-field"><label for="tunCtxSaverMinTokens" title="仅压缩工具输出；估算请求 Token 达到该阈值时触发">压缩阈值</label>
           <div class="ctx-token-row">
             <input type="number" id="tunCtxSaverMinTokens" min="0" max="4000000" step="1" placeholder="200000" oninput="syncCtxSaverTokenPreset()">
             <select id="tunCtxSaverMinTokensPreset" aria-label="常用 Token 阈值" onchange="setCtxSaverTokenPreset(this.value)">
@@ -160,12 +163,9 @@
               <option value="1000000">1M</option>
             </select>
           </div>
-          <div class="field-hint">仅当估算请求达到该 Token 数时压缩工具输出。200000 = 200K，1000000 = 1M；0 使用默认。</div>
-        </div>
-        <div class="field"><label for="tunCtxSaverUser">压缩用户消息</label>
-          <select id="tunCtxSaverUser"><option value="false">关闭（推荐）</option><option value="true">开启</option></select>
         </div>
       </div>
+      <div class="field-hint">仅当估算请求达到该 Token 数时压缩工具输出。200000 = 200K，1000000 = 1M；0 使用默认。</div>
       <div id="tunCtxSaverNativeHint" class="field-hint">内置过滤器：git diff / status / log · grep · find · ls · tree · read-numbered · 构建输出。只压缩工具输出，错误结果原样保留。</div>
       <div id="tunCtxSaverHeadroomFields" class="form-row" hidden>
         <div class="field"><label for="tunCtxSaverURL">Headroom 地址</label><input type="text" id="tunCtxSaverURL" placeholder="http://127.0.0.1:8787"></div>

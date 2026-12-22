@@ -17,10 +17,14 @@ function primaryNavTab(name) {
 
 let _activeTabName = '';
 let _tabNavigationGeneration = 0;
+let _pendingCredSubTab = '';
 
 function updateShellContext(name) {
   name = normalizeTabName(name || 'dashboard');
-  const nav = document.querySelector('.nav-item[data-tab="' + primaryNavTab(name) + '"]');
+  // A credentials sub-page view (API keys) keeps its own sidebar title, so the
+  // breadcrumb says where the user actually is instead of the parent page.
+  const subLink = (name === 'credentials' && _pendingCredSubTab) ? document.querySelector('.nav-item[data-subtab="' + _pendingCredSubTab + '"]') : null;
+  const nav = subLink || document.querySelector('.nav-item[data-tab="' + primaryNavTab(name) + '"]');
   const title = nav && nav.querySelector('.nav-label');
   const section = nav && nav.closest('.nav-section');
   const sectionLabel = section && section.querySelector('.nav-section-label');
@@ -75,6 +79,10 @@ function applyTab(name){
 	_tabNavigationGeneration++;
   const fromImport = (name === 'import');
   const fromAccounts = (name === 'accounts');
+  // The sidebar API-key link is a credentials view, not a page of its own.
+  // The flag survives this call: subtab restore runs after applyTab returns
+  // (init block) and must not undo the explicit navigation.
+  const credSub = _pendingCredSubTab;
   name = normalizeTabName(name);
   if (name !== 'providers' && typeof closeProviderSetup === 'function' && _('providerSetup').classList.contains('open')) closeProviderSetup(false);
   // 非法/未知标签页（如手改 URL）回退到 dashboard，避免空白页
@@ -82,8 +90,23 @@ function applyTab(name){
   document.querySelectorAll('.nav-item').forEach(e => {
     const on = e.dataset.tab === primaryNavTab(name);
     e.classList.toggle('active', on);
+    e.classList.remove('nav-parent-active');
     if (on) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current');
   });
+  // Credentials sub-page views (API keys) highlight their own sidebar link
+  // instead of the parent, so users can see exactly where they are.
+  if (name === 'credentials' && credSub) {
+    const link = document.querySelector('.nav-item[data-subtab="' + credSub + '"]');
+    const parent = document.querySelector('.nav-item[data-tab="credentials"]');
+    if (link) {
+      document.querySelectorAll('.nav-item').forEach(e => {
+        const on = e === link;
+        e.classList.toggle('active', on);
+        if (on) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current');
+      });
+      if (parent) parent.classList.add('nav-parent-active');
+    }
+  }
   document.querySelectorAll('.tab-panel').forEach(e => e.style.display = 'none');
   const panel = _('tab-' + name);
   if (panel) {
@@ -104,7 +127,8 @@ function applyTab(name){
     loadGlobal(); loadAccounts(); loadConnections(); loadStats();
     if (typeof adminHasPermission === 'function' && adminHasPermission('credential.write')) loadKeys();
   }
-  if (fromImport || fromAccounts) switchPageSubTab('credentials', 'conns', true);
+  if (credSub) { _pendingCredSubTab = ''; switchPageSubTab('credentials', credSub, true); }
+  else if (fromImport || fromAccounts) switchPageSubTab('credentials', 'conns', true);
   if (fromImport) openProviderSetup('cline', '', true);
   else if (name === 'logs') { loadRequestLogs(true); startLogPolling(); }
   else if (name === 'routing') {
@@ -175,6 +199,12 @@ function refreshAll(btn) {
 
 document.querySelectorAll('.nav-item').forEach(el => {
   el.addEventListener('click', () => {
+    if (el.dataset.subtab) {
+      // Sidebar sub-page link (e.g. API Keys): open the credentials page on that view.
+      _pendingCredSubTab = el.dataset.subtab;
+      applyTab('credentials');
+      return;
+    }
     applyTab(el.dataset.tab);
   });
 });
@@ -306,6 +336,9 @@ document.querySelectorAll('.page-subtabs').forEach(nav => {
   if (nav.dataset.page === 'modelviews') return;
   let saved = null;
   try { saved = localStorage.getItem(SUBTAB_KEY_PREFIX + nav.dataset.page); } catch(e) {}
+  // The sidebar sub-page link already routed to this view; don't undo it with
+  // an older saved subtab on the same page.
+  if (_pendingCredSubTab) return;
   if (saved && saved !== nav.querySelector('.subtab.active')?.dataset.sub && nav.querySelector('.subtab[data-sub="' + saved + '"]')) {
     switchPageSubTab(nav.dataset.page, saved, true);
   }
