@@ -8,6 +8,7 @@ function comboRouteSource(source) {
 }
 
 function comboCatalogPin(model) {
+  if (model.familyId) return { source: 'family', provider: model.familyId, providerName: model.familyName || model.familyId, familyId: model.familyId };
   const source = comboRouteSource(model.source) || 'cline';
   return {
     source: source,
@@ -17,6 +18,7 @@ function comboCatalogPin(model) {
 }
 
 function comboOfferingKey(model) {
+  if (model.familyId) return COMBO_OFFERING_KEY_PREFIX + JSON.stringify([model.id, 'family', model.familyId]);
   const pin = comboCatalogPin(model);
   return COMBO_OFFERING_KEY_PREFIX + JSON.stringify([model.id, pin.source, pin.provider]);
 }
@@ -26,8 +28,10 @@ function comboDecodeOfferingKey(value) {
   try {
     const tuple = JSON.parse(value.slice(COMBO_OFFERING_KEY_PREFIX.length));
     if (!Array.isArray(tuple) || tuple.length !== 3 || !tuple.every(part => typeof part === 'string')) return null;
-    if (!['', 'cline', 'zen', 'provider'].includes(tuple[1])) return null;
-    return { model: tuple[0], source: tuple[1], provider: tuple[1] === 'provider' ? tuple[2] : '' };
+    if (!['', 'cline', 'zen', 'provider', 'family'].includes(tuple[1])) return null;
+    return tuple[1] === 'family'
+      ? { model: tuple[0], source: '', provider: '', providerFamilyId: tuple[2] }
+      : { model: tuple[0], source: tuple[1], provider: tuple[1] === 'provider' ? tuple[2] : '' };
   } catch (e) { return null; }
 }
 
@@ -39,6 +43,7 @@ function comboEntryRef(value) {
 function comboCatalogEntry(value) {
   const entry = comboEntryRef(value), source = comboRouteSource(entry.source);
   let rows = (_comboCatalog || []).filter(model => model.id === entry.model);
+  if (entry.providerFamilyId) rows = rows.filter(model => String(model.familyId || '') === String(entry.providerFamilyId));
   if (source) rows = rows.filter(model => comboCatalogPin(model).source === source);
   if (source === 'provider') {
     const pin = String(entry.provider || '');
@@ -61,6 +66,7 @@ function comboCatalogEntry(value) {
 
 function comboEntryKey(value) {
   const entry = comboEntryRef(value), source = comboRouteSource(entry.source);
+  if (entry.providerFamilyId) return COMBO_OFFERING_KEY_PREFIX + JSON.stringify([entry.model || '', 'family', entry.providerFamilyId]);
   const row = source === 'provider' ? comboCatalogEntry(entry) : null;
   const provider = source === 'provider' ? (row && row.providerId || entry.provider || '') : '';
   return COMBO_OFFERING_KEY_PREFIX + JSON.stringify([entry.model || '', source, provider]);
@@ -68,18 +74,23 @@ function comboEntryKey(value) {
 
 function comboSelectionEntry(value) {
   const entry = comboEntryRef(value);
+  if (entry.providerFamilyId) return { model: entry.model, disabled: false, providerFamilyId: entry.providerFamilyId };
   const row = entry.source ? comboCatalogEntry(entry) : null;
   const pin = row ? comboCatalogPin(row) : entry;
+  if (pin.familyId) return { model: entry.model, disabled: false, providerFamilyId: pin.familyId };
   return { model: entry.model, disabled: false, source: pin.source || '', provider: pin.source === 'provider' ? pin.provider || '' : '' };
 }
 
 function comboPinKey(pin) {
   const source = comboRouteSource(pin && pin.source);
+  if (pin && pin.familyId) return JSON.stringify(['family', pin.familyId]);
   return JSON.stringify([source, source === 'provider' ? (pin.provider || '') : '']);
 }
 
 function comboPinLabel(pin) {
   const source = comboRouteSource(pin && pin.source);
+  if (pin && pin.familyId) return pin.providerName || pin.familyId;
+  if (pin && pin.source === 'family') return pin.providerName || pin.provider || t('Provider family');
   if (!source) return t('自动');
   if (source === 'zen') return 'OpenCode Zen';
   if (source === 'cline') return 'Cline';
@@ -89,6 +100,7 @@ function comboPinLabel(pin) {
 }
 
 function comboSourceName(model) {
+  if (model.familyId) return model.familyName || model.familyId;
   const source = comboRouteSource(model.source);
   if (source === 'provider') return model.providerName || model.provider || t('自定义');
   if (source === 'cline') return 'Cline';
@@ -101,17 +113,23 @@ function comboModelLabel(model) {
 }
 
 function comboEntryLabel(entry) {
+  if (entry.providerFamilyId) {
+    const model = comboCatalogEntry(entry);
+    return model && model.qualifiedId || entry.model;
+  }
   const model = entry.source ? comboCatalogEntry(entry) : null;
   return model && model.qualifiedId || entry.model;
 }
 
 function comboOptgroupKey(model) {
   const source = comboCatalogPin(model).source;
+  if (source === 'family') return 'family:' + model.familyId;
   if (source === 'provider') return 'prov:' + comboCatalogPin(model).provider;
   return source === 'cline' ? 'remote' : source === 'zen' ? 'zen' : 'custom';
 }
 
 function comboGroupLabel(model) {
+  if (model.familyId) return comboSourceName(model) + ' (' + model.familyId + ')';
   const name = comboSourceName(model);
   if (model.source !== 'provider' || !model.providerId) return name;
   const sameName = new Set((_comboCatalog || []).filter(row => row.source === 'provider' && comboSourceName(row) === name)
@@ -129,8 +147,8 @@ function buildComboModelOptions(current, chosenMap) {
   const cur = entry.model ? comboCatalogEntry(entry) : null;
   let html = '<option value=""' + (!entry.model ? ' selected' : '') + '>' + t('— 选择模型 —') + '</option>';
   // Preserve old automatic and unavailable pins until the operator chooses an offering.
-  if (entry.model && (!entry.source || !cur || cur.disabled)) {
-    const label = !entry.source ? entry.model + '  ·  ' + t('自动') : cur
+  if (entry.model && (!entry.source && !entry.providerFamilyId || !cur || cur.disabled)) {
+    const label = !entry.source && !entry.providerFamilyId ? entry.model + '  ·  ' + t('自动') : cur
       ? comboModelLabel(cur) + '  ·  ' + t('模型已停用')
       : entry.model + '  ·  ' + comboPinLabel(entry) + '  ·  ' + t('目录中未找到');
     html += '<option value="' + escAttr(currentKey) + '" selected>' + esc(label) + '</option>';
@@ -161,7 +179,14 @@ function buildComboModelOptions(current, chosenMap) {
 function comboEntryBadges(value) {
   const entry = comboEntryRef(value);
   if (!entry.model) return '<span class="hint-xs">' + t('未选择模型') + '</span>';
-  if (!entry.source) return '<span class="model-source-badge">' + t('自动') + '</span>';
+  if (!entry.source && !entry.providerFamilyId) return '<span class="model-source-badge">' + t('自动') + '</span>';
+  if (entry.providerFamilyId) {
+    const familyModel = comboCatalogEntry(entry);
+    if (!familyModel) return '<span class="model-source-badge provider">' + esc(entry.providerFamilyId) + '</span><span class="delisted-badge warn-soft">' + t('目录中未找到') + '</span>';
+    return '<span class="model-source-badge provider">' + esc(familyModel.familyName || familyModel.familyId) + '</span>' +
+      '<span class="model-tag family-qualified">' + esc(familyModel.qualifiedId || entry.model) + '</span>' +
+      '<span class="model-tag ' + (familyModel.cost === 'free' ? 'free' : 'pass') + ' tag-xs">' + t(familyModel.cost === 'free' ? '免费' : '付费') + '</span>';
+  }
   const model = comboCatalogEntry(entry), source = comboRouteSource(entry.source);
   const css = source === 'cline' ? 'remote' : source === 'zen' ? 'zen' : 'provider';
   let html = '<span class="model-source-badge ' + css + '">' + esc(comboPinLabel(model ? comboCatalogPin(model) : entry)) + '</span>';
@@ -186,6 +211,7 @@ function comboEntryUpstreams(modelId) {
 }
 
 function comboSourceSelectHtml(index, entry) {
+  if (entry.providerFamilyId) return '';
   const upstreams = comboEntryUpstreams(entry.model);
   if (upstreams.length < 2 && !entry.source) return '';
   const model = entry.source ? comboCatalogEntry(entry) : null;

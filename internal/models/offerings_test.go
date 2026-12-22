@@ -131,7 +131,7 @@ func TestProjectOfferingsProviderOverlayOverridesLegacy(t *testing.T) {
 	}
 	want := domain.ModelOffering{
 		ProviderID: "provider-a", ModelID: legacy.ID, UpstreamModelID: "vendor/shared",
-		Access: domain.AccessFreeTier, AllowanceVerified: true,
+		Access: domain.AccessFreeTier, Cost: CostFree, AllowanceVerified: true,
 		TierSignal: "pricing-zero", TierDecidedAt: 22, ProviderEnabled: true,
 		Status: "active", Output: 8192, InputModalities: []string{"text", "image"},
 	}
@@ -163,7 +163,7 @@ func TestProjectOfferingsProviderOverlayFallback(t *testing.T) {
 	}
 	fallback := domain.ModelOffering{
 		ProviderID: "provider", ModelID: legacy.ID, UpstreamModelID: legacy.ID,
-		Access: domain.AccessPaidAPI, TierSignal: "manual", TierDecidedAt: 11, ProviderEnabled: true,
+		Access: domain.AccessPaidAPI, Cost: CostPass, TierSignal: "manual", TierDecidedAt: 11, ProviderEnabled: true,
 		Status: "active", Disabled: true, Manual: true, Context: 1024, Output: 512,
 	}
 	zero, negative, cleared, verified := 0, -1, false, true
@@ -229,13 +229,13 @@ func TestProjectOfferingsSharedModelKeepsProviderOverlaysIndependent(t *testing.
 	want := []domain.ModelOffering{
 		{
 			ProviderID: "provider-a", ModelID: legacy.ID, UpstreamModelID: "vendor-a/model",
-			Access: domain.AccessFree, TierSignal: "manual", TierDecidedAt: 22,
+			Access: domain.AccessFree, Cost: CostFree, TierSignal: "manual", TierDecidedAt: 22,
 			Status: "inactive", Disabled: true, Delisted: true, Manual: true, Custom: true,
 			Context: 4096, Output: 256, MetaLocked: true, ThinkingLevels: []string{"high"},
 		},
 		{
 			ProviderID: "provider-b", ModelID: legacy.ID, UpstreamModelID: "vendor-b/model",
-			Access: domain.AccessPaidAPI, TierSignal: "pricing-paid", TierDecidedAt: 33, ProviderEnabled: true,
+			Access: domain.AccessPaidAPI, Cost: CostPass, TierSignal: "pricing-paid", TierDecidedAt: 33, ProviderEnabled: true,
 			Status: "active", Context: 8192, ThinkingLevels: []string{"low"},
 		},
 	}
@@ -293,7 +293,7 @@ func TestProjectOfferingsBuiltinsKeepLegacyState(t *testing.T) {
 			byKey := offeringMap(offerings)
 			want := domain.ModelOffering{
 				ProviderID: tc.providerID, ModelID: legacy.ID, UpstreamModelID: legacy.ID,
-				Access: tc.access, TierSignal: "legacy", TierDecidedAt: 11, ProviderEnabled: tc.enabled,
+				Access: tc.access, Cost: tc.cost, TierSignal: "legacy", TierDecidedAt: 11, ProviderEnabled: tc.enabled,
 				Status: "active", Disabled: true, Delisted: true, Manual: tc.custom, Custom: tc.custom,
 				Context: 1000, Output: 512, MetaLocked: true,
 				ThinkingLevels: []string{"legacy"}, InputModalities: []string{"text"}, OutputModalities: []string{"text"},

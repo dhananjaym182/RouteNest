@@ -3,6 +3,7 @@ package combos
 import (
 	"errors"
 	"fmt"
+	"routenest/internal/config"
 	"routenest/internal/domain"
 	"routenest/internal/routing"
 	"strings"
@@ -37,7 +38,13 @@ func ListCombos() []domain.ModelCombo {
 	if Config() == nil {
 		return nil
 	}
-	return cloneCombos(Config().Combos)
+	list := make([]domain.ModelCombo, 0, len(Config().Combos)+1)
+	for _, combo := range Config().Combos {
+		if combo.ID != "free" {
+			list = append(list, cloneCombos([]domain.ModelCombo{combo})[0])
+		}
+	}
+	return append(list, managedFreeRoute(Config()))
 }
 
 // FindCombo 按 ID 查找组合（含停用）。ID 精确匹配（去空白）。
@@ -45,6 +52,14 @@ func FindCombo(id string) (domain.ModelCombo, bool) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return domain.ModelCombo{}, false
+	}
+	if id == "free" {
+		ConfigMu.Lock()
+		defer ConfigMu.Unlock()
+		if Config() == nil {
+			return managedFreeRoute(nil), true
+		}
+		return managedFreeRoute(Config()), true
 	}
 	ConfigMu.Lock()
 	defer ConfigMu.Unlock()
@@ -93,6 +108,9 @@ func EnabledList() []domain.ModelCombo {
 // UpsertCombo 新建或更新组合（ID 为主键）并持久化。
 func UpsertCombo(c domain.ModelCombo) (domain.ModelCombo, error) {
 	c = normalizeCombo(c)
+	if c.ID == "free" {
+		return upsertManagedFreeRoute(c)
+	}
 	for index, entry := range c.Entries {
 		resolved, err := routing.ResolveComboEntry(entry)
 		if err != nil {
@@ -151,6 +169,9 @@ func UpsertCombo(c domain.ModelCombo) (domain.ModelCombo, error) {
 // DeleteCombo 删除组合。
 func DeleteCombo(id string) bool {
 	id = strings.TrimSpace(id)
+	if id == "free" {
+		return false
+	}
 	ConfigMu.Lock()
 	defer ConfigMu.Unlock()
 	if Config() == nil {
@@ -166,9 +187,94 @@ func DeleteCombo(id string) bool {
 	return false
 }
 
+func managedFreeRoute(cfg *config.Proxy) domain.ModelCombo {
+	free := domain.ModelCombo{ID: "free", Name: "Managed free route", Managed: true, Enabled: false}
+	if cfg == nil || cfg.FreeRouteCombo == nil {
+		return free
+	}
+	free = *cfg.FreeRouteCombo
+	free.ID = "free"
+	free.Managed = true
+	free.EmergencyFallback = false
+	free.EmergencyFallbackComboID = ""
+	free.Entries = append([]domain.ComboEntry(nil), cfg.FreeRouteCombo.Entries...)
+	if strings.TrimSpace(free.Name) == "" {
+		free.Name = "Managed free route"
+	}
+	return free
+}
+
+func upsertManagedFreeRoute(c domain.ModelCombo) (domain.ModelCombo, error) {
+	if strings.TrimSpace(c.Name) == "" {
+		return domain.ModelCombo{}, errors.New("combo name is required")
+	}
+	if len(c.Entries) > comboMaxEntries {
+		return domain.ModelCombo{}, fmt.Errorf("combo has too many entries (max %d)", comboMaxEntries)
+	}
+	if c.EmergencyFallback || strings.TrimSpace(c.EmergencyFallbackComboID) != "" {
+		return domain.ModelCombo{}, errors.New("managed free route cannot use emergency fallback")
+	}
+	known := knownModelIDs()
+	seen := map[string]bool{}
+	for index, entry := range c.Entries {
+		resolved, err := routing.ResolveComboEntry(entry)
+		if err != nil {
+			return domain.ModelCombo{}, err
+		}
+		if resolved.ProviderFamilyID == "" {
+			return domain.ModelCombo{}, fmt.Errorf("free route entry %q must pin a provider family", resolved.Model)
+		}
+		if !known[resolved.Model] {
+			return domain.ModelCombo{}, fmt.Errorf("unknown model reference %q", resolved.Model)
+		}
+		if err := validateComboEntryPin(resolved, resolved.Model); err != nil {
+			return domain.ModelCombo{}, err
+		}
+		key := EntryKey(resolved)
+		if seen[key] {
+			return domain.ModelCombo{}, fmt.Errorf("duplicate combo entry %q", resolved.Model)
+		}
+		seen[key] = true
+		c.Entries[index] = resolved
+	}
+	if c.Enabled && len(c.Entries) == 0 {
+		return domain.ModelCombo{}, errors.New("an enabled free route needs at least one provider-family entry")
+	}
+	c.ID = "free"
+	c.Managed = true
+	c.EmergencyFallback = false
+	c.EmergencyFallbackComboID = ""
+
+	ConfigMu.Lock()
+	defer ConfigMu.Unlock()
+	if Config() == nil {
+		EnsureConfig()
+	}
+	now := time.Now()
+	if Config().FreeRouteCombo != nil {
+		if c.CreatedAt.IsZero() {
+			c.CreatedAt = Config().FreeRouteCombo.CreatedAt
+		}
+	} else if c.CreatedAt.IsZero() {
+		c.CreatedAt = now
+	}
+	c.UpdatedAt = now
+	Config().FreeRouteCombo = &c
+	SaveConfig()
+	return managedFreeRoute(Config()), nil
+}
+
 // SetComboEnabled 启停组合。
 func SetComboEnabled(id string, enabled bool) (domain.ModelCombo, error) {
 	id = strings.TrimSpace(id)
+	if id == "free" {
+		combo, ok := FindCombo(id)
+		if !ok {
+			return domain.ModelCombo{}, errors.New("combo not found")
+		}
+		combo.Enabled = enabled
+		return UpsertCombo(combo)
+	}
 	ConfigMu.Lock()
 	defer ConfigMu.Unlock()
 	if Config() == nil {
@@ -204,6 +310,9 @@ func SetComboEnabled(id string, enabled bool) (domain.ModelCombo, error) {
 
 // CloneCombo 复制一个组合，生成唯一 ID/名称。
 func CloneCombo(id string) (domain.ModelCombo, error) {
+	if strings.TrimSpace(id) == "free" {
+		return domain.ModelCombo{}, errors.New("managed free route cannot be cloned")
+	}
 	src, ok := FindCombo(id)
 	if !ok {
 		return domain.ModelCombo{}, errors.New("combo not found")

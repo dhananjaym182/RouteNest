@@ -83,7 +83,8 @@ func TestCallClineAPIPinnedProvider(t *testing.T) {
 		t.Error("pinned failure must not fall back to Alpha")
 	}
 
-	// Unpinned stays priority-ordered (Alpha first) — pin must not change defaults.
+	// A bare request follows the selected family, not global provider priority.
+	setProviderModelDefault(t, "shared/x", "pA")
 	atomic.StoreInt32(&hitsA, 0)
 	resp2, _, err2 := routing.CallClineAPI(map[string]any{"model": "shared/x", "messages": []any{}}, false)
 	if err2 != nil {

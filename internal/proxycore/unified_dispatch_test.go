@@ -43,6 +43,30 @@ func TestUnifiedDispatchHTTPStatusPrioritizesWrappedAvailability(t *testing.T) {
 	}
 }
 
+type legacyRetryCapture struct{ model string }
+
+func (capture *legacyRetryCapture) ExecuteLegacy(_ context.Context, request dispatch.Request) (dispatch.Result, error) {
+	capture.model, _ = request.Params["model"].(string)
+	return dispatch.Result{}, nil
+}
+
+func TestLegacyUnifiedRetryPreservesOriginalModelReference(t *testing.T) {
+	capture := &legacyRetryCapture{}
+	params := map[string]any{"model": "raw-model"}
+	call := &unifiedDispatchCall{
+		runtime: &dispatch.Runtime{Legacy: capture},
+		request: dispatch.Request{RequestedModel: "selected-family/raw-model", Params: params},
+		mode:    config.DispatchModeLegacy,
+		params:  params,
+	}
+	if _, _, err := call.Retry(context.Background(), "empty_stream"); err != nil {
+		t.Fatal(err)
+	}
+	if capture.model != "selected-family/raw-model" {
+		t.Fatalf("retry lost its original family pin: %q", capture.model)
+	}
+}
+
 type unifiedRetryInvoker struct{}
 
 func (unifiedRetryInvoker) Invoke(_ context.Context, invocation provideradapters.Invocation) (*http.Response, error) {

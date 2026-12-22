@@ -17,6 +17,7 @@ import (
 	"routenest/internal/domain"
 	"routenest/internal/models"
 	"routenest/internal/providers"
+	accountstore "routenest/internal/store/accounts"
 )
 
 const modelRemovalURL = "/admin/api/models/delisted/remove"
@@ -33,13 +34,17 @@ func TestDelistedModelRemovalRequiresProviderPermissionAndCSRF(t *testing.T) {
 func TestDelistedModelRemovalAdapter(t *testing.T) {
 	const helper = "ROUTENEST_MODEL_REMOVAL_HELPER"
 	if os.Getenv(helper) != "1" {
+		dataDir := t.TempDir()
+		if err := accountstore.Save(filepath.Join(dataDir, accountstore.FileName), accountstore.Empty()); err != nil {
+			t.Fatal(err)
+		}
 		cmd := exec.Command(os.Args[0], "-test.run=^TestDelistedModelRemovalAdapter$")
 		for _, entry := range os.Environ() {
-			if !strings.HasPrefix(entry, helper+"=") && !strings.HasPrefix(entry, "ROUTENEST_DATA_DIR=") && !strings.HasPrefix(entry, "CLINE2API_DATA_DIR=") {
+			if !strings.HasPrefix(entry, helper+"=") && !strings.HasPrefix(entry, "ROUTENEST_DATA_DIR=") && !strings.HasPrefix(entry, "CLINE2API_DATA_DIR=") && !strings.HasPrefix(entry, accounts.InitializeEmptyAccountStoreEnv+"=") {
 				cmd.Env = append(cmd.Env, entry)
 			}
 		}
-		cmd.Env = append(cmd.Env, helper+"=1", "ROUTENEST_DATA_DIR="+t.TempDir())
+		cmd.Env = append(cmd.Env, helper+"=1", "ROUTENEST_DATA_DIR="+dataDir, accounts.InitializeEmptyAccountStoreEnv+"=true")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("isolated cleanup regression: %v\n%s", err, out)
 		}

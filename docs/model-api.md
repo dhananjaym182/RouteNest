@@ -178,7 +178,22 @@ This project supports **Combo (named model groups)** on the client side: an admi
 3. **Permanent errors** (401/403 and general 400) fail immediately without trying the next entry.
 4. **Pinned source entries**: an entry can explicitly pin `cline` / `provider` / `zen`; only that upstream is used and failure does **not** fall back to other sources. If the pinned source is unavailable for that model, the entry is skipped and the next entry continues (the whole combo is not aborted).
 5. Disabled entries / duplicate entries / models disabled in the dashboard are skipped (they count in the trace, but no request is made).
-6. By default the global ModelChain or free-chain fallback is not triggered (emergency fallback must be explicitly enabled by an admin).
+6. A combo never triggers a hidden global/free chain. Emergency fallback must be explicitly enabled and name another enabled combo; a boolean-only legacy setting fails closed.
+
+**Provider-family identity** — an entry may store `{ "model": "<raw-id>",
+"providerFamilyId": "<immutable-family-id>" }`. It rotates only eligible
+instances/accounts inside that family. A different family with the same raw ID
+requires another explicit combo entry. Older `source`/`provider` pins remain exact
+instance/source pins rather than becoming family-wide pins.
+
+Outside a combo, a family-qualified model ID stays inside that family. A bare ID
+uses one persisted default family; missing or stale defaults reject the request.
+Global model chains cannot escape that selected family, including through legacy
+instance-qualified references. `/v1/models` advertises family-qualified IDs and
+bare IDs only where a valid default exists. The `free` ID resolves only to its
+reviewed, visible managed combo; otherwise it is disabled. Exhausted combo routes
+return HTTP 503 while request-specific context overflows remain HTTP 400 and do
+not cool the provider for later requests.
 
 **Finding available combo IDs** — `GET /v1/models` (and `/models`) merges enabled combos into the model list, with combo entries identified by `owned_by: "combo"`:
 

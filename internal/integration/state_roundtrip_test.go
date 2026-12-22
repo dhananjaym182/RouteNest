@@ -26,6 +26,7 @@ import (
 	"routenest/internal/domain"
 	storeaccounts "routenest/internal/store/accounts"
 	storeconnections "routenest/internal/store/connections"
+	storefamilies "routenest/internal/store/providerfamilies"
 	storeproviders "routenest/internal/store/providers"
 	storerequestlog "routenest/internal/store/requestlog"
 	storesyncstate "routenest/internal/store/syncstate"
@@ -212,6 +213,24 @@ func TestStateFileRoundTrip_Providers(t *testing.T) {
 		func() error { var err error; cur, err = storeproviders.Load(path); return err },
 		func() error { return storeproviders.Save(path, cur) })
 	record(storeproviders.FileName, data)
+}
+
+func TestStateFileRoundTrip_ProviderFamilies(t *testing.T) {
+	path := filepath.Join(t.TempDir(), storefamilies.FileName)
+	state := domain.NewProviderFamilyState()
+	family := *filled[domain.ProviderFamily]()
+	state.Families[family.ID] = family
+	state.FamilyPrefixes[family.Prefix] = family.ID
+	state.InstanceFamilies["fixture"] = family.ID
+	state.DefaultProviderByModel["fixture-model"] = family.ID
+	state.Migration = *filled[domain.ProviderFamilyMigration]()
+	state.PendingOperation = filled[domain.ProviderFamilyOperation]()
+	var cur domain.ProviderFamilyState
+	data := roundTrip(t, path,
+		func() error { return storefamilies.Save(path, state) },
+		func() error { var err error; cur, err = storefamilies.Load(path); return err },
+		func() error { return storefamilies.Save(path, cur) })
+	record(storefamilies.FileName, data)
 }
 
 func TestStateFileRoundTrip_ProviderCooldowns(t *testing.T) {

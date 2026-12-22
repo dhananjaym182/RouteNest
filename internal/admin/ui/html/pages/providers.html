@@ -17,6 +17,15 @@
     <div class="section-title"><span>已配置的服务</span></div>
     <div id="providerSyncBanner" class="sync-banner" aria-live="polite"></div>
     <div id="providerCooldowns" aria-live="polite"></div>
+    <details id="providerFamilyMigrationDetails" class="provider-family-migration" ontoggle="if(this.open)openProviderFamilyMigration()">
+      <summary>Provider family migration <span id="providerFamilyMigrationSummary" class="provider-family-migration-summary-inline"></span></summary>
+      <div id="providerFamilyMigrationBody" class="provider-family-migration-body"><p class="hint-sm">Review legacy defaults and combo entries before applying the provider-family migration.</p></div>
+      <div class="provider-family-migration-actions">
+        <button type="button" class="btn btn-sm" onclick="openProviderFamilyMigration()">Refresh review</button>
+        <button type="button" class="btn btn-sm btn-primary" id="providerFamilyMigrationApply" onclick="applyProviderFamilyMigration()" disabled>Apply reviewed migration</button>
+      </div>
+    </details>
+    <div id="providerFamilyInventory" class="provider-family-inventory" hidden></div>
     <div class="system-toolbar">
       <div class="system-toolbar-grid">
         <div class="field system-filter-field system-search-field">

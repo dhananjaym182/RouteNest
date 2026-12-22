@@ -64,7 +64,9 @@ func TestAnthropicStreamRetriesTransparentlyBeforeFirstToken(t *testing.T) {
 		ExpiresAt:   time.Now().Add(time.Hour).UnixMilli(),
 		Status:      "active",
 	}
-	accounts.Pool = &AccountPool{Accounts: []*Account{account}}
+	second := *account
+	second.AccountID, second.Email = "stream-retry-second", "second@example.com"
+	accounts.Pool = &AccountPool{Accounts: []*Account{account, &second}}
 	config := defaultProxyConfig()
 	config.Strategy = "fill"
 	setProxyConfig(config)
@@ -90,7 +92,7 @@ func TestAnthropicStreamRetriesTransparentlyBeforeFirstToken(t *testing.T) {
 	})
 
 	baseURL := protocolTestServer(t)
-	req, err := http.NewRequest(http.MethodPost, baseURL+"/v1/messages", strings.NewReader(`{"model":"free","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"hello"}]}`))
+	req, err := http.NewRequest(http.MethodPost, baseURL+"/v1/messages", strings.NewReader(`{"model":"stream-model@cline","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"hello"}]}`))
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}
@@ -163,7 +165,7 @@ func TestAnthropicStreamMidStreamErrorNotMaskedAsEndTurn(t *testing.T) {
 	})
 
 	baseURL := protocolTestServer(t)
-	req, err := http.NewRequest(http.MethodPost, baseURL+"/v1/messages", strings.NewReader(`{"model":"free","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"hello"}]}`))
+	req, err := http.NewRequest(http.MethodPost, baseURL+"/v1/messages", strings.NewReader(`{"model":"stream-model@cline","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"hello"}]}`))
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}
@@ -239,7 +241,7 @@ func TestAnthropicStreamStartsEnvelopeBeforeFirstToken(t *testing.T) {
 	})
 
 	baseURL := protocolTestServer(t)
-	req, err := http.NewRequest(http.MethodPost, baseURL+"/v1/messages", strings.NewReader(`{"model":"free","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"hello"}]}`))
+	req, err := http.NewRequest(http.MethodPost, baseURL+"/v1/messages", strings.NewReader(`{"model":"stream-model@cline","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"hello"}]}`))
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}

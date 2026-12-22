@@ -1,6 +1,8 @@
 package routing
 
 import (
+	"net/http"
+
 	"routenest/internal/config"
 	"routenest/internal/domain"
 	"routenest/internal/protocol/reasoning"
@@ -41,10 +43,25 @@ func HasComboCatalog() bool {
 var (
 	// ConfigProvider supplies the live proxy policy, installed by internal/app.
 	// It is nil until then so a missing composition fails loudly.
-	ConfigProvider func() *config.Proxy
-	ModelsProvider = func() []domain.Model { return nil }
-	ModelDisabled  = func(string) bool { return false }
+	ConfigProvider         func() *config.Proxy
+	ModelsProvider         = func() []domain.Model { return nil }
+	ModelDisabled          = func(string) bool { return false }
+	managedFreeRouteRunner = func(map[string]any, bool) (*http.Response, *domain.Account, error) {
+		return nil, nil, &FreeModelUnavailableError{Message: `the "free" compatibility alias has no configured managed combo`}
+	}
 )
+
+// SetManagedFreeRouteRunner installs the composition-root adapter that executes
+// the visible managed combo behind the legacy `free` request ID.
+func SetManagedFreeRouteRunner(run func(map[string]any, bool) (*http.Response, *domain.Account, error)) {
+	if run == nil {
+		managedFreeRouteRunner = func(map[string]any, bool) (*http.Response, *domain.Account, error) {
+			return nil, nil, &FreeModelUnavailableError{Message: `the "free" compatibility alias has no configured managed combo`}
+		}
+		return
+	}
+	managedFreeRouteRunner = run
+}
 
 func liveConfig() *config.Proxy {
 	if ConfigProvider == nil {

@@ -25,7 +25,7 @@
           <button type="button" class="btn btn-sm btn-primary" id="syncAllModelsBtn" onclick="syncAllModels()" title="同步 Cline、OpenCode Zen 与全部已连接的 Provider">同步全部模型</button>
         </span>
       </div>
-      <div class="section-desc">管理模型启停、上下文窗口与计费。模型从 Provider 接入，停用后无法通过 API 请求。带前缀的模型名固定使用对应 Provider，点击模型名即可复制。</div>
+      <div class="section-desc">每个 Provider family / raw model ID 都是独立 offering。带 family 前缀的模型严格固定到该 family；未加前缀的模型只使用显式选择的默认 family。展开后查看各实例自己的上游映射与状态。点击模型名即可复制。</div>
       <div class="section-body">
         <div id="modelSyncSummary" class="model-sync-summary" role="status" aria-live="polite" hidden></div>
         <div id="modelStatsBar" class="model-stats-bar"></div>

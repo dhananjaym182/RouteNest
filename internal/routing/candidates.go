@@ -40,15 +40,23 @@ const (
 // or the administrator-visible name. An empty pin keeps every provider.
 type CandidatePin struct {
 	ProviderID   domain.ProviderInstanceID
+	FamilyID     domain.ProviderFamilyID
 	ProviderName string
+	// Defaulted distinguishes an implicit raw-model family selection from an
+	// explicit family/instance reference. An explicit provider pin may override
+	// the former, but must reject the latter.
+	Defaulted bool
 }
 
 func (pin CandidatePin) active() bool {
-	return pin.ProviderID != "" || strings.TrimSpace(pin.ProviderName) != ""
+	return pin.ProviderID != "" || pin.FamilyID != "" || strings.TrimSpace(pin.ProviderName) != ""
 }
 
 func (pin CandidatePin) matches(instance domain.ProviderInstance) bool {
 	if !pin.active() {
+		return false
+	}
+	if pin.FamilyID != "" && instance.FamilyID != pin.FamilyID {
 		return false
 	}
 	if pin.ProviderID != "" && instance.ID != pin.ProviderID {
@@ -115,21 +123,25 @@ type CandidatePlanInput struct {
 	Budgets      map[domain.ProviderInstanceID]bool
 	// BudgetExhausted is the provider/model-scoped budget snapshot. Budgets is
 	// retained during migration for compatibility with older planner callers.
-	BudgetExhausted       map[domain.OfferingKey]bool
-	CredentialRequired    map[domain.ProviderInstanceID]bool
-	Egress                map[domain.ProviderInstanceID]egress.Decision
-	Signals               map[domain.ProviderInstanceID]CandidateSignals
-	OfferingSignals       map[domain.OfferingKey]CandidateSignals
-	AffinityModelID       string
-	PreferredProviderID   domain.ProviderInstanceID
-	PreferredCredential   domain.CredentialID
-	ProviderModelPrefixes map[string]string
+	BudgetExhausted        map[domain.OfferingKey]bool
+	CredentialRequired     map[domain.ProviderInstanceID]bool
+	Egress                 map[domain.ProviderInstanceID]egress.Decision
+	Signals                map[domain.ProviderInstanceID]CandidateSignals
+	OfferingSignals        map[domain.OfferingKey]CandidateSignals
+	AffinityModelID        string
+	PreferredProviderID    domain.ProviderInstanceID
+	PreferredCredential    domain.CredentialID
+	ProviderModelPrefixes  map[string]string
+	FamilyPrefixes         map[string]domain.ProviderFamilyID
+	InstanceFamilies       map[domain.ProviderInstanceID]domain.ProviderFamilyID
+	DefaultProviderByModel map[string]domain.ProviderFamilyID
 }
 
 // Candidate is one routable provider offering with its eligible credentials
 // and resolved egress decision.
 type Candidate struct {
 	ProviderID      domain.ProviderInstanceID
+	FamilyID        domain.ProviderFamilyID
 	ProviderName    string
 	AdapterID       string
 	ModelID         string
@@ -452,6 +464,7 @@ func planForModel(input CandidatePlanInput, modelID string, group int) Candidate
 		}
 		plan.Candidates = append(plan.Candidates, Candidate{
 			ProviderID:      instance.ID,
+			FamilyID:        instance.FamilyID,
 			ProviderName:    instance.Name,
 			AdapterID:       instance.AdapterID,
 			ModelID:         offering.ModelID,
@@ -498,18 +511,50 @@ func PlanFallbackChain(input CandidatePlanInput, chain []string) CandidatePlan {
 	combined := CandidatePlan{}
 	seen := map[string]bool{}
 	group := 0
+	originFamily := input.Pin.FamilyID
+	if originFamily == "" && strings.TrimSpace(input.ModelID) != "" {
+		state := candidateFamilyState(input)
+		_, originPin, err := resolveModelReference(input.ModelID, &config.Proxy{ProviderModelPrefixes: input.ProviderModelPrefixes}, input.Instances, input.Offerings, state)
+		if err == nil {
+			originFamily = originPin.FamilyID
+			if originFamily == "" && originPin.ProviderID != "" {
+				for _, instance := range input.Instances {
+					if instance.ID == originPin.ProviderID {
+						originFamily = instance.FamilyID
+						break
+					}
+				}
+			}
+		}
+	}
 	for _, modelID := range chain {
 		modelID = strings.TrimSpace(modelID)
 		if modelID == "" || seen[modelID] {
 			continue
 		}
 		seen[modelID] = true
-		bare, pin, err := resolveModelReference(modelID, &config.Proxy{ProviderModelPrefixes: input.ProviderModelPrefixes}, input.Instances, input.Offerings)
+		familyState := candidateFamilyState(input)
+		bare, pin, err := resolveModelReference(modelID, &config.Proxy{ProviderModelPrefixes: input.ProviderModelPrefixes}, input.Instances, input.Offerings, familyState)
 		if err != nil {
 			group++
 			continue
 		}
+		if originFamily != "" && pin.FamilyID != "" && pin.FamilyID != originFamily {
+			// Global fallback chains are family-local. A different family must
+			// be authored as an explicit ordered combo entry.
+			group++
+			continue
+		}
+		if originFamily != "" && pin.ProviderID != "" && familyState.InstanceFamilies[pin.ProviderID] != originFamily {
+			// Legacy exact-instance namespaces are pins too. They cannot bypass
+			// the family boundary merely because they do not carry a family ID.
+			group++
+			continue
+		}
 		entryInput := input
+		if originFamily != "" && pin.FamilyID == "" && pin.ProviderID == "" {
+			pin.FamilyID = originFamily
+		}
 		if pin.active() {
 			entryInput.Pin = pin
 		}
@@ -522,4 +567,29 @@ func PlanFallbackChain(input CandidatePlanInput, chain []string) CandidatePlan {
 		combined.Candidates[i].Order = i + 1
 	}
 	return combined
+}
+
+func candidateFamilyState(input CandidatePlanInput) domain.ProviderFamilyState {
+	state := domain.NewProviderFamilyState()
+	for prefix, familyID := range input.FamilyPrefixes {
+		state.Families[familyID] = domain.ProviderFamily{ID: familyID, Prefix: prefix, Name: string(familyID)}
+		state.FamilyPrefixes[prefix] = familyID
+	}
+	ensureFamily := func(familyID domain.ProviderFamilyID) {
+		if familyID == "" {
+			return
+		}
+		if _, exists := state.Families[familyID]; !exists {
+			state.Families[familyID] = domain.ProviderFamily{ID: familyID, Prefix: "p", Name: string(familyID)}
+		}
+	}
+	for instanceID, familyID := range input.InstanceFamilies {
+		ensureFamily(familyID)
+		state.InstanceFamilies[instanceID] = familyID
+	}
+	for modelID, familyID := range input.DefaultProviderByModel {
+		ensureFamily(familyID)
+		state.DefaultProviderByModel[modelID] = familyID
+	}
+	return state
 }

@@ -42,6 +42,7 @@ var adminUIJSAssets = []string{
 	"ui/js/20_routing_inspector.js",
 	"ui/js/21_routing_preview.js",
 	"ui/js/22_gateway_diagnostics.js",
+	"ui/js/23_provider_families.js",
 	// 16_init runs applyLang/applyTab, so it must stay last.
 	"ui/js/16_init.js",
 }
@@ -95,6 +96,7 @@ var adminUICSSLayers = []string{
 	"ui/css/44_pages_provider_detail.css",
 	"ui/css/45_pages_provider_system.css",
 	"ui/css/46_gateway_diagnostics.css",
+	"ui/css/47_provider_families.css",
 	"ui/css/50_components_a11y.css",
 	"ui/css/60_responsive.css",
 	"ui/css/70_pages_overview_logs_health.css",

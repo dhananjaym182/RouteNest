@@ -60,25 +60,27 @@ function renderCombosList() {
     _comboList.map(c => {
       const entries = c.entries || [];
       const enabledEntries = entries.filter(e => !e.disabled).length;
+      const managed = !!c.managed;
       const badge = c.enabled
         ? '<span class="status active"><span class="status-dot active"></span>' + t('已启用') + '</span>'
         : '<span class="status disabled"><span class="status-dot disabled"></span>' + t('已停用') + '</span>';
       const fb = c.emergencyFallback
-        ? ' <span class="model-source-badge provider" title="' + t('允许跳出组合回退') + '">' + t('紧急回退') + '</span>'
+        ? ' <span class="model-source-badge provider" title="' + escAttr(t('Explicit emergency fallback combo') + ': ' + (c.emergencyFallbackComboId || t('Not configured'))) + '">' +
+          esc(t('Emergency fallback') + ' → ' + (c.emergencyFallbackComboId || t('Not configured'))) + '</span>'
         : '';
+      const managedBadge = managed ? ' <span class="model-source-badge provider">' + esc(t('托管路由')) + '</span>' : '';
+      const actions = '<button class="btn btn-sm" onclick="testCombo(' + q(c.id) + ', this)">' + t('测试') + '</button>' +
+        '<button class="btn btn-sm" onclick="editCombo(' + q(c.id) + ')">' + t('编辑') + '</button>' +
+        (managed ? '' : '<button class="btn btn-sm" onclick="cloneCombo(' + q(c.id) + ', this)">' + t('克隆') + '</button>') +
+        '<button class="btn btn-sm" onclick="toggleCombo(' + q(c.id) + ', ' + !c.enabled + ', this)">' + t(c.enabled ? '停用' : '启用') + '</button>' +
+        (managed ? '' : '<button class="btn btn-sm btn-danger" onclick="deleteCombo(' + q(c.id) + ', this)" title="' + t('删除') + '" aria-label="' + t('删除') + '">' + uiIcon('close') + '</button>');
       return '<tr>' +
         '<td class="combo-col-id"><button type="button" class="combo-id-copy" onclick="copyComboId(' + q(c.id) + ', this)" title="' + escAttr(c.id + ' · ' + t('点击复制组合 ID')) + '" aria-label="' + escAttr(t('复制组合 ID') + ': ' + c.id) + '"><span class="combo-id-text">' + esc(c.id) + '</span>' + uiIcon('copy', 'ic-copy') + uiIcon('check', 'ic-done') + '</button></td>' +
-        '<td class="combo-col-name"><span class="combo-name-text" title="' + escAttr(c.name || '') + '">' + esc(c.name || '') + '</span>' + fb + '</td>' +
+        '<td class="combo-col-name"><span class="combo-name-text" title="' + escAttr(c.name || '') + '">' + esc(c.name || '') + '</span>' + managedBadge + fb + '</td>' +
         '<td class="combo-col-fit">' + (c.category ? '<span class="combo-category" title="' + escAttr(c.category) + '">' + esc(c.category) + '</span>' : '<span class="mgmt-muted">-</span>') + '</td>' +
         '<td class="mgmt-num combo-col-fit">' + enabledEntries + ' / ' + entries.length + '</td>' +
         '<td class="combo-col-fit">' + badge + '</td>' +
-        '<td class="combo-col-actions"><div class="mgmt-actions">' +
-          '<button class="btn btn-sm" onclick="testCombo(' + q(c.id) + ', this)">' + t('测试') + '</button>' +
-          '<button class="btn btn-sm" onclick="editCombo(' + q(c.id) + ')">' + t('编辑') + '</button>' +
-          '<button class="btn btn-sm" onclick="cloneCombo(' + q(c.id) + ', this)">' + t('克隆') + '</button>' +
-          '<button class="btn btn-sm" onclick="toggleCombo(' + q(c.id) + ', ' + !c.enabled + ', this)">' + t(c.enabled ? '停用' : '启用') + '</button>' +
-          '<button class="btn btn-sm btn-danger" onclick="deleteCombo(' + q(c.id) + ', this)" title="' + t('删除') + '" aria-label="' + t('删除') + '">' + uiIcon('close') + '</button>' +
-        '</div></td>' +
+        '<td class="combo-col-actions"><div class="mgmt-actions">' + actions + '</div></td>' +
       '</tr>';
     }).join('') +
     '</tbody></table></div>';
@@ -115,7 +117,8 @@ function showComboEditor(c) {
   _('comboCategory').value = c ? (c.category || '') : '';
   _('comboEnabled').value = c ? String(c.enabled !== false) : 'true';
   _('comboEmergency').checked = c ? !!c.emergencyFallback : false;
-  _comboEntries = c ? (c.entries || []).map(e => ({ model: e.model || '', disabled: !!e.disabled, source: e.source || '', provider: e.provider || '' })) : [];
+  renderComboEmergencyTarget(c ? c.emergencyFallbackComboId || '' : '');
+  _comboEntries = c ? (c.entries || []).map(e => ({ model: e.model || '', disabled: !!e.disabled, source: e.source || '', provider: e.provider || '', providerFamilyId: e.providerFamilyId || '' })) : [];
   _('comboSaveResult').textContent = '';
   showComboErrors([]);
   _comboBaseJson = JSON.stringify(comboPayload());
@@ -163,15 +166,36 @@ function comboPayload() {
     category: _('comboCategory').value.trim(),
     enabled: _('comboEnabled').value === 'true',
     emergencyFallback: _('comboEmergency').checked,
+    emergencyFallbackComboId: _('comboEmergency').checked ? String(_('comboEmergencyTarget').value || '').trim() : '',
     entries: _comboEntries.filter(e => e.model).map(e => {
       const out = { model: e.model, disabled: !!e.disabled };
-      if (e.source) {
+      if (e.providerFamilyId) {
+        out.providerFamilyId = e.providerFamilyId;
+      } else if (e.source) {
         out.source = e.source;
         if (e.source === 'provider' && e.provider) out.provider = e.provider;
       }
       return out;
     }),
   };
+}
+
+function renderComboEmergencyTarget(selected) {
+  const select = _('comboEmergencyTarget');
+  const wrap = _('comboEmergencyTargetWrap');
+  if (!select) return;
+  const current = selected || '';
+  const targets = (_comboList || []).filter(combo => combo.id !== _editingComboId && combo.enabled !== false);
+  select.innerHTML = '<option value="">' + esc(t('Choose an enabled combo')) + '</option>' + targets.map(combo =>
+    '<option value="' + escAttr(combo.id) + '">' + esc((combo.name || combo.id) + ' · ' + combo.id) + '</option>').join('');
+  select.value = targets.some(combo => combo.id === current) ? current : '';
+  select.disabled = !_('comboEmergency').checked;
+  if (wrap) wrap.hidden = !_('comboEmergency').checked;
+}
+
+function onComboEmergencyChange() {
+  renderComboEmergencyTarget(_('comboEmergencyTarget').value);
+  comboEditorSync();
 }
 
 function comboEditorDirty() {
@@ -229,6 +253,13 @@ function comboValidate() {
   }
   if (!name) add('name', t('请填写名称'));
   else if (_comboList.some(c => c.id !== _editingComboId && String(c.name || '').trim().toLowerCase() === name.toLowerCase())) add('name', t('该名称已被其他组合使用'));
+  if (_('comboEmergency').checked) {
+    const targetID = String(_('comboEmergencyTarget').value || '').trim();
+    const target = _comboList.find(c => c.id === targetID && c.id !== _editingComboId);
+    if (!targetID) add('emergencyFallback', t('Choose an explicit emergency fallback target combo'));
+    else if (!target) add('emergencyFallback', t('Emergency fallback target combo was not found'));
+    else if (target.enabled === false) add('emergencyFallback', t('Emergency fallback target combo is disabled'));
+  }
   const filled = _comboEntries.filter(e => e.model);
   const seen = {};
   let duplicate = '';
@@ -248,7 +279,7 @@ function comboValidate() {
 function showComboErrors(errors) {
   const first = {};
   errors.forEach(e => { if (!first[e.field]) first[e.field] = e.msg; });
-  [['id', 'comboIdError', 'comboId'], ['name', 'comboNameError', 'comboName'], ['entries', 'comboEntriesError', '']].forEach(row => {
+  [['id', 'comboIdError', 'comboId'], ['name', 'comboNameError', 'comboName'], ['entries', 'comboEntriesError', ''], ['emergencyFallback', 'comboEmergencyTargetError', 'comboEmergencyTarget']].forEach(row => {
     const box = _(row[1]);
     if (box) { box.hidden = !first[row[0]]; box.textContent = first[row[0]] || ''; }
     const input = row[2] ? _(row[2]) : null;
@@ -267,6 +298,7 @@ function focusComboError(error) {
       if (add) add.focus();
       return;
     }
+    if (error.field === 'emergencyFallback') { _('comboEmergencyTarget').focus(); return; }
     _(error.field === 'id' ? 'comboId' : 'comboName').focus();
   } catch (e) {}
 }
@@ -278,6 +310,7 @@ function comboChanges() {
   const scalars = p => ({
     [t('组合 ID')]: p.id, [t('名称')]: p.name, [t('描述')]: p.description, [t('分类')]: p.category,
     [t('启用')]: t(p.enabled ? '启用' : '停用'), [t('紧急回退')]: t(p.emergencyFallback ? '开启' : '关闭'),
+    [t('Emergency fallback combo')]: p.emergencyFallbackComboId || '',
   });
   const out = diffFlat(scalars(base), scalars(cur));
   const label = e => comboEntryLabel(e) || e.model;
@@ -361,7 +394,7 @@ function renderComboPreview(order) {
 }
 
 function addComboEntry() {
-  _comboEntries.push({ model: '', disabled: false, source: '', provider: '' });
+  _comboEntries.push({ model: '', disabled: false, source: '', provider: '', providerFamilyId: '' });
   renderComboEntries();
   const box = _('comboEntries');
   const selects = box && typeof box.querySelectorAll === 'function' ? box.querySelectorAll('.combo-entry-select select') : [];
@@ -381,10 +414,13 @@ function onComboEntryModelChange(i, val) {
   if (offering) {
     const selected = comboSelectionEntry(val);
     e.model = selected.model; e.source = selected.source; e.provider = selected.provider;
+    if (selected.providerFamilyId) e.providerFamilyId = selected.providerFamilyId;
+    else delete e.providerFamilyId;
     renderComboEntries();
     return;
   }
   e.model = val;
+  e.providerFamilyId = '';
   // 新模型若不再提供当前 pin 的上游，则清空为「自动」，避免残留无效钉选
   if (e.source && !comboCatalogEntry(e)) { e.source = ''; e.provider = ''; }
   renderComboEntries();
@@ -395,17 +431,17 @@ function onComboEntrySourceChange(i, value) {
   const e = _comboEntries[i];
   if (!e) return;
   if (value === 'cline' || value === 'zen') {
-    e.source = value; e.provider = '';
+    e.source = value; e.provider = ''; e.providerFamilyId = '';
   } else if (value && value.indexOf('provider|') === 0) {
-    e.source = 'provider'; e.provider = value.slice(9);
+    e.source = 'provider'; e.provider = value.slice(9); e.providerFamilyId = '';
   } else if (value) {
     try {
       const pin = JSON.parse(value);
       if (!Array.isArray(pin) || pin.length !== 2 || !pin.every(part => typeof part === 'string') || !['cline', 'zen', 'provider'].includes(pin[0])) return;
-      e.source = pin[0]; e.provider = pin[0] === 'provider' ? pin[1] : '';
+      e.source = pin[0]; e.provider = pin[0] === 'provider' ? pin[1] : ''; e.providerFamilyId = '';
     } catch (error) { return; }
   } else {
-    e.source = ''; e.provider = '';
+    e.source = ''; e.provider = ''; e.providerFamilyId = '';
   }
   renderComboEntries();
 }
@@ -769,7 +805,8 @@ async function testCombo(id, btn) {
     _comboTestCopy = {
       id: c.id, name: c.name || '', description: c.description || '', category: c.category || '',
       enabled: c.enabled !== false, emergencyFallback: !!c.emergencyFallback,
-      entries: (c.entries || []).map(e => ({ model: e.model || '', disabled: !!e.disabled, source: e.source || '', provider: e.provider || '' })),
+      emergencyFallbackComboId: c.emergencyFallbackComboId || '',
+      entries: (c.entries || []).map(e => ({ model: e.model || '', disabled: !!e.disabled, source: e.source || '', provider: e.provider || '', providerFamilyId: e.providerFamilyId || '' })),
     };
     _comboTestChanged = false;
     _comboTestResults = r.results || [];
@@ -914,7 +951,9 @@ async function comboTestSave(btn) {
   if (!_comboTestCopy || !_comboTestChanged) { closeComboTest(); return; }
   const entries = _comboTestCopy.entries.filter(e => e.model).map(e => {
     const out = { model: e.model, disabled: !!e.disabled };
-    if (e.source) {
+    if (e.providerFamilyId) {
+      out.providerFamilyId = e.providerFamilyId;
+    } else if (e.source) {
       out.source = e.source;
       if (e.source === 'provider' && e.provider) out.provider = e.provider;
     }
@@ -927,6 +966,7 @@ async function comboTestSave(btn) {
     category: _comboTestCopy.category,
     enabled: _comboTestCopy.enabled,
     emergencyFallback: _comboTestCopy.emergencyFallback,
+    emergencyFallbackComboId: _comboTestCopy.emergencyFallback ? _comboTestCopy.emergencyFallbackComboId : '',
     entries: entries,
   };
   const orig = btn ? btn.innerHTML : '';

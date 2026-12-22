@@ -8,7 +8,7 @@
     <div class="drawer-group">
       <div class="form-group-label">基本信息</div>
       <div class="form-row">
-        <div class="field"><label for="provName">名称 *</label><input type="text" id="provName" placeholder="OpenRouter"></div>
+        <div class="field"><label for="provName">名称 *</label><input type="text" id="provName" placeholder="OpenRouter" oninput="renderProviderFamilyControl()"></div>
         <div class="field f-16"><label for="provBaseURL">Base URL *</label><input type="text" id="provBaseURL" placeholder="https://openrouter.ai/api/v1" class="mono-plain" oninput="applyProviderAuthModeUI()"></div>
       </div>
       <div class="form-row">
@@ -23,6 +23,25 @@
           <div class="hint-sm mt-4" id="provAPIProtocolHint">选择上游实际提供的 API 协议。RouteNest 会把客户端的 OpenAI 请求转换为该协议，并把结果转回 OpenAI 格式；Base URL 填 API 根地址（如 https://api.anthropic.com/v1 或 https://generativelanguage.googleapis.com/v1beta）。</div>
         </div>
       </div>
+    </div>
+    <div class="drawer-group provider-family-editor-group">
+      <div class="form-group-label">Provider family</div>
+      <div class="field">
+        <label for="provFamily">Routing family</label>
+        <select id="provFamily" onchange="onProviderFamilyChoiceChange()">
+          <option value="__new__">New provider family</option>
+        </select>
+        <div class="field-hint" id="provFamilyIdentityNote">A new provider gets its own family unless you deliberately join an existing family.</div>
+      </div>
+      <div class="provider-family-editor-meta">
+        <div><span>Family</span><strong id="provFamilyName">New provider family</strong></div>
+        <div><span>Reserved alias</span><code id="provFamilyPrefix">—</code></div>
+      </div>
+      <div class="field-hint" id="provFamilyPreview" aria-live="polite"></div>
+      <label class="provider-family-join-confirm" id="provFamilyJoinConfirmWrap" hidden>
+        <input type="checkbox" id="provFamilyJoinConfirm">
+        <span>I confirm this provider instance belongs to the selected family. Its endpoint, model map and account pool remain instance-specific.</span>
+      </label>
     </div>
     <div class="drawer-group" id="provCredentialGroup">
       <div class="form-group-label">连接与凭据</div>

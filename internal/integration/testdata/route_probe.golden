@@ -24,6 +24,8 @@ GET /admin/api/opencode/config -> 401 ct=application/json shape={error,success}
 GET /admin/api/cline-proxy/config -> 401 ct=application/json shape={error,success}
 GET /admin/api/routenest/config -> 401 ct=application/json shape={error,success}
 GET /admin/api/provider-instances -> 401 ct=application/json shape={error,success}
+GET /admin/api/provider-families -> 401 ct=application/json shape={error,success}
+GET /admin/api/provider-families/migration -> 401 ct=application/json shape={error,success}
 GET /admin/api/credentials -> 401 ct=application/json shape={error,success}
 GET /admin/api/model-offerings -> 401 ct=application/json shape={error,success}
 GET /admin/api/provider-state -> 401 ct=application/json shape={error,success}

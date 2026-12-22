@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"routenest/internal/platform"
 	"sync"
 	"testing"
 	"time"
@@ -90,6 +91,7 @@ func admitTestUsage(t *testing.T, provider CustomProvider, model, attemptID, eve
 func installProviders(t *testing.T, provs ...*CustomProvider) {
 	t.Helper()
 	tmp := t.TempDir()
+	t.Setenv(platform.DataDirEnv, tmp)
 	Mu.Lock()
 	oldPath, oldCooldownsPath := FilePath, CooldownsPath
 	oldProviders, oldLoaded, oldCooldowns := CustomProviders, Loaded, Cooldowns
@@ -99,6 +101,12 @@ func installProviders(t *testing.T, provs ...*CustomProvider) {
 	Loaded = true
 	Cooldowns = map[string]time.Time{}
 	Mu.Unlock()
+	familyStateMu.Lock()
+	oldFamilyPath, oldFamilyLoaded, oldFamilyState := familyStatePath, familyStateLoaded, familyFamilies
+	familyStatePath = filepath.Join(tmp, ".routenest-provider-families.json")
+	familyStateLoaded = false
+	familyFamilies = domain.NewProviderFamilyState()
+	familyStateMu.Unlock()
 	provRecheckMu.Lock()
 	oldSyncPath, oldSyncState, oldOwner := providerSyncFilePath, providerRecheckStat, providerRuntimeStateOwner
 	oldMiss, oldSyncLoaded := provRecheckMiss, provRecheckLoaded
@@ -113,9 +121,28 @@ func installProviders(t *testing.T, provs ...*CustomProvider) {
 		FilePath, CooldownsPath = oldPath, oldCooldownsPath
 		CustomProviders, Loaded, Cooldowns = oldProviders, oldLoaded, oldCooldowns
 		Mu.Unlock()
+		familyStateMu.Lock()
+		familyStatePath, familyStateLoaded, familyFamilies = oldFamilyPath, oldFamilyLoaded, oldFamilyState
+		familyStateMu.Unlock()
 		provRecheckMu.Lock()
 		providerSyncFilePath, providerRecheckStat, providerRuntimeStateOwner = oldSyncPath, oldSyncState, oldOwner
 		provRecheckMiss, provRecheckLoaded = oldMiss, oldSyncLoaded
 		provRecheckMu.Unlock()
 	})
+	for _, provider := range provs {
+		if provider != nil && (provider.ID == "cline" || provider.ID == "opencode") {
+			return
+		}
+	}
+	if err := EnsureProviderFamilies(); err != nil {
+		t.Fatalf("initialize provider family test fixture: %v", err)
+	}
+	for _, provider := range provs {
+		if provider == nil {
+			continue
+		}
+		if saved := Find(provider.ID); saved != nil {
+			*provider = *saved
+		}
+	}
 }

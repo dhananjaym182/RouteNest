@@ -7,6 +7,7 @@ import (
 	"log"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"routenest/internal/accounts"
@@ -187,8 +188,16 @@ func ModelCooldownActive(acc *domain.Account, model string) bool {
 // HasAlternativeModel 判断降级链上是否还有未冷却的候选模型。
 // 用于避免「所有模型都被冷却」导致整条链不可用。
 func HasAlternativeModel(acc *domain.Account, current string) bool {
+	_, originPin, originErr := ResolveModelReference(current)
+	if originErr != nil {
+		return false
+	}
 	for _, m := range ModelFallbackChain(current) {
 		if m == "" || m == current {
+			continue
+		}
+		_, candidatePin, err := ResolveModelReference(m)
+		if err != nil || !fallbackCandidateAllowed(originPin, candidatePin) {
 			continue
 		}
 		if !ModelCooldownActive(acc, m) {
@@ -196,6 +205,19 @@ func HasAlternativeModel(acc *domain.Account, current string) bool {
 		}
 	}
 	return false
+}
+
+func fallbackCandidateAllowed(origin, candidate CandidatePin) bool {
+	switch {
+	case origin.FamilyID != "":
+		return candidate.FamilyID == origin.FamilyID
+	case origin.ProviderID != "":
+		return candidate.ProviderID == origin.ProviderID
+	case origin.ProviderName != "":
+		return candidate.ProviderName != "" && strings.EqualFold(candidate.ProviderName, origin.ProviderName)
+	default:
+		return !candidate.active()
+	}
 }
 
 // SetModelCooldown 记录模型级冷却（429 或首 token 前失败时调用）：只暂停该模型，账号保持可用。

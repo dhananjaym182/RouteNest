@@ -16,7 +16,7 @@ import (
 // EntryKey 组合条目去重键：同一模型但不同上游固定（Source/Provider）不算重复，
 // 允许把同一模型分别钉到不同的上游。
 func EntryKey(e domain.ComboEntry) string {
-	return strings.TrimSpace(e.Model) + "\x00" + strings.TrimSpace(e.Source) + "\x00" + strings.TrimSpace(e.Provider)
+	return strings.TrimSpace(e.Model) + "\x00" + string(e.ProviderFamilyID) + "\x00" + strings.TrimSpace(e.Source) + "\x00" + strings.TrimSpace(e.Provider)
 }
 
 // comboIDRe 组合 ID 允许的字符集：字母数字开头，后接字母数字/点/下划线/连字符。
@@ -137,6 +137,63 @@ func ValidateCombo(c domain.ModelCombo, existing []domain.ModelCombo) error {
 	if c.Enabled && enabledCount == 0 {
 		return errors.New("an enabled combo needs at least one enabled entry")
 	}
+	if err := validateEmergencyFallbackTarget(c, existing, known); err != nil {
+		return err
+	}
+	return nil
+}
+
+func validateEmergencyFallbackTarget(c domain.ModelCombo, existing []domain.ModelCombo, known map[string]bool) error {
+	if !c.EmergencyFallback {
+		return nil
+	}
+	targetID := strings.TrimSpace(c.EmergencyFallbackComboID)
+	if targetID == "" {
+		return errors.New("emergency fallback requires an explicit target combo")
+	}
+	byID := make(map[string]domain.ModelCombo, len(existing))
+	for _, combo := range existing {
+		byID[combo.ID] = combo
+	}
+	if targetID == c.ID {
+		return errors.New("emergency fallback cannot target the same combo")
+	}
+	target, ok := byID[targetID]
+	if !ok {
+		return fmt.Errorf("emergency fallback target combo %q does not exist", targetID)
+	}
+	if !target.Enabled {
+		return fmt.Errorf("emergency fallback target combo %q is disabled", targetID)
+	}
+	for _, entry := range target.Entries {
+		resolved, err := routing.ResolveComboEntry(entry)
+		if err != nil {
+			return fmt.Errorf("emergency fallback target combo %q: %w", targetID, err)
+		}
+		model := strings.TrimSpace(resolved.Model)
+		if model == "" || !known[model] {
+			return fmt.Errorf("emergency fallback target combo %q contains unknown model %q", targetID, model)
+		}
+		if err := validateComboEntryPin(resolved, model); err != nil {
+			return fmt.Errorf("emergency fallback target combo %q: %w", targetID, err)
+		}
+	}
+	visited := map[string]bool{c.ID: true}
+	for current := target; current.EmergencyFallback; {
+		if visited[current.ID] {
+			return fmt.Errorf("emergency fallback cycle detected through combo %q", current.ID)
+		}
+		visited[current.ID] = true
+		nextID := strings.TrimSpace(current.EmergencyFallbackComboID)
+		if nextID == "" {
+			return fmt.Errorf("emergency fallback target combo %q has no explicit target combo", current.ID)
+		}
+		next, ok := byID[nextID]
+		if !ok || !next.Enabled {
+			return fmt.Errorf("emergency fallback target combo %q is unavailable", nextID)
+		}
+		current = next
+	}
 	return nil
 }
 
@@ -166,6 +223,26 @@ func LocalizeComboError(r *http.Request, err error) string {
 // validateComboEntryPin 校验条目的上游固定（Source/Provider）。空 Source 表示自动
 // 派发（默认优先级），永远合法；非空时必须指向一个真实可用的目标。
 func validateComboEntryPin(en domain.ComboEntry, model string) error {
+	if en.ProviderFamilyID != "" {
+		state, err := providers.SnapshotProviderFamilies()
+		if err != nil {
+			return err
+		}
+		family, ok := state.Families[en.ProviderFamilyID]
+		if !ok || family.Tombstoned {
+			return fmt.Errorf("combo entry %q refers to unavailable provider family %q", model, en.ProviderFamilyID)
+		}
+		offerings, err := providers.SnapshotFamilyOfferings()
+		if err != nil {
+			return err
+		}
+		for _, offering := range offerings {
+			if offering.ModelID == model && offering.FamilyID == en.ProviderFamilyID {
+				return nil
+			}
+		}
+		return fmt.Errorf("provider family %q does not offer model %q", en.ProviderFamilyID, model)
+	}
 	switch src := strings.TrimSpace(en.Source); src {
 	case "":
 		return nil

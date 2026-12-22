@@ -44,7 +44,7 @@ func prepareUnifiedParams(params map[string]any, model, sessionID, protocol stri
 	if err != nil {
 		return domain.ModelCombo{}, false, err
 	}
-	if pin.ProviderID != "" || pin.ProviderName != "" {
+	if pin.ProviderID != "" || pin.FamilyID != "" || pin.ProviderName != "" {
 		compaction.CompactForRequest(params, compaction.ModelForCompaction(model), sessionID, protocol)
 		return domain.ModelCombo{}, false, nil
 	}
@@ -61,10 +61,11 @@ func prepareUnifiedParams(params map[string]any, model, sessionID, protocol stri
 	return domain.ModelCombo{}, false, nil
 }
 
-func unifiedPlan(cfg *config.Proxy, model string, params map[string]any, combo domain.ModelCombo, isCombo bool) (routing.CandidatePlan, routing.PlanDiagnostics, error) {
+func unifiedPlan(cfg *config.Proxy, model string, params map[string]any, combo domain.ModelCombo, isCombo, readOnly bool) (routing.CandidatePlan, routing.PlanDiagnostics, error) {
 	options := routing.SnapshotOptions{
 		ModelID: model, OnlyFree: cfg.EffectiveModelScope() == config.ModelScopeFree, Scope: cfg.EffectiveModelScope(), Strategy: cfg.Strategy,
 		AffinityKey: providers.SessionKeyFromParams(params),
+		ReadOnly:    readOnly,
 	}
 	if isCombo {
 		return routing.SnapshotAndPlanCombo(options, combo)
@@ -73,7 +74,7 @@ func unifiedPlan(cfg *config.Proxy, model string, params map[string]any, combo d
 	if err != nil {
 		return routing.CandidatePlan{}, routing.PlanDiagnostics{}, err
 	}
-	if pin.ProviderID != "" || pin.ProviderName != "" {
+	if (pin.ProviderID != "" || pin.FamilyID != "" || pin.ProviderName != "") && !pin.Defaulted {
 		return routing.SnapshotAndPlan(options, nil)
 	}
 	return routing.SnapshotAndPlan(options, routing.ModelFallbackChain(model))
@@ -271,13 +272,15 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 		plan        routing.CandidatePlan
 		diagnostics routing.PlanDiagnostics
 	)
-	if mode != config.DispatchModeLegacy {
-		plan, diagnostics, err = unifiedPlan(cfg, model, params, combo, isCombo)
+	if mode != config.DispatchModeLegacy || stream {
+		// Legacy streaming uses a read-only plan only to bound pre-content
+		// retries by eligible routes/credentials, not by model-chain length.
+		plan, diagnostics, err = unifiedPlan(cfg, model, params, combo, isCombo, mode == config.DispatchModeLegacy)
 		if err != nil {
 			if mode == config.DispatchModeEnforce {
 				return nil, err
 			}
-			log.Printf("  dispatch shadow plan unavailable: %v", err)
+			log.Printf("  dispatch %s plan unavailable: %v", mode, err)
 			plan, diagnostics = routing.CandidatePlan{}, routing.PlanDiagnostics{RequestedModel: model}
 		}
 	}
@@ -352,7 +355,16 @@ func (call *unifiedDispatchCall) Retry(ctx context.Context, reason string) (*htt
 	if call.mode == config.DispatchModeEnforce && call.execution != nil {
 		result, err = call.execution.Next(ctx, reason)
 	} else {
-		result, err = call.runtime.Legacy.ExecuteLegacy(ctx, call.request)
+		retryRequest := call.request
+		// apply() stores the serving raw model in params. Re-enter the original
+		// reference so a retry cannot lose its family/instance pin or combo order.
+		params := make(map[string]any, len(call.request.Params))
+		for key, value := range call.request.Params {
+			params[key] = value
+		}
+		params["model"] = call.request.RequestedModel
+		retryRequest.Params = params
+		result, err = call.runtime.Legacy.ExecuteLegacy(ctx, retryRequest)
 	}
 	if err != nil {
 		call.applyObservability(result)

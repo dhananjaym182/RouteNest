@@ -296,8 +296,8 @@ func TestQuickModelTestProviderFailureFallsToPool(t *testing.T) {
 		return stubResp(req, http.StatusOK, okCompletion)
 	})
 	res := admin.QuickModelTest("mprov", nil)
-	if res["ok"] != true || res["upstream"] != zen.UpstreamCline {
-		t.Fatalf("expected provider failed → pool success: %v", res)
+	if res["ok"] != false || res["upstream"] != zen.UpstreamProvider {
+		t.Fatalf("bare model escaped its configured provider family: %v", res)
 	}
 }
 

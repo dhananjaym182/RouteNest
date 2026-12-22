@@ -95,6 +95,7 @@ func TestCustomProviderServesModel(t *testing.T) {
 		APIKey: "sk-x", ModelIDs: []string{"custom-model-1"},
 		Headers: map[string]string{"X-Custom": "abc"}, Enabled: true, Priority: 10,
 	})
+	setProviderModelDefault(t, "custom-model-1", "prov_test1")
 
 	params := map[string]any{"model": "custom-model-1", "max_tokens": 16, "messages": []any{map[string]any{"role": "user", "content": "hi"}}}
 	resp, acc, err := routing.CallClineAPI(params, false)
@@ -113,8 +114,8 @@ func TestCustomProviderServesModel(t *testing.T) {
 	}
 }
 
-// provider 失败（冷却）后自动降级到回退链 → cline 池，客户端无感知。
-func TestCustomProviderFailureFallsBackToChain(t *testing.T) {
+// A selected custom family failure cannot escape into the Cline pool.
+func TestCustomProviderFailureDoesNotFallbackToChain(t *testing.T) {
 	oldPool := getTestPool()
 	oldConfig := admin.GetProxyConfig()
 	oldTransport := egress.Client.Transport
@@ -131,6 +132,7 @@ func TestCustomProviderFailureFallsBackToChain(t *testing.T) {
 	}}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
 
+	clineCalls := 0
 	egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Host == "provider.test" {
 			return &http.Response{
@@ -140,6 +142,7 @@ func TestCustomProviderFailureFallsBackToChain(t *testing.T) {
 				Request:    req,
 			}, nil
 		}
+		clineCalls++
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Body:       io.NopCloser(strings.NewReader(`{"id":"c1","choices":[{"message":{"role":"assistant","content":"from-cline"}}]}`)),
@@ -153,12 +156,15 @@ func TestCustomProviderFailureFallsBackToChain(t *testing.T) {
 		APIKey: "sk-x", ModelIDs: []string{"z-ai/glm-5.3-flash"},
 		Enabled: true, Priority: 10,
 	})
+	setProviderModelDefault(t, "z-ai/glm-5.3-flash", "prov_test2")
 	defer providers.SetCooldown("prov_test2", "z-ai/glm-5.3-flash", time.Time{})
 
 	params := map[string]any{"model": "z-ai/glm-5.3-flash", "max_tokens": 16, "messages": []any{map[string]any{"role": "user", "content": "hi"}}}
 	resp, _, err := routing.CallClineAPI(params, false)
-	if err != nil {
-		t.Fatalf("expected fallback success, got %v", err)
+	if resp != nil {
+		resp.Body.Close()
 	}
-	defer resp.Body.Close()
+	if err == nil || clineCalls != 0 {
+		t.Fatalf("selected family must fail without Cline fallback: err=%v clineCalls=%d", err, clineCalls)
+	}
 }

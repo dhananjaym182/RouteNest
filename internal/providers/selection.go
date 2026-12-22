@@ -27,6 +27,30 @@ func ResolveForModelProbe(model string) []*CustomProvider {
 	return resolveForModel(model, true)
 }
 
+// ResolveForFamily retains normal provider eligibility and ordering while
+// restricting the result to one immutable family.
+func ResolveForFamily(model string, familyID domain.ProviderFamilyID) []*CustomProvider {
+	all := resolveForModel(model, false)
+	out := make([]*CustomProvider, 0, len(all))
+	for _, provider := range all {
+		if provider.FamilyID == familyID {
+			out = append(out, provider)
+		}
+	}
+	return out
+}
+
+func ResolveForFamilyProbe(model string, familyID domain.ProviderFamilyID) []*CustomProvider {
+	all := resolveForModel(model, true)
+	out := make([]*CustomProvider, 0, len(all))
+	for _, provider := range all {
+		if provider.FamilyID == familyID {
+			out = append(out, provider)
+		}
+	}
+	return out
+}
+
 func resolveForModel(model string, probe bool) []*CustomProvider {
 	Load()
 	Mu.Lock()

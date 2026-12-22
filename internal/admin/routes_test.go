@@ -123,6 +123,19 @@ func TestRoutingPreviewRequiresViewAndSessionCSRF(t *testing.T) {
 	}
 }
 
+func TestProviderFamilyMigrationRoutesUseReadAndWritePermissions(t *testing.T) {
+	registry := newAdminRouteRegistry()
+	registerProviderSystemRoutes(registry)
+	preview, ok := registry.Policy(http.MethodGet, "/admin/api/provider-families/migration")
+	if !ok || preview.Public || preview.CSRF != csrfSafe || !reflect.DeepEqual(preview.Permissions, []adminauth.Permission{adminauth.PermissionView}) {
+		t.Fatalf("migration preview policy = %+v, exists=%v", preview, ok)
+	}
+	apply, ok := registry.Policy(http.MethodPost, "/admin/api/provider-families/migration/apply")
+	if !ok || apply.Public || apply.CSRF != csrfSession || !reflect.DeepEqual(apply.Permissions, []adminauth.Permission{adminauth.PermissionProviderWrite}) {
+		t.Fatalf("migration apply policy = %+v, exists=%v", apply, ok)
+	}
+}
+
 func TestGatewayDiagnosticsRequiresViewOnly(t *testing.T) {
 	registry := newAdminRouteRegistry()
 	registerObservabilityRoutes(registry)

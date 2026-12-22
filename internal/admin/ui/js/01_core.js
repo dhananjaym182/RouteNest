@@ -6,7 +6,11 @@ function detectLang(){
   try { const l = localStorage.getItem('cline_admin_lang'); if (l==='en'||l==='zh') return l; } catch(e){}
   return 'en';
 }
-function t(s){ if (LANG==='en' && s && I18N[s]) return I18N[s]; return s; }
+function t(s){
+  if (!s) return s;
+  if (LANG === 'en') return I18N[s] || s;
+  return I18N_REV && I18N_REV[s] || s;
+}
 // Server-built messages (Go) that embed Chinese hints and dynamic values cannot
 // be exact dictionary keys. Translate their known fragments in English mode;
 // anything unmatched passes through untouched.

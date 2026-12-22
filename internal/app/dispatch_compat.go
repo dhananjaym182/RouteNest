@@ -304,6 +304,11 @@ func comboTrace(trace []domain.AttemptLog) []dispatch.TraceRecord {
 
 func legacyResult(requestID string, params map[string]any, response *http.Response, account *domain.Account, trace []dispatch.TraceRecord) dispatch.Result {
 	model, _ := params["model"].(string)
+	if response == nil && len(trace) > 0 {
+		// Failed combos leave the requested combo ID in params. Attribute the
+		// failed request to its last concrete attempt, not to that route name.
+		model = trace[len(trace)-1].ModelID
+	}
 	providerID, _ := params[providers.ProviderIDParam].(string)
 	providerName, _ := params[routing.ProviderNameParam].(string)
 	attempt := dispatch.CandidateAttempt{LogicalModelID: model, UpstreamModelID: model, ProviderName: providerName}
@@ -333,6 +338,9 @@ func (legacyDispatchExecutor) ExecuteLegacy(_ context.Context, request dispatch.
 	params := request.Params
 	model, _ := params["model"].(string)
 	if combo, ok := combos.FindCombo(model); ok {
+		if !combo.Enabled {
+			return dispatch.Result{}, fmt.Errorf("model combo %q is disabled", model)
+		}
 		run := combos.RunCombo(params, combo, request.Stream, request.SessionID)
 		if run.Err != nil {
 			return legacyResult(request.RequestID, params, run.Resp, run.Acc, comboTrace(run.Trace)), run.Err
@@ -343,7 +351,7 @@ func (legacyDispatchExecutor) ExecuteLegacy(_ context.Context, request dispatch.
 	if err != nil {
 		return dispatch.Result{}, err
 	}
-	if pin.ProviderID != "" || pin.ProviderName != "" {
+	if pin.ProviderID != "" || pin.ProviderName != "" || pin.FamilyID != "" {
 		response, account, err := routing.CallClineAPI(params, request.Stream)
 		return legacyResult(request.RequestID, params, response, account, nil), err
 	}
@@ -354,12 +362,6 @@ func (legacyDispatchExecutor) ExecuteLegacy(_ context.Context, request dispatch.
 		response, err := zen.Call(params, request.Stream)
 		if err == nil {
 			return legacyResult(request.RequestID, params, response, nil, nil), nil
-		}
-		if fallback, account, fallbackErr, attempted := routing.ZenFailoverToCline(params, request.Stream); attempted {
-			if fallbackErr == nil {
-				return legacyResult(request.RequestID, params, fallback, account, nil), nil
-			}
-			return legacyResult(request.RequestID, params, fallback, account, nil), fmt.Errorf("zen: %v; cline free chain: %w", err, fallbackErr)
 		}
 		return legacyResult(request.RequestID, params, response, nil, nil), err
 	default:

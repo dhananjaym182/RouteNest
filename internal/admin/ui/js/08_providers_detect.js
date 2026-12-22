@@ -185,6 +185,7 @@ function showProviderEditor(p) {
     save: () => saveProvider(null),
   });
   openDrawer('providerEditor');
+  if (typeof loadProviderFamilies === 'function') loadProviderFamilies().catch(() => {});
 }
 
 // Token 配额窗口联动：数字框 label/tooltip 与配额提示行随「重置周期」（月度/每日）切换
@@ -392,6 +393,7 @@ function applyProviderForm(p) {
   syncProvTokenWindowUI();
   renderProvModelChips();
   applyProviderAuthModeUI();
+  if (typeof renderProviderFamilyControl === 'function') renderProviderFamilyControl(p);
 }
 
 // 脏检查基线：稳定 ASCII 键（切语言不影响快照）；展示时再经 PROV_FIELD_LABELS 本地化
@@ -399,7 +401,7 @@ const PROV_FIELD_LABELS = {
   name: '名称', baseURL: 'Base URL', apiKey: 'API Key', priority: '优先级', timeoutSec: '超时(秒)',
   rpmLimit: '分钟请求上限', dailyLimit: '每日请求上限', tokenLimit: 'Token 配额/月', tokenWindow: '重置周期', proxyUrl: '出口代理', weight: '权重',
   models: '模型', modelMap: '上游模型 ID', headers: '自定义请求头', enabled: '启用', free: '免费来源', accessPolicy: 'Free-only 模式处理', connections: '连接池',
-  authType: '认证方式', apiProtocol: '接口类型', definitionId: 'Provider 定义',
+  authType: '认证方式', apiProtocol: '接口类型', definitionId: 'Provider 定义', familyId: 'Provider family',
 };
 function serializeProvForm() {
   return {
@@ -423,6 +425,7 @@ function serializeProvForm() {
     accessPolicy: provAccessPolicyValue(),
     authType: providerEditorAuthMode(),
     definitionId: _provDefinitionID,
+    familyId: typeof providerFamilyFormValue === 'function' ? providerFamilyFormValue() : '',
     connections: (_provConnSel || []).slice().sort().join(','),
   };
 }
@@ -605,6 +608,12 @@ async function saveProvider(btn, previewId) {
     return;
   }
   const authMode = providerEditorAuthMode();
+  if (typeof providerFamilyJoinConfirmed === 'function' && !providerFamilyJoinConfirmed()) {
+    toast(t('Confirm joining the selected provider family before saving.'), 'error');
+    const confirm = _('provFamilyJoinConfirm');
+    if (confirm) confirm.focus();
+    return;
+  }
   const payload = {
     id: _editingProviderId,
     name: _('provName').value.trim(),
@@ -612,6 +621,7 @@ async function saveProvider(btn, previewId) {
     apiProtocol: _('provAPIProtocol') ? _('provAPIProtocol').value : '',
     authType: authMode,
     definitionId: _provDefinitionID,
+    familyId: typeof providerFamilyFormValue === 'function' ? providerFamilyFormValue() : '',
     apiKey: authMode === 'oauth' ? '' : _('provKey').value.trim(),
     priority: parseInt(_('provPriority').value, 10) || 10,
     timeoutSec: parseInt(_('provTimeout').value, 10) || 300,

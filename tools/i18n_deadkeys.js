@@ -18,11 +18,17 @@ for (const f of uiJSFiles()) {
 
 const { entries, dups } = parseDict();
 const dead = [];
+const reverseCounts = new Map();
+for (const entry of entries) reverseCounts.set(entry.value, (reverseCounts.get(entry.value) || 0) + 1);
 for (const e of entries) {
   // A key is used when its text appears anywhere outside the dictionary: as a
-  // t('...') argument, in a dynamic label table, or as static markup text.
-  const used =
-    body.includes(e.key) || others.some((src) => src.includes(e.key));
+  // t('...') argument, in a dynamic label table, or as static markup text. If a
+  // component uses an English source string, the matching unique dictionary
+  // value is live through I18N_REV / i18nSourceKey and counts as usage too.
+  const direct = body.includes(e.key) || others.some((src) => src.includes(e.key));
+  const reverse = reverseCounts.get(e.value) === 1 &&
+    (body.includes(e.value) || others.some((src) => src.includes(e.value)));
+  const used = direct || reverse;
   if (!used) dead.push(e.key);
 }
 

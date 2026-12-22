@@ -113,6 +113,24 @@ test('every row in the list has a button that copies its combo ID', () => {
   assert.match(html, /<span class="combo-id-text">work<\/span><i data-icon="copy" class="ic-copy"><\/i><i data-icon="check" class="ic-done"><\/i>/);
 });
 
+test('the managed free route is visible, editable, and cannot be cloned or deleted', () => {
+  const ui = createUI();
+  const free = { id: 'free', name: 'Free route', enabled: true, managed: true, entries: [
+    { model: 'model-a', providerFamilyId: 'family_a' },
+    { model: 'model-b', providerFamilyId: 'family_b' },
+  ] };
+  ui.run('_comboList = ' + JSON.stringify([free]) + '; renderCombosList()');
+  const html = ui.el('combosList').innerHTML;
+  assert.match(html, /托管路由/);
+  assert.match(html, /onclick="editCombo\(&quot;free&quot;\)"/);
+  assert.doesNotMatch(html, /cloneCombo\(&quot;free&quot;|deleteCombo\(&quot;free&quot;/);
+
+  ui.run('editCombo("free")');
+  assert.equal(ui.el('comboId').value, 'free');
+  assert.equal(ui.el('comboId').disabled, true);
+  assert.deepEqual(JSON.parse(ui.run('JSON.stringify(comboPayload())')).entries.map(entry => entry.providerFamilyId), ['family_a', 'family_b']);
+});
+
 test('an ID with quotes cannot break out of the click handler or the attribute', () => {
   const ui = createUI();
   ui.run('_comboList = [{ id: "a\'b\\"c", name: "x", enabled: true, entries: [] }]; renderCombosList()');
@@ -159,6 +177,30 @@ test('the editor copy button works while editing, when the ID field is locked', 
   assert.deepEqual(ui.copied, ['work']);
 });
 
+test('emergency fallback names an explicit combo and preserves that target in the save payload', () => {
+  const ui = createUI();
+  const outer = { id: 'outer', name: 'Outer', enabled: true, emergencyFallback: true, emergencyFallbackComboId: 'work', entries: [{ model: 'alpha' }] };
+  ui.open(outer);
+  assert.equal(ui.el('comboEmergency').checked, true);
+  assert.equal(ui.el('comboEmergencyTarget').value, 'work');
+  assert.match(ui.el('comboEmergencyTarget').innerHTML, /value="work"/);
+  assert.equal(JSON.parse(ui.run('JSON.stringify(comboPayload())')).emergencyFallbackComboId, 'work');
+});
+
+test('emergency fallback is invalid until an enabled different combo is selected', () => {
+  const ui = createUI();
+  ui.open();
+  ui.form({ comboId: 'outer', comboName: 'Outer', comboEmergency: true });
+  let errors = JSON.parse(ui.run('JSON.stringify(comboValidate())'));
+  assert.ok(errors.some(error => error.field === 'emergencyFallback' && /target combo/i.test(error.msg)));
+  ui.form({ comboEmergencyTarget: 'other' });
+  errors = JSON.parse(ui.run('JSON.stringify(comboValidate())'));
+  assert.ok(errors.some(error => error.field === 'emergencyFallback' && /disabled/i.test(error.msg)));
+  ui.form({ comboEmergencyTarget: 'work' });
+  errors = JSON.parse(ui.run('JSON.stringify(comboValidate())'));
+  assert.equal(errors.some(error => error.field === 'emergencyFallback'), false);
+});
+
 // ---------- list layout ----------
 test('the list uses the content-sized management table, not the fixed-width action table', () => {
   const ui = createUI();
@@ -192,7 +234,7 @@ test('rows show the full ID and name on hover, right-align the entry count and k
   ui.run('_comboList = [{ id: "a-very-long-combo-identifier", name: "A very long human readable combo name", category: "coding", enabled: true, emergencyFallback: true, entries: [{ model: "alpha" }, { model: "beta", disabled: true }] }]; renderCombosList()');
   const html = ui.el('combosList').innerHTML;
   assert.match(html, /title="a-very-long-combo-identifier · 点击复制组合 ID"/);
-  assert.match(html, /<span class="combo-name-text" title="A very long human readable combo name">A very long human readable combo name<\/span> <span class="model-source-badge provider"[^>]*>紧急回退<\/span>/);
+  assert.match(html, /<span class="combo-name-text" title="A very long human readable combo name">A very long human readable combo name<\/span> <span class="model-source-badge provider"[^>]*>Emergency fallback → Not configured<\/span>/);
   assert.match(html, /<td class="mgmt-num combo-col-fit">1 \/ 2<\/td>/);
   assert.match(html, /<td class="combo-col-fit"><span class="combo-category" title="coding">coding<\/span><\/td>/);
   assert.match(html, /<td class="combo-col-fit"><span class="status active">/);
@@ -497,7 +539,7 @@ test('a valid save posts the same payload shape as before, closes without asking
   await ui.run('saveCombo()');
   assert.equal(ui.posts.length, 1);
   assert.deepEqual(ui.posts[0], {
-    id: 'work', name: 'Work v2', description: '', category: '', enabled: true, emergencyFallback: false,
+    id: 'work', name: 'Work v2', description: '', category: '', enabled: true, emergencyFallback: false, emergencyFallbackComboId: '',
     entries: [{ model: 'alpha', disabled: false }, { model: 'beta', disabled: false, source: 'zen' }],
   });
   assert.ok(!ui.isOpen());
@@ -681,9 +723,12 @@ test('the editor markup has the copy button, announced error areas and the foote
   assert.match(html, /id="comboSaveBtn"[^>]*onclick="saveCombo\(\)"/);
   assert.match(html, /id="comboDirtyTag"[^>]*hidden/);
   assert.match(html, /id="comboEntriesSummary"[^>]*aria-live="polite"/);
-  for (const id of ['comboId', 'comboName', 'comboDesc', 'comboCategory', 'comboEnabled', 'comboEmergency']) {
+  for (const id of ['comboId', 'comboName', 'comboDesc', 'comboCategory', 'comboEnabled']) {
     assert.match(html, new RegExp('id="' + id + '"[^>]*(oninput|onchange)="comboEditorSync\\(\\)"'), id + ' feeds the dirty check');
   }
+  assert.match(html, /id="comboEmergency"[^>]*onchange="onComboEmergencyChange\(\)"/);
+  assert.match(html, /id="comboEmergencyTarget"[^>]*onchange="comboEditorSync\(\)"/);
+  assert.match(html, /id="comboEmergencyTargetError" role="alert" hidden/);
   assert.match(html, /onclick="openRoutingPolicyFromComboEditor\(\);return false"/, 'the link calls a named function; no inline logic in markup');
   assert.equal((html.match(/<div/g) || []).length, (html.match(/<\/div>/g) || []).length);
 });

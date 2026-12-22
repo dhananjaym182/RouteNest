@@ -190,6 +190,7 @@ async function loadModels() {
     const d = await readModelCatalog();
     const models = d.models || [];
     _cachedModels = models;
+    if (typeof loadProviderFamilies === 'function') await loadProviderFamilies().catch(() => {});
     renderModelList();
     const ls = d.lastSync || {};
     if (_('modelSyncTime')) {

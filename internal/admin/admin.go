@@ -278,6 +278,10 @@ func registerProvidersRoutes(registry *adminRouteRegistry) {
 }
 
 func registerProviderSystemRoutes(registry *adminRouteRegistry) {
+	registerProtectedRoute(registry, http.MethodGet, "/admin/api/provider-families", csrfSafe, handleProviderFamilies, adminauth.PermissionView)
+	registerProtectedRoute(registry, http.MethodPost, "/admin/api/provider-families/default", csrfSession, handleProviderFamilyDefault, adminauth.PermissionProviderWrite)
+	registerProtectedRoute(registry, http.MethodGet, "/admin/api/provider-families/migration", csrfSafe, handleProviderFamilyMigration, adminauth.PermissionView)
+	registerProtectedRoute(registry, http.MethodPost, "/admin/api/provider-families/migration/apply", csrfSession, handleProviderFamilyMigrationApply, adminauth.PermissionProviderWrite)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/provider-instances", csrfSafe, handleProviderInstances, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/credentials", csrfSafe, handleProviderCredentials, adminauth.PermissionCredentialWrite)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/model-offerings", csrfSafe, handleModelOfferings, adminauth.PermissionView)

@@ -104,6 +104,10 @@ func TestSaveProxyRoundTripIncludingCombos(t *testing.T) {
 		Enabled: true,
 		Entries: []domain.ComboEntry{{Model: "m1"}, {Model: "m2", Source: "provider", Provider: "p"}},
 	}}
+	cfg.FreeRouteCombo = &domain.ModelCombo{
+		ID: "free", Name: "Reviewed Free Route", Managed: true, Enabled: true,
+		Entries: []domain.ComboEntry{{Model: "model-a", ProviderFamilyID: "family_a"}, {Model: "model-b", ProviderFamilyID: "family_b"}},
+	}
 	if err := SaveProxy(path, cfg); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -119,6 +123,9 @@ func TestSaveProxyRoundTripIncludingCombos(t *testing.T) {
 	}
 	if loaded.Combos[0].Entries[1].Provider != "p" {
 		t.Errorf("entry provider lost: %+v", loaded.Combos[0].Entries[1])
+	}
+	if loaded.FreeRouteCombo == nil || !loaded.FreeRouteCombo.Managed || loaded.FreeRouteCombo.ID != "free" || len(loaded.FreeRouteCombo.Entries) != 2 || loaded.FreeRouteCombo.Entries[1].ProviderFamilyID != "family_b" {
+		t.Errorf("managed free route lost: %+v", loaded.FreeRouteCombo)
 	}
 }
 

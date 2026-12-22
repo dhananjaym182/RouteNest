@@ -303,9 +303,10 @@ func streamUnifiedAnthropic(
 	maxAttempts := len(routing.DispatchAttempts(call.plan))
 	if call.mode != config.DispatchModeEnforce {
 		if combo, isCombo := combos.FindCombo(call.request.RequestedModel); isCombo {
-			maxAttempts = len(combo.Entries)
+			if maxAttempts == 0 {
+				maxAttempts = len(combo.Entries)
+			}
 		} else {
-			maxAttempts = len(routing.ModelFallbackChain(reqLog.Model))
 			if maxAttempts > maxStreamAttempts {
 				maxAttempts = maxStreamAttempts
 			}

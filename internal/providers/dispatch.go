@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"routenest/internal/domain"
 	"routenest/internal/egress"
 )
 
@@ -79,6 +80,42 @@ func CallAPI(params map[string]any, stream bool) (*http.Response, error, bool, s
 				return nil, egress.WrapStop(err), true, p.Name
 			}
 			egress.LogRuleHit("continue", egress.ErrorStatus(err), "provider "+p.Name)
+		}
+	}
+	params[ProviderIDParam] = lastID
+	return nil, lastErr, true, lastName
+}
+
+// CallFamilyAPI attempts only instances in familyID. A failed instance may
+// rotate to another eligible instance in that family, never to a sibling.
+func CallFamilyAPI(params map[string]any, stream bool, familyID domain.ProviderFamilyID) (*http.Response, error, bool, string) {
+	if familyID == "" {
+		return nil, nil, false, ""
+	}
+	model, _ := params["model"].(string)
+	familyProviders := ResolveForFamily(model, familyID)
+	if len(familyProviders) == 0 {
+		return nil, nil, false, ""
+	}
+	var lastErr error
+	var lastName, lastID string
+	for _, provider := range familyProviders {
+		response, err := Call(provider, params, stream)
+		if err == nil {
+			params[ProviderIDParam] = provider.ID
+			return response, nil, true, provider.Name
+		}
+		lastErr, lastName, lastID = err, provider.Name, provider.ID
+		log.Printf("  provider family attempt failed family=%s name=%s model=%q: %v", familyID, provider.Name, model, err)
+		if stop, cooldown, matched := egress.RuleDecision(err); matched {
+			if cooldown {
+				SetCooldown(provider.ID, model, egress.RuleCooldownUntil(egress.ErrorStatus(err)))
+			}
+			if stop {
+				params[ProviderIDParam] = provider.ID
+				egress.LogRuleHit("stop", egress.ErrorStatus(err), "provider family "+string(familyID))
+				return nil, egress.WrapStop(err), true, provider.Name
+			}
 		}
 	}
 	params[ProviderIDParam] = lastID

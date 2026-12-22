@@ -52,6 +52,13 @@ After saving an enabled provider, each of its declared models appears under its
 provider group, including IDs shared with another provider. A login alone does
 not create a provider instance.
 
+The catalog groups selectable models by **provider family + raw model ID**.
+Different families remain separate even when their names, endpoints or model IDs
+match. A new custom provider creates a new immutable family unless you explicitly
+join an existing one. Instances and their account/connection pools remain separate
+inside the family; upstream mappings, access, pricing and cooldown facts belong to
+each instance, not to a shared raw-model row.
+
 1. Run or review model discovery. New entries wait in a batch for approval.
 2. Enable the models you trust and set a default model.
 3. Reject or remove models you do not want. Removing a model cleans up combos and
@@ -67,13 +74,35 @@ Open **Routing Policy** and **Routing Combos**:
 - Rotation strategy: `round_robin`, `fill` or `random` for pooled accounts.
 - Per-model cooldowns for upstream `402` and `429` responses.
 - Ordered combos: entries are tried in order; unhealthy entries are skipped.
-- Global fallback chain: last resort when combos fail.
+- Global model fallback chain: restricted to the originally selected family.
+- Emergency combo fallback: opt-in and requires a named, enabled target combo.
 - Optional session affinity.
 - Free-only filtering and per-provider free handling.
 - Aliases and `model@ProviderName` pinning.
 
 A pinned model fails with an error instead of silently switching provider. This is
 intentional: a pin is a routing constraint.
+
+### Family-qualified models and bare-model defaults
+
+Use a qualified ID returned by `/v1/models`, such as `op/<raw-model-id>` or the
+custom family's reserved prefix. It selects only instances/accounts in that
+family. A bare raw ID uses exactly the family selected by **Default for bare model
+ID** in the catalog. Missing or stale defaults fail closed; another cheaper or
+healthy family is not an implicit fallback. Existing exact-instance namespaces
+and saved instance pins keep targeting that instance.
+
+Cross-family fallback is explicit: add each family/model as its own ordered combo
+entry. The `free` compatibility ID also uses a visible, editable **Managed free
+route** combo. It is disabled until an operator reviews its ordered family entries;
+it no longer expands a hidden global free-model chain.
+
+For an existing installation, open **Providers → Provider family migration**.
+Review ambiguous bare defaults and legacy combo entries, choose the free-route
+order (or explicitly disable it), then apply. Same-name custom providers are not
+merged automatically. Migration preserves unambiguous aliases and exact instance
+pins, journals changes across stores, and can be retried after an interrupted
+apply. Family IDs and prefixes remain reserved, including after deletion.
 
 **Automatic context compaction** is a global setting under **Providers → OpenCode
 Zen**. New installations and configurations without `compaction.auto` leave it off.

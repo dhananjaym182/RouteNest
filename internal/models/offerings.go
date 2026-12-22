@@ -40,6 +40,7 @@ func makeOffering(model domain.Model, instance domain.ProviderInstance, state do
 		ModelID:          model.ID,
 		UpstreamModelID:  model.ID,
 		Access:           offeringAccess(model, instance.ID),
+		Cost:             model.Cost,
 		TierSignal:       model.TierSignal,
 		TierDecidedAt:    model.TierDecidedAt,
 		ProviderEnabled:  instance.Enabled,
@@ -69,6 +70,7 @@ func makeOffering(model domain.Model, instance domain.ProviderInstance, state do
 		offering.Access = offeringAccess(domain.Model{Cost: state.Cost, TierSignal: state.TierSignal}, instance.ID)
 	}
 	if state.Cost != "" {
+		offering.Cost = state.Cost
 		offering.TierSignal = state.TierSignal
 		offering.TierDecidedAt = state.TierDecidedAt
 	}

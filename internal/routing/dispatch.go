@@ -28,15 +28,55 @@ func CallClineAPI(params map[string]any, stream bool) (*http.Response, *domain.A
 		}
 		return nil, nil, refErr
 	}
+	if model == "free" {
+		return CallFreeClineAPI(params, stream)
+	}
 	if pin.active() {
 		if liveConfig().OnlyFree && !ModelFreeOnlyEligible(model) {
 			return nil, nil, fmt.Errorf("model %q is not eligible while onlyFree is enabled (%s)", model, FreeOnlyRefusalDetail(model))
 		}
 		params["model"] = bare
+		if pin.FamilyID != "" {
+			if pin.FamilyID == "cline" {
+				resp, acc, err := callPinnedClineModel(params, stream, bare)
+				if cause, stopped := egress.StopCause(err); stopped {
+					return nil, acc, cause
+				}
+				return resp, acc, err
+			}
+			if pin.FamilyID == "opencode" {
+				if !zen.GetConfig().Enabled {
+					return nil, nil, &FreeModelUnavailableError{Message: "pinned OpenCode provider is disabled"}
+				}
+				zm, ok := zen.ResolveInfo(bare)
+				if !ok || !zen.IsFreeModel(zm) {
+					return nil, nil, &FreeModelUnavailableError{Message: fmt.Sprintf("model %q is not an available free OpenCode model", bare)}
+				}
+				resp, err := zen.Call(params, stream)
+				return resp, nil, err
+			}
+			params[ServedByParam] = zen.UpstreamProvider
+			resp, perr, attempted, provName := providers.CallFamilyAPI(params, stream, pin.FamilyID)
+			if attempted && perr == nil {
+				params[ProviderNameParam] = provName
+				return resp, nil, nil
+			}
+			if !attempted {
+				return nil, nil, &FreeModelUnavailableError{Message: fmt.Sprintf("provider family %q has no eligible route for model %q", pin.FamilyID, bare)}
+			}
+			if cause, stopped := egress.StopCause(perr); stopped {
+				return nil, nil, cause
+			}
+			return nil, nil, perr
+		}
 		params[providers.ProviderIDParam] = string(pin.ProviderID)
 		switch pin.ProviderID {
 		case "cline":
-			return callPinnedClineModel(params, stream, bare)
+			resp, acc, err := callPinnedClineModel(params, stream, bare)
+			if cause, stopped := egress.StopCause(err); stopped {
+				return nil, acc, cause
+			}
+			return resp, acc, err
 		case "opencode":
 			if !zen.GetConfig().Enabled {
 				return nil, nil, &FreeModelUnavailableError{Message: "pinned OpenCode provider is disabled"}
@@ -68,27 +108,6 @@ func CallClineAPI(params map[string]any, stream bool) (*http.Response, *domain.A
 			return nil, nil, perr
 		}
 	}
-	if model == "free" {
-		resp, acc, err := CallFreeClineAPI(params, stream)
-		if err != nil {
-
-			lastChainModel, _ := params["model"].(string)
-			fbResp, _ := ClineFailoverToZen(params, stream)
-			if fbResp != nil {
-				return fbResp, nil, nil
-			}
-			if lastChainModel != "" {
-				params["model"] = lastChainModel
-			}
-		}
-		return resp, acc, err
-	}
-
-	if zm, ok := zen.ResolveInfo(model); ok && zen.IsFreeModel(zm) {
-		log.Printf("  zen failover: rewriting zen model %q to cline free chain", model)
-		return CallFreeClineAPI(params, stream)
-	}
-
 	sorted := accounts.SortModelsByAvailability(ModelFallbackChain(model))
 	chain := make([]string, 0, len(sorted)+1)
 	chain = append(chain, model)
@@ -193,7 +212,7 @@ func CallClineAPI(params map[string]any, stream bool) (*http.Response, *domain.A
 					}
 					if stop {
 						egress.LogRuleHit("stop", egress.ErrorStatus(err), "pool model "+m)
-						return nil, usedAcc, err
+						return nil, usedAcc, egress.WrapStop(err)
 					}
 					egress.LogRuleHit("continue", egress.ErrorStatus(err), "pool model "+m)
 				}
@@ -216,33 +235,6 @@ func CallClineAPI(params map[string]any, stream bool) (*http.Response, *domain.A
 		}
 	}
 
-	if model != "free" && !isFreeAliasModel(model) {
-		fp := WithModel(params, "free")
-		if resp, acc, err := CallFreeClineAPI(fp, stream); err == nil {
-			log.Printf("  auto fallback: all configured options failed for %q, served by free chain", model)
-			if fm, ok := fp["model"].(string); ok && fm != "" {
-				params["model"] = fm
-			}
-			if v, ok := fp[ServedByParam].(string); ok {
-				params[ServedByParam] = v
-			} else {
-				delete(params, ServedByParam)
-			}
-			if v, ok := fp[ProviderNameParam].(string); ok {
-				params[ProviderNameParam] = v
-				params[providers.ProviderIDParam] = fp[providers.ProviderIDParam]
-			} else {
-				delete(params, ProviderNameParam)
-				delete(params, providers.ProviderIDParam)
-			}
-			return resp, acc, nil
-		}
-	}
-
-	fbResp, _ := ClineFailoverToZen(params, stream)
-	if fbResp != nil {
-		return fbResp, nil, nil
-	}
 	if model != "" {
 		params["model"] = model
 	}
@@ -266,130 +258,7 @@ func hasActiveAccounts() bool {
 }
 
 func CallFreeClineAPI(params map[string]any, stream bool) (*http.Response, *domain.Account, error) {
-
-	configured := liveConfig().ModelChain
-	chain := configured
-	if len(configured) == 0 {
-		chain = defaultFreeChain()
-	}
-
-	chain = filterStaleModels(chain)
-	chain = accounts.SortModelsByAvailability(chain)
-	if liveConfig().OnlyFree {
-		eligible := make([]string, 0, len(chain))
-		for _, m := range chain {
-			if ModelFreeOnlyEligible(m) {
-				eligible = append(eligible, m)
-			} else {
-				log.Printf("  onlyFree: skipping free-chain model %q (access class %s)", m, ModelRouteAccess(m).Class)
-			}
-		}
-		chain = eligible
-	}
-	delete(params, ServedByParam)
-	delete(params, ProviderNameParam)
-	delete(params, providers.ProviderIDParam)
-	var affinitySk string
-	if liveConfig().SessionAffinity.Enabled {
-		affinitySk = providers.SessionKeyFromParams(params)
-	}
-	var lastErr error
-	lastWas429 := false
-	for _, model := range chain {
-		params["model"] = model
-		_, pin, refErr := ResolveModelReference(model)
-		if refErr != nil {
-			lastErr = refErr
-			continue
-		}
-		if pin.active() {
-			ep := WithModel(params, model)
-			resp, acc, err := CallClineAPI(ep, stream)
-			if err == nil {
-				copyServingParams(params, ep)
-				return resp, acc, nil
-			}
-			lastErr = err
-			continue
-		}
-
-		if pResp, pErr, attempted, provName := providers.CallAPI(params, stream); attempted {
-			if pErr == nil {
-				params[ServedByParam] = zen.UpstreamProvider
-				params[ProviderNameParam] = provName
-				return pResp, nil, nil
-			}
-
-			if cause, stopped := egress.StopCause(pErr); stopped {
-				return nil, nil, cause
-			}
-		}
-		// "free" 链是纯降级路径：全部用「最久未用优先」挑账号，摊平用量。
-		// 会话亲和开启时优先复用绑定的账号（free 别名请求正是上游 session
-		// 连续性最有价值的路径）。
-		var freeAffinity *domain.Account
-		if affinitySk != "" {
-			if bound, ok := accounts.PickAffinityAccount(affinitySk, model); ok {
-				freeAffinity = bound
-			}
-		}
-		for {
-			acc := freeAffinity
-			freeAffinity = nil
-			if acc == nil {
-				acc = accounts.PickAccountForModelLeastUsed(model)
-			}
-			if acc == nil {
-				break
-			}
-
-			resp, usedAcc, err := CallClineAPIWithAccountCtx(context.Background(), acc, params, stream)
-			accounts.ObserveAffinityOutcome(affinitySk, usedAcc, err)
-			if err == nil {
-				return resp, usedAcc, nil
-			}
-			var accountErr *ClineAccountUnavailableError
-			if errors.As(err, &accountErr) {
-				continue
-			}
-
-			if stop, cooldown, matched := egress.RuleDecision(err); matched {
-				if cooldown && usedAcc != nil {
-					SetModelCooldown(usedAcc, model, egress.RuleCooldownUntil(egress.ErrorStatus(err)))
-				}
-				if stop {
-					egress.LogRuleHit("stop", egress.ErrorStatus(err), "free-chain model "+model)
-					return nil, usedAcc, err
-				}
-				egress.LogRuleHit("continue", egress.ErrorStatus(err), "free-chain model "+model)
-			}
-			lastErr = err
-			lastWas429 = false
-			if apiErr, ok := err.(*egress.APIError); ok && (apiErr.StatusCode == http.StatusTooManyRequests || apiErr.StatusCode == http.StatusPaymentRequired) {
-
-				if apiErr.StatusCode == http.StatusPaymentRequired {
-					SetModelCooldown(acc, model, time.Now().Add(30*time.Minute))
-					log.Printf("  model %q on %s: insufficient credits (402), cooling for 30m, trying next account", model, acc.Email)
-				}
-				lastWas429 = true
-				continue
-			}
-
-			if IsDeterministicRequestError(err) {
-				return nil, usedAcc, err
-			}
-
-			break
-		}
-	}
-	if lastErr != nil {
-		if lastWas429 {
-
-			return nil, nil, &FreeModelUnavailableError{Message: "no eligible accounts available for free models"}
-		}
-		return nil, nil, lastErr
-	}
-	return nil, nil, &FreeModelUnavailableError{Message: "no eligible accounts available for free models"}
+	return managedFreeRouteRunner(params, stream)
 }
 
 func copyServingParams(dst, src map[string]any) {
@@ -421,6 +290,15 @@ func callPinnedClineModel(params map[string]any, stream bool, model string) (*ht
 			continue
 		}
 		status := egress.ErrorStatus(err)
+		if stop, cooldown, matched := egress.RuleDecision(err); matched {
+			if cooldown && used != nil {
+				SetModelCooldown(used, model, egress.RuleCooldownUntil(status))
+			}
+			if stop {
+				egress.LogRuleHit("stop", status, "pinned cline model "+model)
+				return nil, used, egress.WrapStop(err)
+			}
+		}
 		if status == http.StatusTooManyRequests || status == http.StatusPaymentRequired {
 			if status == http.StatusPaymentRequired && used != nil {
 				SetModelCooldown(used, model, time.Now().Add(30*time.Minute))

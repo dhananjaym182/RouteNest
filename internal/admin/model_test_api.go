@@ -142,6 +142,12 @@ func RunQuickModelTest(model string, forcedProvider *CustomProvider, pinSource s
 		return result
 	}
 	model, pinSource = resolved.Model, resolved.Source
+	if resolved.ProviderFamilyID == "cline" {
+		pinSource = "cline"
+	}
+	if resolved.ProviderFamilyID == "opencode" {
+		pinSource = "zen"
+	}
 	if pinSource == "provider" {
 		candidates := providers.ResolveNamedForModelProbe(model, resolved.Provider)
 		if forcedProvider == nil {
@@ -173,6 +179,36 @@ func RunQuickModelTest(model string, forcedProvider *CustomProvider, pinSource s
 	defer lk.Unlock()
 
 	params := miniTestParams(model)
+	if resolved.ProviderFamilyID != "" && resolved.ProviderFamilyID != "cline" && resolved.ProviderFamilyID != "opencode" {
+		state, stateErr := providers.SnapshotProviderFamilies()
+		if stateErr != nil {
+			setResult(zen.UpstreamProvider, stateErr.Error())
+			return result
+		}
+		if family, ok := state.Families[resolved.ProviderFamilyID]; !ok || family.Tombstoned {
+			setResult(zen.UpstreamProvider, fmt.Sprintf("provider family %q is unavailable", resolved.ProviderFamilyID))
+			return result
+		}
+		var lastErr error
+		for _, provider := range providers.List() {
+			if provider.FamilyID != resolved.ProviderFamilyID || !provider.Enabled || !containsModelID(provider.ModelIDs, model) {
+				continue
+			}
+			result["providerId"] = provider.ID
+			result["providerName"] = provider.Name
+			resp, callErr := providers.ProbeCall(&provider, params, false)
+			if callErr == nil {
+				recordSuccess(zen.UpstreamProvider, resp)
+				return result
+			}
+			lastErr = callErr
+		}
+		if lastErr == nil {
+			lastErr = fmt.Errorf("provider family %q has no enabled route for model %q", resolved.ProviderFamilyID, model)
+		}
+		setResult(zen.UpstreamProvider, lastErr.Error())
+		return result
+	}
 
 	// ---- provider 路径 ----
 	tryProvider := func(p *CustomProvider) {
@@ -276,6 +312,15 @@ func RunQuickModelTest(model string, forcedProvider *CustomProvider, pinSource s
 	// cline 侧：账号池兜底。
 	tryPool()
 	return result
+}
+
+func containsModelID(models []string, modelID string) bool {
+	for _, candidate := range models {
+		if candidate == modelID {
+			return true
+		}
+	}
+	return false
 }
 
 // quickPoolAttempt 账号池小补全尝试：最多试 quickTestMaxAccounts 个账号（严格
@@ -415,6 +460,9 @@ func comboEntryTest(entry ComboEntry) map[string]any {
 	}
 	entry = resolved
 	m := strings.TrimSpace(entry.Model)
+	if entry.ProviderFamilyID != "" {
+		return QuickModelTest(routing.ComboEntryModelReference(entry), nil)
+	}
 	switch strings.TrimSpace(entry.Source) {
 	case "provider":
 		name := strings.TrimSpace(entry.Provider)
@@ -476,12 +524,7 @@ func HandleComboTest(w http.ResponseWriter, r *http.Request) {
 	filter := strings.TrimSpace(req.Model)
 	filterEntry := ComboEntry{Model: filter}
 	if filter != "" {
-		var err error
-		filterEntry, err = routing.ResolveComboEntry(filterEntry)
-		if err != nil {
-			writeAPI(w, http.StatusBadRequest, apiResponse{Error: err.Error()})
-			return
-		}
+		filterEntry, _ = routing.ResolveComboEntry(filterEntry)
 	}
 
 	results := make([]map[string]any, 0, len(combo.Entries))
@@ -501,7 +544,7 @@ func HandleComboTest(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 			} else {
-				if resolved.Model != filterEntry.Model || filterEntry.Source != "" && resolved.Source != filterEntry.Source {
+				if resolved.Model != filterEntry.Model || !comboEntryMatchesFilter(resolved, filterEntry) {
 					continue
 				}
 				if filterEntry.Source == "provider" && resolved.Provider != filterEntry.Provider {
@@ -543,6 +586,26 @@ func HandleComboTest(w http.ResponseWriter, r *http.Request) {
 		"results": results,
 		"allOk":   allOk,
 	}})
+}
+
+func comboEntryMatchesFilter(actual, wanted ComboEntry) bool {
+	if wanted.ProviderFamilyID != "" {
+		actualFamily := actual.ProviderFamilyID
+		if actualFamily == "" {
+			switch actual.Source {
+			case "cline":
+				actualFamily = "cline"
+			case "zen":
+				actualFamily = "opencode"
+			case "provider":
+				if provider := providers.Find(actual.Provider); provider != nil {
+					actualFamily = provider.FamilyID
+				}
+			}
+		}
+		return actualFamily == wanted.ProviderFamilyID
+	}
+	return wanted.Source == "" || actual.Source == wanted.Source
 }
 
 // ---- EP2：provider 模型发现（/admin/api/providers/models）--------------

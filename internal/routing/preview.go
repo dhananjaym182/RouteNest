@@ -65,11 +65,12 @@ type PreviewPolicy struct {
 }
 
 type PreviewCombo struct {
-	ID                string `json:"id"`
-	Name              string `json:"name,omitempty"`
-	Enabled           bool   `json:"enabled"`
-	EmergencyFallback bool   `json:"emergencyFallback"`
-	EntryCount        int    `json:"entryCount"`
+	ID                       string `json:"id"`
+	Name                     string `json:"name,omitempty"`
+	Enabled                  bool   `json:"enabled"`
+	EmergencyFallback        bool   `json:"emergencyFallback"`
+	EmergencyFallbackComboID string `json:"emergencyFallbackComboId,omitempty"`
+	EntryCount               int    `json:"entryCount"`
 }
 
 type PreviewQuality struct {
@@ -175,7 +176,7 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 		if _, ok := comboCatalog.FindCombo(model); ok {
 			return PreviewResult{}, previewError(PreviewProviderPinCombo, "a provider pin cannot be combined with a model combo")
 		}
-		if _, refPin, err := ResolveModelReference(model); err == nil && refPin.active() {
+		if _, refPin, err := ResolveModelReference(model); err == nil && refPin.active() && !refPin.Defaulted {
 			return PreviewResult{}, previewError(PreviewProviderPinConflict, "the model reference already contains a provider pin")
 		}
 	}
@@ -207,6 +208,9 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 
 	clientResolved, reject := ResolveClientModel(clientModel)
 	if reject != "" {
+		if strings.Contains(strings.ToLower(reject), "collides with a built-in provider instance") {
+			return PreviewResult{}, previewError(PreviewStateUnavailable, "routing planning state is unavailable")
+		}
 		return PreviewResult{}, previewError(PreviewModelRejected, reject)
 	}
 
@@ -224,14 +228,20 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 	if !isCombo {
 		bare, refPin, err := ResolveModelReference(clientResolved)
 		if err != nil {
+			if strings.Contains(strings.ToLower(err.Error()), "collides with a built-in provider instance") {
+				return PreviewResult{}, &PreviewError{Code: PreviewStateUnavailable, Message: "routing planning state is unavailable", Cause: err}
+			}
 			return PreviewResult{}, previewError(PreviewInvalidModel, err.Error())
 		}
 		resolvedModel = bare
 		if refPin.active() {
-			if effectivePin.active() && effectivePin.ProviderID != refPin.ProviderID {
+			if effectivePin.active() && !refPin.Defaulted &&
+				(effectivePin.ProviderID != refPin.ProviderID || effectivePin.FamilyID != refPin.FamilyID) {
 				return PreviewResult{}, previewError(PreviewProviderPinConflict, "the model reference conflicts with the provider pin")
 			}
-			effectivePin = refPin
+			if !effectivePin.active() || !refPin.Defaulted {
+				effectivePin = refPin
+			}
 		}
 	}
 
@@ -259,7 +269,7 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 	var plan CandidatePlan
 	if isCombo {
 		plan, err = planComboFromInput(input, combo)
-	} else if effectivePin.active() {
+	} else if effectivePin.active() && !effectivePin.Defaulted {
 		plan = planFromInput(input, nil)
 	} else {
 		plan = planFromInput(input, ModelFallbackChain(clientResolved))
@@ -272,7 +282,7 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 	policy := PreviewPolicy{
 		Strategy: cfg.Strategy, DispatchMode: string(cfg.DispatchMode),
 		OnlyFree: onlyFree, ModelScope: scope, OnlyFreeSource: scopeSource,
-		Pinned:                    effectivePin.active(),
+		Pinned:                    effectivePin.active() && !effectivePin.Defaulted,
 		SessionAffinityConfigured: cfg.SessionAffinity.Enabled,
 		SessionAffinityApplied:    false,
 		CredentialCountsVisible:   options.IncludeCredentialCounts,
@@ -282,7 +292,7 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 	}
 	if isCombo {
 		policy.Mode = "combo"
-	} else if effectivePin.active() {
+	} else if effectivePin.active() && !effectivePin.Defaulted {
 		policy.Mode = "single"
 	} else {
 		policy.Mode = "fallback_chain"
@@ -307,7 +317,8 @@ func PreviewPlan(options PreviewOptions) (PreviewResult, error) {
 	if isCombo {
 		result.Combo = &PreviewCombo{
 			ID: combo.ID, Name: combo.Name, Enabled: combo.Enabled,
-			EmergencyFallback: combo.EmergencyFallback, EntryCount: len(combo.Entries),
+			EmergencyFallback: combo.EmergencyFallback, EmergencyFallbackComboID: combo.EmergencyFallbackComboID,
+			EntryCount: len(combo.Entries),
 		}
 	}
 	if len(result.Candidates) > 0 {

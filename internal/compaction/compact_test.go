@@ -99,6 +99,30 @@ func TestSummaryCandidatesSkipZenWhenDegraded(t *testing.T) {
 	}
 }
 
+func TestSummaryCandidatesKeepExplicitClineModelWhenZenIsDegraded(t *testing.T) {
+	resetZenState(t)
+	cfg := zen.DefaultConfig()
+	cfg.Failover = true
+	cfg.FailoverCount = 1
+	zen.ConfigMu.Lock()
+	zen.Config = cfg
+	zen.ConfigMu.Unlock()
+	zen.MarkFail()
+
+	got := summaryModelCandidates("cl/summary-model")
+	if len(got) != 1 || got[0] != "cl/summary-model" {
+		t.Fatalf("summary candidates = %v, want explicit non-Zen family route", got)
+	}
+}
+
+func TestSummaryCandidatesDoNotEscapeToFreeOrSiblingZenModels(t *testing.T) {
+	resetZenState(t)
+	got := summaryModelCandidates("qualified/family-model")
+	if len(got) != 1 || got[0] != "qualified/family-model" {
+		t.Fatalf("summary candidates = %v, want only the request's explicit model", got)
+	}
+}
+
 // TestEstimateJSONStaysByteBased keeps the legacy helper semantics used by
 // callers that only need a coarse payload size.
 func TestEstimateJSONStaysByteBased(t *testing.T) {

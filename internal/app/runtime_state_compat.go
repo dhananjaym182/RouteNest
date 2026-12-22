@@ -25,6 +25,9 @@ func configureRuntimeState() error {
 		return fmt.Errorf("hydrate provider availability: %w", err)
 	}
 	providers.Load()
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		return fmt.Errorf("repair provider family state: %w", err)
+	}
 	if err := providers.EnsureModelPrefixes(); err != nil {
 		return fmt.Errorf("reserve provider model namespaces: %w", err)
 	}

@@ -1,7 +1,6 @@
 package zen
 
 import (
-	"log"
 	"strings"
 	"sync"
 
@@ -148,8 +147,10 @@ func IsFreeModel(m Model) bool {
 	return false
 }
 
-// RouteModel 三态路由："zen" / "reject" / "cline"。
-// 故障转移开启且 zen 连续失败期间，免费模型请求临时改走 cline 账号池。
+// RouteModel classifies a native OpenCode model as "zen" or "reject", and
+// leaves non-OpenCode IDs to the caller's provider-family resolver. Health
+// windows never rewrite a model into another family; cross-family fallback is
+// represented by an explicitly ordered combo.
 func RouteModel(id string) string {
 	m, ok := ResolveInfo(id)
 	if !ok {
@@ -164,10 +165,5 @@ func RouteModel(id string) string {
 		return "cline"
 	}
 
-	cfg := GetConfig()
-	if cfg.Failover && FailedNow() {
-		log.Printf("  failover: zen degraded, %q routed to cline pool", id)
-		return "cline"
-	}
 	return "zen"
 }

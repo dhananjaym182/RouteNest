@@ -88,6 +88,10 @@ type Proxy struct {
 	ModelScope ModelScope `json:"modelScope,omitempty"`
 	// Combos are named ordered fallback combinations stored in this file.
 	Combos []domain.ModelCombo `json:"combos,omitempty"`
+	// FreeRouteCombo is the explicit, editable replacement for the old hidden
+	// free-model chain. A nil/empty value is projected as a visible but disabled
+	// managed combo so the compatibility alias fails closed until reviewed.
+	FreeRouteCombo *domain.ModelCombo `json:"freeRouteCombo,omitempty"`
 
 	// MaxRequestBodyBytes rejects oversized client request bodies. Default 10MB.
 	MaxRequestBodyBytes int64 `json:"maxRequestBodyBytes,omitempty"`

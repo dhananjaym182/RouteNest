@@ -5,7 +5,6 @@ import (
 	"log"
 	"routenest/internal/domain"
 	"routenest/internal/providers"
-	"routenest/internal/routing"
 	"sort"
 	"strings"
 )
@@ -60,7 +59,7 @@ func TraceSummary(combo domain.ModelCombo, run Run) string {
 
 // Catalog 返回组合条目可引用的模型目录（供管理页选择器使用）。
 func Catalog() []map[string]any {
-	offerings, err := routing.ModelOfferings()
+	offerings, err := providers.SnapshotFamilyOfferings()
 	if err != nil {
 		log.Printf("combo model catalog: %v", err)
 		return nil
@@ -74,31 +73,43 @@ func Catalog() []map[string]any {
 	for _, instance := range instances {
 		byID[instance.ID] = instance
 	}
-	cfg := GetConfig()
 	out := make([]map[string]any, 0, len(offerings))
 	for _, offering := range offerings {
-		instance := byID[offering.ProviderID]
+		if len(offering.Instances) == 0 {
+			continue
+		}
+		instance := byID[offering.Instances[0].ProviderID]
+		access := offering.Instances[0].Access
+		freeEligible := offering.Instances[0].FreeOnlyEligible()
+		for _, child := range offering.Instances[1:] {
+			if child.Access != access {
+				access = domain.AccessUnknown
+			}
+			if child.FreeOnlyEligible() != freeEligible {
+				freeEligible = false
+			}
+		}
 		cost := "pass"
-		if offering.FreeOnlyEligible() {
+		if freeEligible {
 			cost = "free"
-		} else if offering.Access == domain.AccessUnknown {
+		} else if access == domain.AccessUnknown {
 			cost = "unknown"
 		}
 		source := "provider"
-		switch offering.ProviderID {
+		providerID := string(offering.Instances[0].ProviderID)
+		switch offering.FamilyID {
 		case "cline":
-			source = "cline"
+			source, providerID = "cline", "cline"
 		case "opencode":
-			source = "zen"
+			source, providerID = "zen", "opencode"
 		}
 		entry := map[string]any{
-			"id": offering.ModelID, "providerId": string(offering.ProviderID),
+			"id": offering.ModelID, "familyId": string(offering.FamilyID), "qualifiedId": offering.QualifiedID,
+			"providerId": providerID, "instanceCount": offering.InstanceCount, "eligibleInstanceCount": offering.EligibleCount,
 			"provider": instance.Name, "providerName": instance.Name, "source": source,
-			"cost": cost, "access": offering.Access, "context": offering.Context, "output": offering.Output,
-			"disabled": offering.Disabled || !instance.Enabled, "delisted": offering.Delisted,
-		}
-		if prefix := cfg.ProviderModelPrefix(string(offering.ProviderID)); prefix != "" {
-			entry["qualifiedId"] = prefix + "/" + offering.ModelID
+			"cost": cost, "access": access, "accessSummary": offering.AccessSummary, "costSummary": offering.CostSummary,
+			"context": offering.Instances[0].Context, "output": offering.Instances[0].Output,
+			"disabled": offering.EligibleCount == 0, "delisted": offering.Instances[0].Delisted,
 		}
 		out = append(out, entry)
 	}

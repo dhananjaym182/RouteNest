@@ -1,9 +1,7 @@
 package integration
 
-// Explicit routing behaviour (plan Phase 5 pre-split tests). Each test observes
-// upstream traffic through transports and pins one rule of the dispatch order:
-// provider first, named pins, free alias, bidirectional Cline/Zen failover,
-// disabled and free-only policy, and mutation of the caller's request map.
+// Explicit routing behaviour tests observe upstream traffic and pin one rule:
+// family defaults, exact pins, managed free-combo order, policy, and attribution.
 
 import (
 	"io"
@@ -14,21 +12,33 @@ import (
 	"testing"
 
 	"routenest/internal/admin"
+	"routenest/internal/domain"
+	"routenest/internal/providers"
 	"routenest/internal/routing"
 	"routenest/internal/zen"
 )
 
 const routingOKBody = `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"total_tokens":1}}`
 
-// Provider-first: a model that both a custom provider and the Cline pool serve is
-// sent to the provider. The Cline pool is not contacted.
-func TestRoutingProviderFirstBeforeCline(t *testing.T) {
+// A bare ID offered by both Cline and a custom provider follows only the
+// explicitly selected default family.
+func TestRoutingBareModelUsesSelectedProviderFamilyOnly(t *testing.T) {
 	var providerHits, clineHits int32
 	srv := newRoutingServer(t, nil, http.StatusOK, routingOKBody)
 	installPool(t, []Model{
 		{ID: "shared/first", Provider: "cline", Cost: "pass", Status: "active", Source: "remote"},
 	})
 	installProviders(t, &CustomProvider{ID: "pf", Name: "Front", BaseURL: srv.URL, APIKey: "k", Enabled: true, ModelIDs: []string{"shared/first"}})
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		t.Fatalf("ensure provider families: %v", err)
+	}
+	provider := providers.Find("pf")
+	if provider == nil {
+		t.Fatal("custom provider was not saved")
+	}
+	if err := providers.SetDefaultProviderFamily("shared/first", provider.FamilyID); err != nil {
+		t.Fatalf("set explicit custom-family default: %v", err)
+	}
 	installSplitTransport(t, srv.URL, &providerHits, &clineHits, http.StatusOK, routingOKBody)
 
 	resp, acc, err := routing.CallClineAPI(map[string]any{"model": "shared/first", "messages": []any{}}, false)
@@ -79,6 +89,12 @@ func TestRoutingRequestMapMutation(t *testing.T) {
 	installTransport(t, func(req *http.Request) *http.Response {
 		return stubRoutingResponse(req, http.StatusOK, routingOKBody)
 	})
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		t.Fatal(err)
+	}
+	if err := providers.SetDefaultProviderFamily("map/model", "cline"); err != nil {
+		t.Fatalf("set explicit Cline default: %v", err)
+	}
 
 	params := map[string]any{
 		"model":                   "map/model",
@@ -99,12 +115,12 @@ func TestRoutingRequestMapMutation(t *testing.T) {
 	}
 }
 
-// Free alias: "free" is served from the Cline free chain. The first upstream
-// request names a model from the free chain or a free pool record.
-func TestRoutingFreeAliasUsesFreeChain(t *testing.T) {
+// The compatibility alias executes only the explicit managed family-pinned combo.
+func TestRoutingFreeAliasUsesManagedFreeCombo(t *testing.T) {
 	installPool(t, []Model{
 		{ID: "remote/free-live", Provider: "cline", Cost: "free", Status: "active", Source: "remote"},
 	})
+	installManagedFreeRoute(t, ComboEntry{Model: "remote/free-live", ProviderFamilyID: "cline"})
 	seen := installTransportRecordingModels(t)
 	resp, _, err := routing.CallClineAPI(map[string]any{"model": "free", "messages": []any{}}, false)
 	if err != nil {
@@ -115,41 +131,34 @@ func TestRoutingFreeAliasUsesFreeChain(t *testing.T) {
 		t.Fatal("no upstream request was made")
 	}
 	first := (*seen)[0]
-	inChain := false
-	for _, m := range routing.FreeModelChain {
-		if m == first {
-			inChain = true
-		}
-	}
-	if first != "remote/free-live" && !inChain {
-		t.Errorf("first upstream model %q is neither a pool free model nor in the free chain", first)
+	if first != "remote/free-live" {
+		t.Errorf("first upstream model = %q, want first explicit managed entry", first)
 	}
 }
 
-// Cline to Zen failover: when the Cline free chain is exhausted, the free alias
-// falls over to an OpenCode zen free model.
-func TestRoutingClineFailsOverToZen(t *testing.T) {
+// Cross-family fallback is allowed only through the explicit ordered combo.
+func TestRoutingManagedFreeComboCanCrossFamiliesExplicitly(t *testing.T) {
 	installPool(t, nil)
-	installTransport(t, func(req *http.Request) *http.Response {
-		return stubRoutingResponse(req, http.StatusInternalServerError, `{"error":"cline down"}`)
-	})
 	var zenHits int32
 	installZenStub(t, &zenHits, routingOKBody)
 	installZenFailover(t, true, true)
+	installManagedFreeRoute(t,
+		ComboEntry{Model: "absent-on-cline", ProviderFamilyID: "cline"},
+		ComboEntry{Model: "deepseek-v4-flash-free", ProviderFamilyID: "opencode"},
+	)
 
 	resp, _, err := routing.CallClineAPI(map[string]any{"model": "free", "messages": []any{}}, false)
 	if err != nil {
-		t.Fatalf("expected Zen failover to serve the request, got %v", err)
+		t.Fatalf("expected the explicit OpenCode entry to serve the request, got %v", err)
 	}
 	resp.Body.Close()
 	if atomic.LoadInt32(&zenHits) == 0 {
-		t.Error("zen was not contacted after the Cline free chain failed")
+		t.Error("the explicit OpenCode entry was not contacted after Cline failed")
 	}
 }
 
-// Zen to Cline failover: ZenFailoverToCline sends a failed zen request to the
-// Cline free pool when the failover switch is on, and reports that it attempted.
-func TestRoutingZenFailsOverToCline(t *testing.T) {
+// The legacy Zen-to-Cline compatibility seam never attempts a hidden family switch.
+func TestRoutingZenFailoverCompatibilitySeamDoesNotCrossFamilies(t *testing.T) {
 	installPool(t, nil)
 	var clineHits int32
 	installTransport(t, func(req *http.Request) *http.Response {
@@ -159,17 +168,100 @@ func TestRoutingZenFailsOverToCline(t *testing.T) {
 	installZenFailover(t, true, true)
 
 	resp, _, err, attempted := routing.ZenFailoverToCline(map[string]any{"model": "zen/x", "messages": []any{}}, false)
-	if !attempted || err != nil {
-		t.Fatalf("attempted=%v err=%v, want an attempted failover", attempted, err)
+	if attempted || err != nil || resp != nil {
+		t.Fatalf("attempted=%v response=%v err=%v, want no implicit fallback", attempted, resp, err)
 	}
-	resp.Body.Close()
-	if atomic.LoadInt32(&clineHits) == 0 {
-		t.Error("Cline pool was not used after the zen failure")
+	if atomic.LoadInt32(&clineHits) != 0 {
+		t.Errorf("Cline was contacted by the legacy failover seam %d time(s)", clineHits)
 	}
 
 	installZenFailover(t, false, true)
 	if _, _, _, attempted := routing.ZenFailoverToCline(map[string]any{"model": "zen/x"}, false); attempted {
 		t.Error("failover disabled must not attempt Cline")
+	}
+}
+
+func installManagedFreeRoute(t *testing.T, entries ...domain.ComboEntry) {
+	t.Helper()
+	oldConfig := admin.GetProxyConfig()
+	cfg := admin.SnapshotProxyConfig()
+	if cfg == nil {
+		cfg = admin.DefaultProxyConfig()
+	}
+	cfg.FreeRouteCombo = &domain.ModelCombo{ID: "free", Name: "Managed free route", Managed: true, Enabled: true, Entries: entries}
+	admin.SetProxyConfig(cfg)
+	t.Cleanup(func() { admin.SetProxyConfig(oldConfig) })
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		t.Fatalf("ensure provider families: %v", err)
+	}
+}
+
+// This test fixture deliberately exposes the historical Cline order as an
+// explicit managed combo: GLM, DeepSeek, then LongCat. It is never an implicit
+// production fallback chain.
+func installClineManagedFreeRoute(t *testing.T) {
+	t.Helper()
+	pool := getTestPool()
+	if pool == nil {
+		pool = &AccountPool{}
+		setTestPool(pool)
+	}
+	ordered := []string{routing.FreeModelPrimary, routing.FreeModelFallback, "cline-free/longcat-2.0"}
+	for _, id := range ordered {
+		found := false
+		for _, model := range pool.Models {
+			if model.ID == id {
+				found = true
+				break
+			}
+		}
+		if !found {
+			pool.Models = append(pool.Models, Model{ID: id, Cost: "free", Status: "active", Source: "remote"})
+		}
+	}
+	entries := make([]domain.ComboEntry, 0, len(ordered))
+	for _, id := range ordered {
+		entries = append(entries, domain.ComboEntry{Model: id, ProviderFamilyID: "cline"})
+	}
+	installManagedFreeRoute(t, entries...)
+}
+
+func setClineModelDefault(t *testing.T, modelID string) {
+	t.Helper()
+	pool := getTestPool()
+	if pool == nil {
+		pool = &AccountPool{}
+		setTestPool(pool)
+	}
+	found := false
+	for _, model := range pool.Models {
+		if model.ID == modelID && model.Source != "zen" && model.Source != "provider" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		pool.Models = append(pool.Models, Model{ID: modelID, Cost: "free", Status: "active", Source: "remote"})
+	}
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		t.Fatalf("ensure provider families: %v", err)
+	}
+	if err := providers.SetDefaultProviderFamily(modelID, "cline"); err != nil {
+		t.Fatalf("set explicit Cline family default for %q: %v", modelID, err)
+	}
+}
+
+func setProviderModelDefault(t *testing.T, modelID, providerID string) {
+	t.Helper()
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		t.Fatalf("ensure provider families: %v", err)
+	}
+	provider := providers.Find(providerID)
+	if provider == nil {
+		t.Fatalf("provider %q is missing", providerID)
+	}
+	if err := providers.SetDefaultProviderFamily(modelID, provider.FamilyID); err != nil {
+		t.Fatalf("set explicit provider-family default: %v", err)
 	}
 }
 

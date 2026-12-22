@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"routenest/internal/dispatch"
 	"routenest/internal/egress"
 )
 
@@ -73,22 +74,5 @@ func IsContextLengthError(err error) bool {
 	if err == nil {
 		return false
 	}
-	msg := strings.ToLower(err.Error())
-	// Rate limits can use the same token wording. Rewriting history cannot
-	// repair them. Both legacy and planned dispatch wrap upstream errors.
-	if status := egress.ErrorStatus(err); status != 0 && status != 400 && status != 413 && status != 422 {
-		return false
-	}
-	if strings.Contains(msg, "status 429") || strings.Contains(msg, "api 429") || strings.Contains(msg, "per minute") || strings.Contains(msg, "rate limit") {
-		return false
-	}
-	return strings.Contains(msg, "context_length_exceeded") ||
-		strings.Contains(msg, "context_window_exceeded") ||
-		strings.Contains(msg, "prompt is too long") ||
-		strings.Contains(msg, "prompt too long") ||
-		strings.Contains(msg, "context length") ||
-		strings.Contains(msg, "maximum context") ||
-		strings.Contains(msg, "context window") ||
-		strings.Contains(msg, "too many tokens") ||
-		strings.Contains(msg, "token limit")
+	return dispatch.IsContextLengthFailure(egress.ErrorStatus(err), err.Error())
 }

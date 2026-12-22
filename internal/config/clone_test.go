@@ -22,6 +22,10 @@ func fullProxy() *Proxy {
 			ID: "c1", Name: "C", Enabled: true, CreatedAt: now,
 			Entries: []domain.ComboEntry{{Model: "m1", Source: "zen"}},
 		}},
+		FreeRouteCombo: &domain.ModelCombo{
+			ID: "free", Name: "Free", Managed: true, Enabled: true,
+			Entries: []domain.ComboEntry{{Model: "m1", ProviderFamilyID: "family_a"}},
+		},
 		MaxRequestBodyBytes:       1024,
 		NonstreamKeepaliveSeconds: 5,
 		ModelAliases:              []ModelAlias{{Alias: "a", Target: "b"}},
@@ -44,9 +48,10 @@ func TestCloneIsDeepAndComplete(t *testing.T) {
 	dst.Headers["X-A"] = "changed"
 	dst.ModelChain[0] = "changed"
 	dst.Combos[0].Entries[0].Model = "changed"
+	dst.FreeRouteCombo.Entries[0].Model = "changed"
 	dst.ModelAliases[0].Alias = "changed"
 	dst.RequestErrorRules[0].StatusCodes[0] = 500
-	if src.Headers["X-A"] != "1" || src.ModelChain[0] != "m1" || src.Combos[0].Entries[0].Model != "m1" ||
+	if src.Headers["X-A"] != "1" || src.ModelChain[0] != "m1" || src.Combos[0].Entries[0].Model != "m1" || src.FreeRouteCombo.Entries[0].Model != "m1" ||
 		src.ModelAliases[0].Alias != "a" || src.RequestErrorRules[0].StatusCodes[0] != 429 {
 		t.Fatal("mutating the clone changed the source")
 	}

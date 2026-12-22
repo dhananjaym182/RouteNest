@@ -437,18 +437,14 @@ func filterStaleModels(chain []string) []string {
 	return out
 }
 
-// ModelFallbackChain 显式模型的降级序列：点名模型优先，其后是管理员配置的
-// 回退链（modelChain）；未配置时动态派生默认链（排除已下架模型）。均去重。
+// ModelFallbackChain 显式模型的降级序列：点名模型优先，其后仅跟随管理员显式
+// 配置的回退链（modelChain）。未配置时只保留请求模型；free compatibility alias
+// is dispatched by its managed combo and never expanded here.
 // 用户显式配置的链**不做列表过滤**：官方列表之外常有实测仍可用的模型
-// （列表只是参考不是白名单），失效条目由请求时的模型级冷却与故障转移兜底；
-// 只有动态派生的免费链才按 LiveModelSet 过滤下架条目。点名模型本身始终
-// 保留 —— 它是客户端显式要求的（可能由 zen / provider 服务，不归本仓判定）。
+// （列表只是参考不是白名单），失效条目由请求时的模型级冷却与故障转移兜底。
+// 点名模型本身始终保留 —— 它是客户端显式要求的。
 func ModelFallbackChain(requested string) []string {
-	configured := liveConfig().ModelChain
-	if len(configured) == 0 {
-		configured = filterStaleModels(defaultFreeChain())
-	}
-	return dispatch.BuildChain(requested, configured)
+	return dispatch.BuildChain(requested, liveConfig().ModelChain)
 }
 
 // IsFreeModelID 判断模型是否为 free 计费（用于按模型统计和模型级冷却）。

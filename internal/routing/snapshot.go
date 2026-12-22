@@ -400,15 +400,25 @@ func buildCandidateSnapshot(options SnapshotOptions) (CandidatePlanInput, snapsh
 		return CandidatePlanInput{}, snapshotCapture{}, err
 	}
 	cfg := liveConfig()
-	modelID, parsedPin, err := resolveModelReference(options.ModelID, cfg, instances, offerings)
+	familyState, err := providers.SnapshotProviderFamilies()
 	if err != nil {
 		return CandidatePlanInput{}, snapshotCapture{}, err
 	}
+	modelID, parsedPin, err := resolveModelReference(options.ModelID, cfg, instances, offerings, familyState)
+	if err != nil {
+		if _, isCombo := comboCatalog.FindCombo(options.ModelID); !isCombo {
+			return CandidatePlanInput{}, snapshotCapture{}, err
+		}
+		// A combo name is a routing container, not a raw model ID. Its entries
+		// are resolved and planned below, so do not require a bare-model family
+		// default for the container itself.
+		modelID, parsedPin = options.ModelID, CandidatePin{}
+	}
 	pin := options.Pin
 	if parsedPin.active() {
-		if !pin.active() {
+		if !pin.active() || parsedPin.Defaulted {
 			pin = parsedPin
-		} else if pin.ProviderID != parsedPin.ProviderID {
+		} else if pin.ProviderID != parsedPin.ProviderID || pin.FamilyID != parsedPin.FamilyID {
 			return CandidatePlanInput{}, snapshotCapture{}, fmt.Errorf("model reference %q conflicts with its provider pin", options.ModelID)
 		}
 	}
@@ -432,13 +442,16 @@ func buildCandidateSnapshot(options SnapshotOptions) (CandidatePlanInput, snapsh
 	input := CandidatePlanInput{
 		ModelID: modelID, OnlyFree: options.OnlyFree, Scope: options.Scope, Strategy: options.Strategy,
 		Pin: pin, Now: now, Instances: instances, Offerings: offerings,
-		Credentials:           normalizeCredentialSnapshot(credentialSnapshot, custom),
-		Observations:          observations,
-		BudgetExhausted:       budgetExhausted,
-		CredentialRequired:    snapshotCredentialPolicy(custom),
-		Egress:                egressSnapshot,
-		OfferingSignals:       snapshotSignals(options.Strategy, instances, offerings, custom, options.ReadOnly),
-		ProviderModelPrefixes: maps.Clone(cfg.ProviderModelPrefixes),
+		Credentials:            normalizeCredentialSnapshot(credentialSnapshot, custom),
+		Observations:           observations,
+		BudgetExhausted:        budgetExhausted,
+		CredentialRequired:     snapshotCredentialPolicy(custom),
+		Egress:                 egressSnapshot,
+		OfferingSignals:        snapshotSignals(options.Strategy, instances, offerings, custom, options.ReadOnly),
+		ProviderModelPrefixes:  maps.Clone(cfg.ProviderModelPrefixes),
+		FamilyPrefixes:         maps.Clone(familyState.FamilyPrefixes),
+		InstanceFamilies:       maps.Clone(familyState.InstanceFamilies),
+		DefaultProviderByModel: maps.Clone(familyState.DefaultProviderByModel),
 	}
 	if !options.ReadOnly && options.AffinityKey != "" {
 		input.AffinityModelID = modelID
@@ -484,6 +497,9 @@ func SnapshotAndPlan(options SnapshotOptions, chain []string) (CandidatePlan, Pl
 }
 
 func comboPin(instances []domain.ProviderInstance, entry domain.ComboEntry) (CandidatePin, error) {
+	if entry.ProviderFamilyID != "" {
+		return CandidatePin{FamilyID: entry.ProviderFamilyID}, nil
+	}
 	switch strings.TrimSpace(entry.Source) {
 	case "cline":
 		return CandidatePin{ProviderID: "cline"}, nil
@@ -500,6 +516,17 @@ func comboPin(instances []domain.ProviderInstance, entry domain.ComboEntry) (Can
 // Groups retain administrator order; candidates are sorted only inside their own
 // entry. Emergency fallback is appended after every configured group.
 func planComboFromInput(input CandidatePlanInput, combo domain.ModelCombo) (CandidatePlan, error) {
+	return planComboFromInputDepth(input, combo, 0, make(map[string]bool))
+}
+
+func planComboFromInputDepth(input CandidatePlanInput, combo domain.ModelCombo, groupOffset int, active map[string]bool) (CandidatePlan, error) {
+	if combo.ID != "" {
+		if active[combo.ID] {
+			return CandidatePlan{}, fmt.Errorf("combo emergency fallback cycle detected at %q", combo.ID)
+		}
+		active[combo.ID] = true
+		defer delete(active, combo.ID)
+	}
 	comboModels := make([]string, 0, len(combo.Entries))
 	for _, entry := range combo.Entries {
 		comboModels = append(comboModels, entry.Model)
@@ -516,7 +543,7 @@ func planComboFromInput(input CandidatePlanInput, combo domain.ModelCombo) (Cand
 		if modelID == "" || entry.Disabled {
 			continue
 		}
-		key := modelID + "\x00" + strings.TrimSpace(entry.Source) + "\x00" + strings.TrimSpace(entry.Provider)
+		key := modelID + "\x00" + string(entry.ProviderFamilyID) + "\x00" + strings.TrimSpace(entry.Source) + "\x00" + strings.TrimSpace(entry.Provider)
 		if seen[key] {
 			continue
 		}
@@ -530,16 +557,23 @@ func planComboFromInput(input CandidatePlanInput, combo domain.ModelCombo) (Cand
 		entryInput.Pin = pin
 		plan := PlanCandidates(entryInput)
 		for i := range plan.Candidates {
-			plan.Candidates[i].Group = index
+			plan.Candidates[i].Group = groupOffset + index
 		}
 		combined.Candidates = append(combined.Candidates, plan.Candidates...)
 		combined.Excluded = append(combined.Excluded, plan.Excluded...)
 	}
 	if combo.EmergencyFallback {
-		fallback := PlanFallbackChain(input, ModelFallbackChain("free"))
-		groupOffset := len(combo.Entries)
-		for i := range fallback.Candidates {
-			fallback.Candidates[i].Group += groupOffset
+		targetID := strings.TrimSpace(combo.EmergencyFallbackComboID)
+		if targetID == "" {
+			return CandidatePlan{}, fmt.Errorf("combo %q emergency fallback requires an explicit target combo", combo.ID)
+		}
+		fallbackCombo, ok := comboCatalog.FindCombo(targetID)
+		if !ok || !fallbackCombo.Enabled {
+			return CandidatePlan{}, fmt.Errorf("combo %q emergency fallback target %q is unavailable", combo.ID, targetID)
+		}
+		fallback, err := planComboFromInputDepth(input, fallbackCombo, groupOffset+len(combo.Entries), active)
+		if err != nil {
+			return CandidatePlan{}, err
 		}
 		combined.Candidates = append(combined.Candidates, fallback.Candidates...)
 		combined.Excluded = append(combined.Excluded, fallback.Excluded...)

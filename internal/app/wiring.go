@@ -108,6 +108,20 @@ func configure() {
 	combos.CallFreeClineAPI = func(params map[string]any, stream bool) (*http.Response, *domain.Account, error) {
 		return routing.CallFreeClineAPI(params, stream)
 	}
+	routing.SetManagedFreeRouteRunner(func(params map[string]any, stream bool) (*http.Response, *domain.Account, error) {
+		combo, ok := combos.FindEnabledCombo("free")
+		if !ok {
+			return nil, nil, &routing.FreeModelUnavailableError{Message: `the "free" compatibility alias has no enabled managed combo`}
+		}
+		run := combos.RunCombo(params, combo, stream, providers.SessionKeyFromParams(params))
+		if run.Err != nil {
+			return nil, run.Acc, run.Err
+		}
+		if run.Model != "" {
+			params["model"] = run.Model
+		}
+		return run.Resp, run.Acc, nil
+	})
 
 	egress.ConfigProvider = config.Live
 	requestlog.Path = platform.ResolveDataPath(requestlogstore.FileName, nil)

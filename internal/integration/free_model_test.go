@@ -155,6 +155,7 @@ func TestCallClineAPIFreeRetriesNextGLMAccountAfterTokenRefreshFailure(t *testin
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{first, second}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	var paths []string
 	var attempts []string
@@ -245,6 +246,7 @@ func TestCallClineAPIFreeRetriesNextGLMAccountAfterTransportFailure(t *testing.T
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{first, second}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
@@ -321,6 +323,7 @@ func TestCallClineAPIFreeRetriesNextGLMAccountAfterQuota429(t *testing.T) {
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{first, second}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
@@ -408,6 +411,7 @@ func TestCallClineAPIFreeFallsBackToDSAfterAllGLMAccountsUnavailable(t *testing.
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{first, second}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
@@ -499,6 +503,7 @@ func TestCallClineAPIFreeRetriesNextDSAccountAfterQuota429(t *testing.T) {
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{first, second}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
@@ -586,6 +591,7 @@ func TestCallClineAPIFreeReturnsToGLMAfterCooldownExpires(t *testing.T) {
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{account}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	var models []string
 	egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -658,6 +664,7 @@ func TestCallClineAPIFreeKeepsModelCooldownsIndependent(t *testing.T) {
 			}
 			setTestPool(&AccountPool{Accounts: []*Account{account}})
 			admin.SetProxyConfig(admin.DefaultProxyConfig())
+			installClineManagedFreeRoute(t)
 
 			var upstreamModel string
 			egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -728,6 +735,7 @@ func TestCallClineAPIFreeDoesNotPickCoolingAccount(t *testing.T) {
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{account}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	calls := 0
 	egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -785,8 +793,8 @@ func TestPickAccountForModelStrictPreservesStrategy(t *testing.T) {
 	}
 }
 
-// 显式模型请求在 429（模型冷却）时应沿 free 链自动降级到下一个可用模型。
-func TestCallClineAPIDirectModelsFallBackOnModelCooldown(t *testing.T) {
+// A direct family-selected model never changes models after its offering cools.
+func TestCallClineAPIDirectModelsDoNotFallbackOnModelCooldown(t *testing.T) {
 	oldPool := getTestPool()
 	oldConfig := admin.GetProxyConfig()
 	oldTransport := egress.Client.Transport
@@ -807,6 +815,7 @@ func TestCallClineAPIDirectModelsFallBackOnModelCooldown(t *testing.T) {
 			}
 			setTestPool(&AccountPool{Accounts: []*Account{account}})
 			admin.SetProxyConfig(admin.DefaultProxyConfig())
+			setClineModelDefault(t, model)
 
 			var attempted []string
 			egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -840,30 +849,24 @@ func TestCallClineAPIDirectModelsFallBackOnModelCooldown(t *testing.T) {
 
 			params := map[string]any{"model": model}
 			resp, _, err := routing.CallClineAPI(params, false)
-			if err != nil {
-				t.Fatalf("expected fallback success, got %v", err)
+			if err == nil {
+				if resp != nil {
+					resp.Body.Close()
+				}
+				t.Fatal("expected the selected model's cooldown to fail closed")
 			}
-			defer resp.Body.Close()
-			if len(attempted) < 2 {
-				t.Fatalf("expected fallback attempts after cooling model, got %v", attempted)
+			if len(attempted) != 1 || attempted[0] != model {
+				t.Fatalf("attempted models = %v, want only selected model %q", attempted, model)
 			}
-			if attempted[0] != model {
-				t.Fatalf("first attempt = %q, want requested %q", attempted[0], model)
-			}
-			if attempted[len(attempted)-1] == model {
-				t.Fatal("fallback should not retry the cooling model")
-			}
-			// 回写验证：params["model"] 必须反映实际服务模型（供日志归因）
-			servedModel, _ := params["model"].(string)
-			if servedModel != attempted[len(attempted)-1] {
-				t.Fatalf("params model after fallback = %q, want last attempted %q", servedModel, attempted[len(attempted)-1])
+			if params["model"] != model {
+				t.Fatalf("request model changed to %v after selected model failed", params["model"])
 			}
 		})
 	}
 }
 
-// 非冷却类上游错误（如 500）会先试完整条回退链，全部失败后才报错。
-func TestCallClineAPIDirectModelsNoFallbackOnServerError(t *testing.T) {
+// A direct family-selected model does not expand the global fallback chain on 500.
+func TestCallClineAPIDirectModelsDoNotFallbackOnServerError(t *testing.T) {
 	oldPool := getTestPool()
 	oldConfig := admin.GetProxyConfig()
 	oldTransport := egress.Client.Transport
@@ -883,6 +886,7 @@ func TestCallClineAPIDirectModelsNoFallbackOnServerError(t *testing.T) {
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{account}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	setClineModelDefault(t, model)
 
 	calls := 0
 	var upstreamModel string
@@ -908,11 +912,10 @@ func TestCallClineAPIDirectModelsNoFallbackOnServerError(t *testing.T) {
 	params := map[string]any{"model": model}
 	_, _, err := routing.CallClineAPI(params, false)
 	if err == nil {
-		t.Fatal("expected error after exhausting the fallback chain")
+		t.Fatal("expected selected-family upstream error")
 	}
-	// 链上每个模型都被尝试过（glm → deepseek → longcat）
-	if calls != len(routing.FreeModelChain) {
-		t.Fatalf("upstream calls = %d, want %d (full fallback chain on 500)", calls, len(routing.FreeModelChain))
+	if calls != 1 || upstreamModel != model {
+		t.Fatalf("upstream calls/model = %d/%q, want 1/%q", calls, upstreamModel, model)
 	}
 	_ = upstreamModel
 }
@@ -955,6 +958,7 @@ func TestHandleResponsesFreeReturnsServiceUnavailableWhenBothPoolsUnavailable(t 
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{account}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	calls := 0
 	egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -1046,7 +1050,7 @@ func TestIsFreeModelEntry(t *testing.T) {
 	}
 }
 
-func TestCallClineAPIFreePicksLeastUsedAccount(t *testing.T) {
+func TestCallClineAPIFreeHonorsConfiguredAccountStrategy(t *testing.T) {
 	oldPool := getTestPool()
 	oldConfig := admin.GetProxyConfig()
 	oldTransport := egress.Client.Transport
@@ -1074,7 +1078,10 @@ func TestCallClineAPIFreePicksLeastUsedAccount(t *testing.T) {
 		Status:      "active",
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{first, second}})
-	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	cfg := admin.DefaultProxyConfig()
+	cfg.Strategy = "fill"
+	admin.SetProxyConfig(cfg)
+	installClineManagedFreeRoute(t)
 
 	var chosen []string
 	egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -1094,8 +1101,8 @@ func TestCallClineAPIFreePicksLeastUsedAccount(t *testing.T) {
 			t.Fatalf("call %d failed: %v", i+1, err)
 		}
 		resp.Body.Close()
-		if len(chosen) == 0 || chosen[len(chosen)-1] != "token-second" {
-			t.Fatalf("call %d served by %q, want the unused account \"token-second\"", i+1, chosen[len(chosen)-1])
+		if len(chosen) == 0 || chosen[len(chosen)-1] != "token-first" {
+			t.Fatalf("call %d served by %q, want the fill strategy's first account", i+1, chosen[len(chosen)-1])
 		}
 	}
 }

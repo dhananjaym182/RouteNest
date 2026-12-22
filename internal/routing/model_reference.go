@@ -16,15 +16,6 @@ import (
 func ResolveModelReference(raw string) (string, CandidatePin, error) {
 	raw = strings.TrimSpace(raw)
 	cfg := modelReferenceConfig()
-	if modelID, providerID, qualified := cfg.SplitProviderModel(raw); qualified {
-		if strings.TrimSpace(modelID) == "" {
-			return "", CandidatePin{}, fmt.Errorf("provider model reference %q requires a model ID", raw)
-		}
-		return modelID, CandidatePin{ProviderID: domain.ProviderInstanceID(providerID)}, nil
-	}
-	if !strings.Contains(raw, "@") && !strings.HasPrefix(raw, "opencode/") {
-		return raw, CandidatePin{}, nil
-	}
 	instances, err := providers.SnapshotInstances()
 	if err != nil {
 		return "", CandidatePin{}, err
@@ -33,7 +24,11 @@ func ResolveModelReference(raw string) (string, CandidatePin, error) {
 	if err != nil {
 		return "", CandidatePin{}, err
 	}
-	modelID, pin, err := resolveModelReference(raw, cfg, instances, offerings)
+	familyState, err := providers.SnapshotProviderFamilies()
+	if err != nil {
+		return "", CandidatePin{}, err
+	}
+	modelID, pin, err := resolveModelReference(raw, cfg, instances, offerings, familyState)
 	if err != nil {
 		_, name := providers.SplitPin(raw)
 		matches := 0
@@ -52,8 +47,29 @@ func ResolveModelReference(raw string) (string, CandidatePin, error) {
 	return modelID, pin, err
 }
 
-func resolveModelReference(raw string, cfg *config.Proxy, instances []domain.ProviderInstance, offerings []domain.ModelOffering) (string, CandidatePin, error) {
+func resolveModelReference(raw string, cfg *config.Proxy, instances []domain.ProviderInstance, offerings []domain.ModelOffering, familyStates ...domain.ProviderFamilyState) (string, CandidatePin, error) {
 	raw = strings.TrimSpace(raw)
+	// "free" is a compatibility route name, not a provider model offering. Its
+	// ordered concrete route is expanded by the free-route owner; resolving the
+	// alias itself must not ask the bare-model default resolver for a family.
+	if raw == "free" {
+		return raw, CandidatePin{}, nil
+	}
+	var familyState domain.ProviderFamilyState
+	if len(familyStates) > 0 {
+		familyState = familyStates[0]
+	}
+	if prefix, tail, qualified := strings.Cut(raw, "/"); qualified {
+		if familyID := familyState.FamilyPrefixes[prefix]; familyID != "" {
+			if strings.TrimSpace(tail) == "" {
+				return "", CandidatePin{}, fmt.Errorf("provider family model reference %q requires a model ID", raw)
+			}
+			if !familyOffersModel(familyState, familyID, tail, offerings) {
+				return tail, CandidatePin{FamilyID: familyID}, fmt.Errorf("provider family %q does not offer model %q", familyID, tail)
+			}
+			return tail, CandidatePin{FamilyID: familyID}, nil
+		}
+	}
 	if modelID, providerID, qualified := cfg.SplitProviderModel(raw); qualified {
 		if strings.TrimSpace(modelID) == "" {
 			return "", CandidatePin{}, fmt.Errorf("provider model reference %q requires a model ID", raw)
@@ -64,8 +80,26 @@ func resolveModelReference(raw string, cfg *config.Proxy, instances []domain.Pro
 	// remain unambiguous even when an upstream ID ends in a provider's name.
 	for _, offering := range offerings {
 		if offering.ModelID == raw {
+			if familyID := familyState.DefaultProviderByModel[raw]; familyID != "" {
+				if !familyOffersModel(familyState, familyID, raw, offerings) {
+					return raw, CandidatePin{FamilyID: familyID, Defaulted: true}, fmt.Errorf("configured default provider family %q no longer offers model %q", familyID, raw)
+				}
+				return raw, CandidatePin{FamilyID: familyID, Defaulted: true}, nil
+			}
+			if len(familyState.Families) > 0 {
+				return raw, CandidatePin{}, fmt.Errorf("model %q has no configured default provider family", raw)
+			}
 			return raw, CandidatePin{}, nil
 		}
+	}
+	if familyID := familyState.DefaultProviderByModel[raw]; familyID != "" {
+		if !familyOffersModel(familyState, familyID, raw, offerings) {
+			return raw, CandidatePin{FamilyID: familyID, Defaulted: true}, fmt.Errorf("configured default provider family %q no longer offers model %q", familyID, raw)
+		}
+		return raw, CandidatePin{FamilyID: familyID, Defaulted: true}, nil
+	}
+	if len(familyState.Families) > 0 && !strings.Contains(raw, "@") && !strings.HasPrefix(raw, "opencode/") {
+		return raw, CandidatePin{}, fmt.Errorf("model %q has no configured default provider family", raw)
 	}
 	if modelID, legacy := strings.CutPrefix(raw, "opencode/"); legacy {
 		return modelID, CandidatePin{}, nil
@@ -85,6 +119,19 @@ func resolveModelReference(raw string, cfg *config.Proxy, instances []domain.Pro
 	return modelID, pin, err
 }
 
+func familyOffersModel(state domain.ProviderFamilyState, familyID domain.ProviderFamilyID, modelID string, offerings []domain.ModelOffering) bool {
+	family, ok := state.Families[familyID]
+	if !ok || family.Tombstoned {
+		return false
+	}
+	for _, offering := range offerings {
+		if offering.ModelID == modelID && state.InstanceFamilies[offering.ProviderID] == familyID {
+			return true
+		}
+	}
+	return false
+}
+
 // ResolveComboEntry converts a qualified reference into the existing raw model
 // plus source/provider fields. An explicit, conflicting source is rejected.
 // Already pinned raw IDs are never interpreted as legacy @ references.
@@ -92,9 +139,29 @@ func ResolveComboEntry(entry domain.ComboEntry) (domain.ComboEntry, error) {
 	entry.Model = strings.TrimSpace(entry.Model)
 	entry.Source = strings.TrimSpace(entry.Source)
 	entry.Provider = strings.TrimSpace(entry.Provider)
+	familyState, err := providers.SnapshotProviderFamilies()
+	if err != nil {
+		return entry, err
+	}
 	modelID, providerID, qualified := modelReferenceConfig().SplitProviderModel(entry.Model)
 	var pin CandidatePin
-	if qualified {
+	if entry.ProviderFamilyID != "" {
+		if _, ok := familyState.Families[entry.ProviderFamilyID]; !ok {
+			return entry, fmt.Errorf("combo entry %q refers to unknown provider family %q", entry.Model, entry.ProviderFamilyID)
+		}
+		if prefix, tail, ok := strings.Cut(entry.Model, "/"); ok && familyState.FamilyPrefixes[prefix] == entry.ProviderFamilyID {
+			modelID = tail
+		} else {
+			modelID = entry.Model
+		}
+		pin.FamilyID = entry.ProviderFamilyID
+	} else if prefix, tail, ok := strings.Cut(entry.Model, "/"); ok && familyState.FamilyPrefixes[prefix] != "" {
+		if strings.TrimSpace(tail) == "" {
+			return entry, fmt.Errorf("provider family model reference %q requires a model ID", entry.Model)
+		}
+		modelID = tail
+		pin.FamilyID = familyState.FamilyPrefixes[prefix]
+	} else if qualified {
 		if strings.TrimSpace(modelID) == "" {
 			return entry, fmt.Errorf("provider model reference %q requires a model ID", entry.Model)
 		}
@@ -109,6 +176,16 @@ func ResolveComboEntry(entry domain.ComboEntry) (domain.ComboEntry, error) {
 		return entry, nil
 	}
 	if !pin.active() {
+		return entry, nil
+	}
+	if pin.FamilyID != "" {
+		if entry.Source != "" || entry.Provider != "" {
+			return entry, fmt.Errorf("combo entry %q cannot combine a provider-family pin with legacy source/provider pins", entry.Model)
+		}
+		entry.Model = modelID
+		entry.Source = ""
+		entry.Provider = ""
+		entry.ProviderFamilyID = pin.FamilyID
 		return entry, nil
 	}
 	wantedSource := "provider"
@@ -146,6 +223,13 @@ func ResolveComboEntry(entry domain.ComboEntry) (domain.ComboEntry, error) {
 // ComboEntryModelReference retains a source pin when resolving policy and
 // capability metadata. It is a client reference, never an upstream model ID.
 func ComboEntryModelReference(entry domain.ComboEntry) string {
+	if entry.ProviderFamilyID != "" {
+		if state, err := providers.SnapshotProviderFamilies(); err == nil {
+			if family, ok := state.Families[entry.ProviderFamilyID]; ok {
+				return family.Prefix + "/" + entry.Model
+			}
+		}
+	}
 	providerID := entry.Provider
 	switch entry.Source {
 	case "cline":
@@ -191,6 +275,23 @@ func ModelForReference(raw string) (domain.Model, bool) {
 	}
 	offerings, err := ModelOfferings()
 	if err != nil {
+		return domain.Model{}, false
+	}
+	if pin.FamilyID != "" {
+		instances, err := providers.SnapshotInstances()
+		if err != nil {
+			return domain.Model{}, false
+		}
+		instancesByID := map[domain.ProviderInstanceID]domain.ProviderInstance{}
+		for _, instance := range instances {
+			instancesByID[instance.ID] = instance
+		}
+		for _, offering := range offerings {
+			instance := instancesByID[offering.ProviderID]
+			if offering.ModelID == modelID && instance.FamilyID == pin.FamilyID && instance.Enabled && offering.ProviderEnabled && !offering.Disabled && !offering.Delisted {
+				return modelFromOffering(offering), true
+			}
+		}
 		return domain.Model{}, false
 	}
 	for _, offering := range offerings {

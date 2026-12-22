@@ -124,6 +124,22 @@ func TestRouteModelClinePassthrough(t *testing.T) {
 	}
 }
 
+func TestRouteModelDoesNotCrossFamiliesDuringFailoverWindow(t *testing.T) {
+	withZenPool(t, append([]Model{}, BuiltinModels()...))
+	cfg := DefaultConfig()
+	cfg.Failover = true
+	ConfigMu.Lock()
+	Config = cfg
+	ConfigMu.Unlock()
+	StateMu.Lock()
+	FailCount, FailUntil = cfg.FailoverCount, time.Now().Add(time.Minute)
+	StateMu.Unlock()
+
+	if got := RouteModel("deepseek-v4-flash-free"); got != "zen" {
+		t.Fatalf("Zen model route during failover window = %q, want to remain Zen-pinned", got)
+	}
+}
+
 // 僵尸模型回归：同步成功后（RemoteEnabled=true），官方已下架的种子模型必须休眠。
 func TestDelistedSeedModelGoesDormant(t *testing.T) {
 	RemoteEnabledMu.Lock()

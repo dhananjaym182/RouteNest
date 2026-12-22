@@ -17,10 +17,8 @@ import (
 	"time"
 )
 
-// TestMaybeCompactFallsBackToClineSummary is the regression for "auto compact
-// never works": zen returns 429, and the summary must still be produced through
-// the Cline free chain instead of silently degrading to truncation.
-func TestMaybeCompactFallsBackToClineSummary(t *testing.T) {
+// A failed Zen summary must truncate rather than escape into a hidden Cline route.
+func TestMaybeCompactDoesNotEscapeToClineSummary(t *testing.T) {
 	t.Setenv(platform.DataDirEnv, t.TempDir())
 	resetZenTestState(t)
 
@@ -67,8 +65,7 @@ func TestMaybeCompactFallsBackToClineSummary(t *testing.T) {
 		}
 	})
 
-	// Zen is healthy (not in its failover window) but rate-limited: the first
-	// summary candidate must fail fast and hand over to the Cline free chain.
+	// Zen is healthy but rate-limited. No explicit summary combo is configured.
 	zen.TransportMu.Lock()
 	zen.HTTPClient = &http.Client{Transport: freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
 		return &http.Response{
@@ -102,11 +99,11 @@ func TestMaybeCompactFallsBackToClineSummary(t *testing.T) {
 	if !out.Changed {
 		t.Fatal("MaybeCompact did not compact an over-budget request")
 	}
-	if !strings.Contains(out.Note, "compacted via summary") {
-		t.Fatalf("compaction degraded instead of summarising: %q", out.Note)
+	if !strings.Contains(out.Note, "compacted via truncation") {
+		t.Fatalf("compaction must truncate after selected-family failure: %q", out.Note)
 	}
-	if clineCalls == 0 {
-		t.Fatal("Cline free chain was never asked for a summary")
+	if clineCalls != 0 {
+		t.Fatalf("summary escaped into Cline %d time(s)", clineCalls)
 	}
 	compacted, _ := params["messages"].([]any)
 	found := false
@@ -120,17 +117,8 @@ func TestMaybeCompactFallsBackToClineSummary(t *testing.T) {
 			break
 		}
 	}
-	if !found {
-		t.Fatalf("compacted messages do not carry the summary: %+v", compacted)
-	}
-	keys := compaction.CompactStateKeys()
-	if len(keys) == 0 {
-		t.Fatal("compaction state was not persisted for the derived conversation key")
-	}
-	for _, key := range keys {
-		if !strings.HasPrefix(key, "fp_") {
-			t.Fatalf("expected a fingerprint session key, got %q", key)
-		}
+	if found {
+		t.Fatalf("unexpected cross-family summary in compacted messages: %+v", compacted)
 	}
 }
 

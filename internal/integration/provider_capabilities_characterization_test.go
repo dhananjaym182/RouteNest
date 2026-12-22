@@ -33,6 +33,7 @@ func TestCharacterizationCline402CoolsOfferingAndRotatesCredential(t *testing.T)
 	}
 	setTestPool(&AccountPool{Accounts: []*Account{first, second}})
 	admin.SetProxyConfig(admin.DefaultProxyConfig())
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {

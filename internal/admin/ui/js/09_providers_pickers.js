@@ -341,6 +341,7 @@ function applyPreset(key) {
   closePresetPicker();
   showProviderEditor(null);
   _provDefinitionID = p.key || '';
+  if (typeof renderProviderFamilyControl === 'function') renderProviderFamilyControl(null);
   _provConnPruned = 0;
   if (typeof setProviderAuthMode === 'function') setProviderAuthMode(p.loginFlow ? 'oauth' : 'api_key');
   else _provAuthType = p.loginFlow ? 'oauth' : 'api_key';

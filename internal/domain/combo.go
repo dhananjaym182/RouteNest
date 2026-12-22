@@ -17,13 +17,20 @@ type ComboEntry struct {
 
 // ModelCombo is a named, ordered, enableable model combo.
 type ModelCombo struct {
-	ID                string       `json:"id"`
-	Name              string       `json:"name"`
-	Description       string       `json:"description,omitempty"`
-	Category          string       `json:"category,omitempty"`
-	Enabled           bool         `json:"enabled"`
-	EmergencyFallback bool         `json:"emergencyFallback,omitempty"`
-	Entries           []ComboEntry `json:"entries"`
-	CreatedAt         time.Time    `json:"createdAt"`
-	UpdatedAt         time.Time    `json:"updatedAt"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Category    string `json:"category,omitempty"`
+	Enabled     bool   `json:"enabled"`
+	// Managed marks a system-owned combo whose ID/lifecycle are reserved while
+	// its ordered entries remain operator-editable.
+	Managed           bool `json:"managed,omitempty"`
+	EmergencyFallback bool `json:"emergencyFallback,omitempty"`
+	// EmergencyFallbackComboID selects an explicit ordered combo to run only
+	// after every entry in this combo fails. The legacy bool alone never opens a
+	// hidden global/free-model fallback path.
+	EmergencyFallbackComboID string       `json:"emergencyFallbackComboId,omitempty"`
+	Entries                  []ComboEntry `json:"entries"`
+	CreatedAt                time.Time    `json:"createdAt"`
+	UpdatedAt                time.Time    `json:"updatedAt"`
 }

@@ -51,6 +51,10 @@ var registrationSources = []string{
 // the documented contract stale. "GET|POST" means the handler deliberately
 // serves both (account export: download link and form post).
 var routeMethods = map[string]string{
+	"/admin/api/provider-families":                 "GET",
+	"/admin/api/provider-families/default":         "POST",
+	"/admin/api/provider-families/migration":       "GET",
+	"/admin/api/provider-families/migration/apply": "POST",
 	"/admin/":                                    "GET",
 	"/admin/api/account-health":                  "GET",
 	"/admin/api/accounts":                        "GET",
@@ -322,6 +326,8 @@ var probeRoutes = []string{
 	"/admin/api/cline-proxy/config",
 	"/admin/api/routenest/config",
 	"/admin/api/provider-instances",
+	"/admin/api/provider-families",
+	"/admin/api/provider-families/migration",
 	"/admin/api/credentials",
 	"/admin/api/model-offerings",
 	"/admin/api/provider-state",

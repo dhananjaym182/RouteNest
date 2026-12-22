@@ -3,26 +3,29 @@ package domain
 // ModelOffering is one Provider Instance's route to a logical model. It is a
 // read model during migration; existing persistence remains domain.Model.
 type ModelOffering struct {
-	ProviderID        ProviderInstanceID `json:"providerId"`
-	ModelID           string             `json:"modelId"`
-	UpstreamModelID   string             `json:"upstreamModelId"`
-	Access            AccessClass        `json:"access"`
-	AllowanceVerified bool               `json:"allowanceVerified"`
-	TierSignal        string             `json:"tierSignal,omitempty"`
-	TierDecidedAt     int64              `json:"tierDecidedAt,omitempty"`
-	ProviderEnabled   bool               `json:"providerEnabled"`
-	Status            string             `json:"status,omitempty"`
-	Disabled          bool               `json:"disabled,omitempty"`
-	Delisted          bool               `json:"delisted,omitempty"`
-	Manual            bool               `json:"manual,omitempty"`
-	Custom            bool               `json:"custom,omitempty"`
-	Context           int                `json:"context,omitempty"`
-	Output            int                `json:"output,omitempty"`
-	MetaLocked        bool               `json:"metaLocked,omitempty"`
-	ThinkingLevels    []string           `json:"thinkingLevels,omitempty"`
-	ThinkingDeclared  bool               `json:"-"`
-	InputModalities   []string           `json:"inputModalities,omitempty"`
-	OutputModalities  []string           `json:"outputModalities,omitempty"`
+	ProviderID      ProviderInstanceID `json:"providerId"`
+	ModelID         string             `json:"modelId"`
+	UpstreamModelID string             `json:"upstreamModelId"`
+	Access          AccessClass        `json:"access"`
+	// Cost is the instance-scoped legacy pricing signal. It is copied for
+	// projection only; family summaries never replace this child fact.
+	Cost              string   `json:"cost,omitempty"`
+	AllowanceVerified bool     `json:"allowanceVerified"`
+	TierSignal        string   `json:"tierSignal,omitempty"`
+	TierDecidedAt     int64    `json:"tierDecidedAt,omitempty"`
+	ProviderEnabled   bool     `json:"providerEnabled"`
+	Status            string   `json:"status,omitempty"`
+	Disabled          bool     `json:"disabled,omitempty"`
+	Delisted          bool     `json:"delisted,omitempty"`
+	Manual            bool     `json:"manual,omitempty"`
+	Custom            bool     `json:"custom,omitempty"`
+	Context           int      `json:"context,omitempty"`
+	Output            int      `json:"output,omitempty"`
+	MetaLocked        bool     `json:"metaLocked,omitempty"`
+	ThinkingLevels    []string `json:"thinkingLevels,omitempty"`
+	ThinkingDeclared  bool     `json:"-"`
+	InputModalities   []string `json:"inputModalities,omitempty"`
+	OutputModalities  []string `json:"outputModalities,omitempty"`
 	// ProviderPolicy is the administrator's Free-only setting for the provider
 	// that owns this route. It is read when the route is checked and is not
 	// stored per model, so changing it needs no re-sync. Empty means detect.

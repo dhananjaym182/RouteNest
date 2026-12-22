@@ -67,7 +67,7 @@ func planForPreviewClient(t *testing.T, cfg *admin.ProxyConfig, clientModel stri
 		t.Fatal(err)
 	}
 	var plan routing.CandidatePlan
-	if pin.ProviderID != "" || pin.ProviderName != "" {
+	if (pin.ProviderID != "" || pin.FamilyID != "" || pin.ProviderName != "") && !pin.Defaulted {
 		plan, _, err = routing.SnapshotAndPlan(options, nil)
 	} else {
 		plan, _, err = routing.SnapshotAndPlan(options, routing.ModelFallbackChain(clientModel))
@@ -147,7 +147,7 @@ func TestRoutingPreviewMatchesUnifiedPlanner(t *testing.T) {
 		assertPreviewMatchesPlan(t, preview, planForPreviewClient(t, cfg, preview.ClientModel, preview.Policy.OnlyFree))
 	})
 
-	t.Run("multiple providers free first", func(t *testing.T) {
+	t.Run("bare default stays within configured family", func(t *testing.T) {
 		model := "rp-preview-multi"
 		cfg := previewTestConfig()
 		cfg.ModelChain = []string{model}
@@ -160,8 +160,8 @@ func TestRoutingPreviewMatchesUnifiedPlanner(t *testing.T) {
 			t.Fatalf("status=%d error=%s", status, envelope.Error)
 		}
 		preview := envelope.Data.Preview
-		if len(preview.Candidates) != 2 || preview.Candidates[0].ProviderID != "cline" {
-			t.Fatalf("free-first order = %+v", preview.Candidates)
+		if len(preview.Candidates) != 1 || preview.Candidates[0].ProviderID != "rp_preview_paid" {
+			t.Fatalf("bare model escaped its configured provider family: %+v", preview.Candidates)
 		}
 		assertPreviewMatchesPlan(t, preview, planForPreviewClient(t, cfg, preview.ClientModel, preview.Policy.OnlyFree))
 	})
@@ -472,7 +472,7 @@ func TestRoutingPreviewMatchesUnifiedPlanner(t *testing.T) {
 			t.Fatalf("status=%d error=%s", status, envelope.Error)
 		}
 		preview := envelope.Data.Preview
-		if preview.Policy.Mode != "fallback_chain" || len(preview.Candidates) < 2 {
+		if preview.Policy.Mode != "fallback_chain" || len(preview.Candidates) != 1 || preview.Candidates[0].ProviderID != "rp_preview_chain_a" {
 			t.Fatalf("fallback preview = %+v", preview)
 		}
 		assertPreviewMatchesPlan(t, preview, planForPreviewClient(t, cfg, preview.ClientModel, preview.Policy.OnlyFree))
@@ -571,6 +571,30 @@ func TestRoutingPreviewTypedErrors(t *testing.T) {
 	status, envelope = callRoutingPreview(t, h, `{"model":"rp-preview-disabled-combo"}`)
 	if status != http.StatusBadRequest || envelope.Code != routing.PreviewComboDisabled {
 		t.Fatalf("disabled combo status=%d code=%q", status, envelope.Code)
+	}
+}
+
+func TestRoutingPreviewExplicitProviderOverridesBareModelDefaultFamily(t *testing.T) {
+	model := "rp-preview-explicit-provider"
+	cfg := previewTestConfig()
+	cfg.ProviderModelPrefixes = map[string]string{
+		"previewa": "rp_preview_default_a",
+		"previewb": "rp_preview_explicit_b",
+	}
+	installPool(t, nil)
+	installConfig(t, cfg)
+	installProviders(t,
+		&CustomProvider{ID: "rp_preview_default_a", Name: "Preview Default A", BaseURL: "http://rp_preview_default_a.preview.test/v1", ModelIDs: []string{model}, Enabled: true},
+		&CustomProvider{ID: "rp_preview_explicit_b", Name: "Preview Explicit B", BaseURL: "http://rp_preview_explicit_b.preview.test/v1", ModelIDs: []string{model}, Enabled: true},
+	)
+	h := newAdminRouteTestHarness(t)
+	status, envelope := callRoutingPreview(t, h, `{"model":"`+model+`","provider":"Preview Explicit B"}`)
+	if status != http.StatusOK || !envelope.Success {
+		t.Fatalf("status=%d code=%q error=%q", status, envelope.Code, envelope.Error)
+	}
+	preview := envelope.Data.Preview
+	if preview.ClientModel != "previewb/"+model || len(preview.Candidates) != 1 || preview.Candidates[0].ProviderID != "rp_preview_explicit_b" {
+		t.Fatalf("explicit provider did not override the bare-model default: %+v", preview)
 	}
 }
 

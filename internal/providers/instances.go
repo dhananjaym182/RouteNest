@@ -96,6 +96,10 @@ func customInstance(reg *providerreg.Registry, p domain.CustomProvider) domain.P
 // redacted, independently mutable projection. Existing stores remain unchanged.
 func SnapshotInstances() ([]domain.ProviderInstance, error) {
 	Load()
+	familyState, familyErr := SnapshotProviderFamilies()
+	if familyErr != nil {
+		return nil, familyErr
+	}
 	Mu.Lock()
 	custom := make([]domain.CustomProvider, 0, len(CustomProviders))
 	for _, p := range CustomProviders {
@@ -127,5 +131,12 @@ func SnapshotInstances() ([]domain.ProviderInstance, error) {
 		out = append(out, customInstance(reg, p))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	for i := range out {
+		familyID := familyState.InstanceFamilies[out[i].ID]
+		if family, ok := familyState.Families[familyID]; ok && !family.Tombstoned {
+			out[i].FamilyID = family.ID
+			out[i].FamilyPrefix = family.Prefix
+		}
+	}
 	return out, nil
 }

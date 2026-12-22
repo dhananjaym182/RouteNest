@@ -358,17 +358,10 @@ func summaryModelCandidates(preferred string) []string {
 			}
 			add(m)
 		}
-	} else if !zenDown {
+	} else if zm, isZen := zen.ResolveInfo(preferred); !isZen || !zen.IsFreeModel(zm) || !zenDown {
+		// A Zen health window only suppresses Zen candidates. It must not hide an
+		// explicitly selected Cline or provider-family summary model.
 		add(preferred)
-	}
-	add("free")
-	if !zenDown {
-		for _, m := range zen.CurrentModels() {
-			if zen.IsFreeModel(m) {
-				add(m.ID)
-				break
-			}
-		}
 	}
 	return out
 }
@@ -386,22 +379,29 @@ func comboSummaryModels(name string) []string {
 	if cfg == nil {
 		return nil
 	}
+	if name == "free" && cfg.FreeRouteCombo != nil {
+		return comboEntryModels(cfg.FreeRouteCombo.Entries)
+	}
 	for _, combo := range cfg.Combos {
 		if combo.ID != name && combo.Name != name {
 			continue
 		}
-		out := make([]string, 0, len(combo.Entries))
-		for _, entry := range combo.Entries {
-			if entry.Disabled {
-				continue
-			}
-			if ref := strings.TrimSpace(routing.ComboEntryModelReference(entry)); ref != "" {
-				out = append(out, ref)
-			}
-		}
-		return out
+		return comboEntryModels(combo.Entries)
 	}
 	return nil
+}
+
+func comboEntryModels(entries []domain.ComboEntry) []string {
+	out := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Disabled {
+			continue
+		}
+		if ref := strings.TrimSpace(routing.ComboEntryModelReference(entry)); ref != "" {
+			out = append(out, ref)
+		}
+	}
+	return out
 }
 
 // callSummaryModel routes one summary request: zen free models go through

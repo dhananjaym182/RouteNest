@@ -111,12 +111,13 @@ func hasNonZenOffering(modelID string) bool {
 	return false
 }
 
-// dispatchFallbackCandidates expands the configured fallback chain, resolving
-// the "free" alias to the built-in free chain and dropping duplicates.
+// dispatchFallbackCandidates returns the configured fallback references without
+// expanding compatibility aliases into hidden model chains. Named combos own
+// their explicit order and are dispatched separately.
 func dispatchFallbackCandidates(bare string) []string {
 	chain := ModelFallbackChain(bare)
-	out := make([]string, 0, len(chain)+len(FreeModelChain))
-	seen := make(map[string]bool, len(chain)+len(FreeModelChain))
+	out := make([]string, 0, len(chain))
+	seen := make(map[string]bool, len(chain))
 	add := func(id string) {
 		id = strings.TrimSpace(id)
 		if id == "" || seen[id] {
@@ -126,12 +127,6 @@ func dispatchFallbackCandidates(bare string) []string {
 		out = append(out, id)
 	}
 	for _, id := range chain {
-		if id == "free" {
-			for _, free := range FreeModelChain {
-				add(free)
-			}
-			continue
-		}
 		add(id)
 	}
 	return out

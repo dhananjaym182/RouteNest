@@ -13,6 +13,11 @@ func (p *Proxy) Clone() *Proxy {
 	c.Headers = cloneStringMap(p.Headers)
 	c.ModelChain = cloneSlice(p.ModelChain)
 	c.Combos = cloneCombosDeep(p.Combos)
+	if p.FreeRouteCombo != nil {
+		free := *p.FreeRouteCombo
+		free.Entries = cloneSlice(p.FreeRouteCombo.Entries)
+		c.FreeRouteCombo = &free
+	}
 	c.ModelAliases = cloneSlice(p.ModelAliases)
 	c.ProviderModelPrefixes = cloneStringMap(p.ProviderModelPrefixes)
 	c.ExcludedModels = cloneSlice(p.ExcludedModels)

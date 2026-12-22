@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"routenest/internal/accounts"
 	"routenest/internal/compaction"
+	"routenest/internal/dispatch"
 	"routenest/internal/domain"
 	"routenest/internal/egress"
 	"routenest/internal/models"
@@ -192,6 +193,9 @@ func CallSingleModel(params map[string]any, entry domain.ComboEntry, stream bool
 	delete(ep, providerNameParam)
 	delete(ep, providers.ProviderIDParam)
 	delete(params, providers.ProviderIDParam)
+	if entry.ProviderFamilyID != "" {
+		return callFamilyEntry(params, ep, entry, stream)
+	}
 
 	switch EntryRouteKind(entry) {
 	case "reject":
@@ -320,6 +324,81 @@ func CallSingleModel(params map[string]any, entry domain.ComboEntry, stream bool
 	}
 }
 
+func callFamilyEntry(params, ep map[string]any, entry domain.ComboEntry, stream bool) (*http.Response, *domain.Account, string, string, error) {
+	model := strings.TrimSpace(entry.Model)
+	switch entry.ProviderFamilyID {
+	case "cline":
+		if !ClinePoolModelExists(model) {
+			return nil, nil, zen.UpstreamCline, "", newUnavailableError(fmt.Sprintf("model %q is not available in the Cline family", model))
+		}
+		tried := map[string]bool{}
+		var lastErr error
+		for {
+			acc := accounts.PickAccountForModelStrict(model)
+			if acc == nil || tried[acc.AccountID] {
+				if lastErr != nil {
+					return nil, nil, zen.UpstreamCline, "", lastErr
+				}
+				return nil, nil, zen.UpstreamCline, "", newUnavailableError(fmt.Sprintf("no active Cline account is available for model %q", model))
+			}
+			tried[acc.AccountID] = true
+			resp, used, err := routing.CallClineAPIWithAccountCtx(context.Background(), acc, ep, stream)
+			if err == nil {
+				return resp, used, zen.UpstreamCline, "", nil
+			}
+			if isAccountUnavailable(err) {
+				lastErr = err
+				continue
+			}
+			if stop, cooldown, matched := egress.RuleDecision(err); matched {
+				if cooldown && used != nil {
+					SetModelCooldown(used, model, egress.RuleCooldownUntil(egress.ErrorStatus(err)))
+				}
+				if stop {
+					egress.LogRuleHit("stop", egress.ErrorStatus(err), "combo cline entry "+model)
+					return nil, used, zen.UpstreamCline, "", egress.WrapStop(err)
+				}
+			}
+			if apiErr, ok := err.(*egress.APIError); ok && (apiErr.StatusCode == http.StatusTooManyRequests || apiErr.StatusCode == http.StatusPaymentRequired) {
+				if apiErr.StatusCode == http.StatusPaymentRequired && used != nil {
+					SetModelCooldown(used, model, time.Now().Add(30*time.Minute))
+				}
+				lastErr = err
+				continue
+			}
+			return nil, used, zen.UpstreamCline, "", err
+		}
+	case "opencode":
+		if !zen.GetConfig().Enabled {
+			return nil, nil, zen.UpstreamOpenCode, "", newUnavailableError("OpenCode provider is disabled")
+		}
+		if info, ok := zen.ResolveInfo(model); !ok || !zen.IsFreeModel(info) {
+			return nil, nil, zen.UpstreamOpenCode, "", newUnavailableError(fmt.Sprintf("model %q is not an available OpenCode model", model))
+		}
+		resp, err := zen.Call(ep, stream)
+		return resp, nil, zen.UpstreamOpenCode, "", err
+	}
+	state, err := providers.SnapshotProviderFamilies()
+	if err != nil {
+		return nil, nil, zen.UpstreamProvider, "", err
+	}
+	family, ok := state.Families[entry.ProviderFamilyID]
+	if !ok || family.Tombstoned {
+		return nil, nil, zen.UpstreamProvider, "", newUnavailableError(fmt.Sprintf("provider family %q is unavailable", entry.ProviderFamilyID))
+	}
+	resp, lastErr, attempted, providerName := providers.CallFamilyAPI(ep, stream, entry.ProviderFamilyID)
+	if id, ok := ep[providers.ProviderIDParam]; ok {
+		params[providers.ProviderIDParam] = id
+	}
+	if !attempted {
+		return nil, nil, zen.UpstreamProvider, "", newUnavailableError(fmt.Sprintf("provider family %q has no enabled route for model %q", entry.ProviderFamilyID, model))
+	}
+	if lastErr == nil {
+		return resp, nil, zen.UpstreamProvider, providerName, nil
+	}
+	return nil, nil, zen.UpstreamProvider, providerName, lastErr
+}
+
 // CompactionModel 取候选条目中最小的有效上下文窗口作为组合压缩预算：
 // 组合里最窄的模型决定上限，压缩后的历史对所有条目都安全。未知模型落到
 // EffectiveCompactContext 的 200K 保守默认值。
@@ -352,6 +431,17 @@ func CompactionModel(combo domain.ModelCombo) domain.Model {
 
 // RunCombo 按配置顺序执行组合，返回首个成功的上游响应；失败/跳过的条目记入轨迹。
 func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessionID string) Run {
+	return runCombo(params, combo, stream, sessionID, make(map[string]bool))
+}
+
+func runCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessionID string, active map[string]bool) Run {
+	if combo.ID != "" {
+		if active[combo.ID] {
+			return Run{Err: newUnavailableError(fmt.Sprintf("combo emergency fallback cycle detected at %q", combo.ID))}
+		}
+		active[combo.ID] = true
+		defer delete(active, combo.ID)
+	}
 	trace := make([]domain.AttemptLog, 0, len(combo.Entries))
 	tried := make(map[string]bool, len(combo.Entries))
 	failed := 0
@@ -452,6 +542,9 @@ func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 		})
 		log.Printf("  combo %q: entry %d %q failed (%v)", combo.ID, order, m, err)
 
+		if cause, stopped := egress.StopCause(err); stopped {
+			return Run{Trace: trace, Err: cause}
+		}
 		if routing.IsContextLengthError(err) {
 			// 上下文超限：即便 HTTP 400（Retryable 判为永久）也继续换下一个条目。
 			continue
@@ -462,44 +555,33 @@ func RunCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 		}
 	}
 
-	// 默认：组合只走自己的序列，不触发全局回退。
+	// Emergency fallback is another explicit ordered combo, never a hidden
+	// global/free chain. Legacy bool-only configs fail closed with guidance.
 	if combo.EmergencyFallback {
-		log.Printf("  combo %q: all entries failed, emergency fallback (opt-in) to free chain", combo.ID)
-		fp := routing.WithModel(params, "free")
-		if resp, acc, err := CallFreeClineAPI(fp, stream); err == nil {
-			fm, _ := fp["model"].(string)
-			if fm == "" {
-				fm = "free"
-			}
-			params["model"] = fm
-			if v, ok := fp[servedByParam].(string); ok {
-				params[servedByParam] = v
-			} else {
-				delete(params, servedByParam)
-			}
-			if v, ok := fp[providerNameParam].(string); ok {
-				params[providerNameParam] = v // free 链经 provider 服务时同步归因名
-				params[providers.ProviderIDParam] = fp[providers.ProviderIDParam]
-			} else {
-				delete(params, providerNameParam)
-				delete(params, providers.ProviderIDParam)
-			}
-			trace = append(trace, domain.AttemptLog{
-				Model: fm, Order: -1, Upstream: zen.UpstreamCline, Outcome: "success",
-				Reason: "emergency fallback outside combo (opt-in)",
-			})
-			return Run{Resp: resp, Acc: acc, Upstream: zen.UpstreamCline, Model: fm, Trace: trace}
+		targetID := strings.TrimSpace(combo.EmergencyFallbackComboID)
+		if targetID == "" {
+			lastErr = newUnavailableError(fmt.Sprintf("combo %q has emergency fallback enabled but no target combo is configured", combo.ID))
+		} else if target, ok := FindEnabledCombo(targetID); !ok {
+			lastErr = newUnavailableError(fmt.Sprintf("combo %q emergency fallback target %q is unavailable", combo.ID, targetID))
+		} else if active[target.ID] {
+			lastErr = newUnavailableError(fmt.Sprintf("combo %q emergency fallback would create a cycle through %q", combo.ID, target.ID))
 		} else {
-			lastErr = err
-			trace = append(trace, domain.AttemptLog{
-				Model: "free", Order: -1, Upstream: zen.UpstreamCline, Outcome: "failed",
-				Reason: platform.Truncate(err.Error(), 200), Status: AttemptStatus(err),
-			})
+			log.Printf("  combo %q: all entries failed, running explicit emergency combo %q", combo.ID, target.ID)
+			fallback := runCombo(params, target, stream, sessionID, active)
+			for index := range fallback.Trace {
+				if fallback.Trace[index].Order > 0 {
+					fallback.Trace[index].Order += len(combo.Entries)
+				}
+			}
+			fallback.Trace = append(trace, fallback.Trace...)
+			return fallback
 		}
 	}
 
 	if lastErr == nil {
 		lastErr = newUnavailableError(fmt.Sprintf("combo %q has no eligible entries", combo.ID))
+	} else if failed > 0 {
+		lastErr = fmt.Errorf("%w: %w", dispatch.ErrExhausted, lastErr)
 	}
 	return Run{Trace: trace, Err: lastErr}
 }

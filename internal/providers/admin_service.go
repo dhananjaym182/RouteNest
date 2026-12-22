@@ -60,6 +60,10 @@ func SaveCustomProvider(p CustomProvider) (CustomProvider, error) {
 func SaveCustomProviderWithPreview(p CustomProvider, previewID string) (CustomProvider, error) {
 	modelLifecycleMu.Lock()
 	defer modelLifecycleMu.Unlock()
+	if err := ensureProviderFamiliesLocked(); err != nil {
+		return CustomProvider{}, fmt.Errorf("prepare provider family state: %w", err)
+	}
+	requestedDefinitionID := strings.TrimSpace(p.DefinitionID)
 	previousID := p.ID
 	p.Name = strings.TrimSpace(p.Name)
 	p.BaseURL = strings.TrimSpace(strings.TrimRight(p.BaseURL, "/"))
@@ -207,7 +211,33 @@ func SaveCustomProviderWithPreview(p CustomProvider, previewID string) (CustomPr
 	if err := ensureModelPrefixForProvider(&p); err != nil {
 		return CustomProvider{}, fmt.Errorf("reserve provider model namespace: %w", err)
 	}
-	saved := Upsert(&p)
+	familyProvider := p
+	familyProvider.DefinitionID = requestedDefinitionID
+	nextFamilyState, err := resolveProviderFamilyForSave(&familyProvider)
+	if err != nil {
+		return CustomProvider{}, fmt.Errorf("assign provider family: %w", err)
+	}
+	p.FamilyID = familyProvider.FamilyID
+	beforeFamilyState, err := SnapshotProviderFamilies()
+	if err != nil {
+		return CustomProvider{}, err
+	}
+	stagedFamilyState, err := stageProviderFamilyOperation(beforeFamilyState, nextFamilyState, p.ID, "provider-save")
+	if err != nil {
+		return CustomProvider{}, err
+	}
+	if err := commitFamilyState(stagedFamilyState); err != nil {
+		return CustomProvider{}, fmt.Errorf("journal provider family save: %w", err)
+	}
+	saved, err := UpsertChecked(&p)
+	if err != nil {
+		_ = clearFamilyOperation(beforeFamilyState)
+		return CustomProvider{}, fmt.Errorf("save provider: %w", err)
+	}
+	nextFamilyState.PendingOperation = nil
+	if err := commitFamilyState(nextFamilyState); err != nil {
+		return CustomProvider{}, fmt.Errorf("provider saved but family state needs repair: %w", err)
+	}
 	syncModels() // 模型列表 / 回退链立即反映变更
 	if previewID != "" {
 		if batch, err := PendingImport(previewID); err == nil && batch.ProviderID == previousID && batch.SourceBaseURL == saved.BaseURL && batch.SourceProtocol == Protocol(&saved) && time.Since(batch.CreatedAt) < time.Hour {
@@ -225,6 +255,9 @@ func SaveCustomProviderWithPreview(p CustomProvider, previewID string) (CustomPr
 			}
 		}
 	}
+	if err := seedUniqueFamilyDefaults(); err != nil {
+		return CustomProvider{}, fmt.Errorf("seed unambiguous provider-family defaults: %w", err)
+	}
 	log.Printf("admin: provider saved name=%s models=%d enabled=%v", saved.Name, len(saved.ModelIDs), saved.Enabled)
 	return saved, nil
 }
@@ -233,8 +266,33 @@ func SaveCustomProviderWithPreview(p CustomProvider, previewID string) (CustomPr
 func DeleteCustomProvider(id string) error {
 	modelLifecycleMu.Lock()
 	defer modelLifecycleMu.Unlock()
-	if !Delete(id) {
+	if err := ensureProviderFamiliesLocked(); err != nil {
+		return fmt.Errorf("prepare provider family state: %w", err)
+	}
+	beforeFamilyState, err := SnapshotProviderFamilies()
+	if err != nil {
+		return err
+	}
+	operationState := beforeFamilyState.Clone()
+	if _, ok := operationState.InstanceFamilies[domain.ProviderInstanceID(id)]; !ok {
 		return ErrProviderNotFound
+	}
+	stagedFamilyState, err := stageProviderFamilyOperation(beforeFamilyState, operationState, id, "provider-delete")
+	if err != nil {
+		return err
+	}
+	if err := commitFamilyState(stagedFamilyState); err != nil {
+		return fmt.Errorf("journal provider family delete: %w", err)
+	}
+	if err := DeleteChecked(id); err != nil {
+		_ = clearFamilyOperation(beforeFamilyState)
+		if errors.Is(err, ErrProviderNotFound) {
+			return ErrProviderNotFound
+		}
+		return fmt.Errorf("delete provider: %w", err)
+	}
+	if err := tombstoneProviderFamily(id); err != nil {
+		return fmt.Errorf("tombstone provider family: %w", err)
 	}
 	syncModels() // 清理该 provider 声明的池内模型条目
 	clearProviderRecheck(id)

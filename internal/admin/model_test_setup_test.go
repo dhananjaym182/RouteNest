@@ -75,8 +75,10 @@ func installProviders(t *testing.T, provs ...*CustomProvider) {
 	t.Helper()
 	oldPath, oldCool := providers.FilePath, providers.CooldownsPath
 	oldProvs, oldLoaded := providers.CustomProviders, providers.Loaded
-	providers.FilePath = filepath.Join(t.TempDir(), ".cline-providers.json")
-	providers.CooldownsPath = filepath.Join(t.TempDir(), ".cline-providers-cooldowns.json")
+	dataDir := t.TempDir()
+	t.Setenv(platform.DataDirEnv, dataDir)
+	providers.FilePath = filepath.Join(dataDir, ".cline-providers.json")
+	providers.CooldownsPath = filepath.Join(dataDir, ".cline-providers-cooldowns.json")
 	providers.CustomProviders = nil
 	providers.Loaded = true
 	t.Cleanup(func() {
@@ -86,6 +88,44 @@ func installProviders(t *testing.T, provs ...*CustomProvider) {
 	})
 	for _, p := range provs {
 		providers.Upsert(p)
+	}
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		// One route-preview test intentionally injects an invalid built-in ID
+		// collision and asserts that the planner fails closed. Keep only that
+		// invalid fixture intact; all ordinary fixtures must initialize families.
+		if strings.Contains(err.Error(), "collides with a built-in provider instance") {
+			return
+		}
+		t.Fatalf("initialize provider family test fixture: %v", err)
+	}
+	familyByModel := map[string]domain.ProviderFamilyID{}
+	fallbackFamilyByModel := map[string]domain.ProviderFamilyID{}
+	for _, provider := range provs {
+		if provider == nil {
+			continue
+		}
+		saved := providers.Find(provider.ID)
+		if saved == nil {
+			continue
+		}
+		for _, modelID := range provider.ModelIDs {
+			if fallbackFamilyByModel[modelID] == "" {
+				fallbackFamilyByModel[modelID] = saved.FamilyID
+			}
+			if saved.Enabled && familyByModel[modelID] == "" {
+				familyByModel[modelID] = saved.FamilyID
+			}
+		}
+	}
+	for modelID, familyID := range fallbackFamilyByModel {
+		if familyByModel[modelID] == "" {
+			familyByModel[modelID] = familyID
+		}
+	}
+	for modelID, familyID := range familyByModel {
+		if err := providers.SetDefaultProviderFamily(modelID, familyID); err != nil {
+			t.Fatalf("set explicit test default for %q: %v", modelID, err)
+		}
 	}
 }
 

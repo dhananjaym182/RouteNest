@@ -14,6 +14,7 @@ import (
 	"routenest/internal/config"
 	"routenest/internal/egress"
 	"routenest/internal/platform"
+	"routenest/internal/providers"
 	"routenest/internal/routing"
 	"routenest/internal/zen"
 	"strings"
@@ -21,6 +22,56 @@ import (
 	"testing"
 	"time"
 )
+
+func TestModelComboRoundTripsExplicitEmergencyFallbackComboID(t *testing.T) {
+	var combo ModelCombo
+	if err := json.Unmarshal([]byte(`{"id":"outer","name":"Outer","emergencyFallback":true,"emergencyFallbackComboId":"safe"}`), &combo); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(combo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"emergencyFallbackComboId":"safe"`) {
+		t.Fatalf("combo JSON lost explicit emergency fallback target: %s", encoded)
+	}
+}
+
+func TestValidateComboRequiresEnabledExistingEmergencyTargetAndRejectsCycles(t *testing.T) {
+	installPool(t, []Model{
+		{ID: "combo-a", Cost: "paid", Status: "active", Source: "remote"},
+		{ID: "fallback-a", Cost: "free", Status: "active", Source: "remote"},
+	})
+	target := ModelCombo{ID: "safe", Name: "Safe", Enabled: true,
+		Entries: []ComboEntry{{Model: "fallback-a", Source: "cline"}}}
+
+	for _, test := range []struct {
+		name   string
+		combo  ModelCombo
+		others []ModelCombo
+	}{
+		{name: "missing target", combo: ModelCombo{ID: "outer", Name: "Outer", Enabled: true, EmergencyFallback: true, Entries: []ComboEntry{{Model: "combo-a", Source: "cline"}}}},
+		{name: "unknown target", combo: ModelCombo{ID: "outer", Name: "Outer", Enabled: true, EmergencyFallback: true, EmergencyFallbackComboID: "absent", Entries: []ComboEntry{{Model: "combo-a", Source: "cline"}}}},
+		{name: "disabled target", combo: ModelCombo{ID: "outer", Name: "Outer", Enabled: true, EmergencyFallback: true, EmergencyFallbackComboID: "safe", Entries: []ComboEntry{{Model: "combo-a", Source: "cline"}}}, others: []ModelCombo{{ID: "safe", Name: "Safe", Enabled: false, Entries: target.Entries}}},
+		{name: "cycle", combo: ModelCombo{ID: "outer", Name: "Outer", Enabled: true, EmergencyFallback: true, EmergencyFallbackComboID: "safe", Entries: []ComboEntry{{Model: "combo-a", Source: "cline"}}}, others: []ModelCombo{{ID: "safe", Name: "Safe", Enabled: true, EmergencyFallback: true, EmergencyFallbackComboID: "outer", Entries: target.Entries}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			others := append([]ModelCombo{target}, test.others...)
+			if test.name == "disabled target" || test.name == "cycle" {
+				others = test.others
+			}
+			if err := combos.ValidateCombo(test.combo, others); err == nil {
+				t.Fatal("ValidateCombo accepted invalid emergency fallback configuration")
+			}
+		})
+	}
+
+	valid := ModelCombo{ID: "outer-valid", Name: "Outer valid", Enabled: true, EmergencyFallback: true,
+		EmergencyFallbackComboID: "safe", Entries: []ComboEntry{{Model: "combo-a", Source: "cline"}}}
+	if err := combos.ValidateCombo(valid, []ModelCombo{target}); err != nil {
+		t.Fatalf("valid explicit target rejected: %v", err)
+	}
+}
 
 // ============================ 测试辅助 ============================
 
@@ -114,6 +165,8 @@ func TestComboValidate(t *testing.T) {
 		{ID: "m-a", Cost: "free", Status: "active", Source: "remote"},
 		{ID: "m-b", Cost: "free", Status: "active", Source: "remote"},
 	})
+	setClineModelDefault(t, "m-a")
+	setClineModelDefault(t, "m-b")
 
 	valid := ModelCombo{ID: "premium", Name: "Premium", Enabled: true,
 		Entries: []ComboEntry{{Model: "m-a"}, {Model: "m-b", Disabled: true}}}
@@ -349,13 +402,16 @@ func TestRunComboDoesNotInvokeGlobalChainByDefault(t *testing.T) {
 	}
 }
 
-func TestRunComboEmergencyFallbackOptIn(t *testing.T) {
+func TestRunComboEmergencyFallbackRequiresExplicitTargetCombo(t *testing.T) {
 	installPool(t, []Model{{ID: "combo-free", Cost: "free", Status: "active", Source: "remote"}})
 	cfg := admin.DefaultProxyConfig()
 	cfg.ModelChain = []string{"combo-free"}
 	installConfig(t, cfg)
+	var seen []string
 	installTransport(t, func(req *http.Request) *http.Response {
-		if readReqModel(req) == "combo-a" {
+		model := readReqModel(req)
+		seen = append(seen, model)
+		if model == "combo-a" {
 			return stubResp(req, http.StatusInternalServerError, `{"error":"boom"}`)
 		}
 		return stubResp(req, http.StatusOK, okCompletion)
@@ -364,11 +420,52 @@ func TestRunComboEmergencyFallbackOptIn(t *testing.T) {
 	combo := ModelCombo{ID: "c", Name: "C", Enabled: true, EmergencyFallback: true,
 		Entries: []ComboEntry{{Model: "combo-a"}}}
 	run := combos.RunCombo(chatParams("c"), combo, false, "")
+	if run.Err == nil {
+		t.Fatal("legacy emergencyFallback without an explicit combo target must fail closed")
+	}
+	if len(seen) != 1 || seen[0] != "combo-a" {
+		t.Fatalf("upstream attempts = %v, want only combo-a; no hidden free-chain fallback", seen)
+	}
+}
+
+func TestRunComboEmergencyFallbackUsesOnlyExplicitOrderedCombo(t *testing.T) {
+	models := []Model{
+		{ID: "combo-a", Cost: "paid", Status: "active", Source: "remote"},
+		{ID: "fallback-a", Cost: "free", Status: "active", Source: "remote"},
+		{ID: "fallback-b", Cost: "free", Status: "active", Source: "remote"},
+	}
+	installPool(t, models)
+	cfg := admin.DefaultProxyConfig()
+	cfg.Combos = []ModelCombo{{ID: "safe-fallback", Name: "Safe fallback", Enabled: true,
+		Entries: []ComboEntry{{Model: "fallback-a"}, {Model: "fallback-b"}}}}
+	installConfig(t, cfg)
+	var seen []string
+	installTransport(t, func(req *http.Request) *http.Response {
+		model := readReqModel(req)
+		seen = append(seen, model)
+		if model == "combo-a" || model == "fallback-a" {
+			return stubResp(req, http.StatusServiceUnavailable, `{"error":"down"}`)
+		}
+		return stubResp(req, http.StatusOK, okCompletion)
+	})
+
+	combo := ModelCombo{ID: "outer", Name: "Outer", Enabled: true, EmergencyFallback: true,
+		EmergencyFallbackComboID: "safe-fallback", Entries: []ComboEntry{{Model: "combo-a"}}}
+	run := combos.RunCombo(chatParams("outer"), combo, false, "")
 	if run.Err != nil {
 		t.Fatalf("run err: %v", run.Err)
 	}
-	if run.Model != "combo-free" {
-		t.Fatalf("served %q, want combo-free (emergency fallback)", run.Model)
+	if run.Model != "fallback-b" {
+		t.Fatalf("served %q, want final ordered fallback entry", run.Model)
+	}
+	want := []string{"combo-a", "fallback-a", "fallback-b"}
+	if len(seen) != len(want) {
+		t.Fatalf("upstream attempts = %v, want %v", seen, want)
+	}
+	for i := range want {
+		if seen[i] != want[i] {
+			t.Fatalf("upstream attempts = %v, want %v", seen, want)
+		}
 	}
 }
 
@@ -542,16 +639,15 @@ func TestComboConcurrentConfigAccess(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	if got := combos.ListCombos(); len(got) != 8 {
-		t.Fatalf("after concurrency got %d combos, want 8", len(got))
+	if got := combos.ListCombos(); len(got) != 9 {
+		t.Fatalf("after concurrency got %d combos, want 8 user combos plus the managed free route", len(got))
 	}
 }
 
 // ============================ 回归（review 修复） ============================
 
-// 回归 H1：zen 故障转移窗口内，组合条目的分类必须是 zen-degraded（跳过），
-// 不能沿用 zen.RouteModel 的 cline 降级（否则会把 zen 模型 ID 原样发给 Cline → 400）。
-func TestComboRouteKindZenDegraded(t *testing.T) {
+// A native Zen route remains in its family even during a health window.
+func TestComboRouteKindZenHealthWindowDoesNotChangeFamily(t *testing.T) {
 	installPool(t, []Model{{ID: "deepseek-v4-flash-free", Source: "zen", Cost: "free", Status: "active"}})
 
 	zen.ConfigMu.Lock()
@@ -583,16 +679,16 @@ func TestComboRouteKindZenDegraded(t *testing.T) {
 		t.Fatalf("healthy combos.RouteKind = %q, want zen", k)
 	}
 
-	// 降级窗口：zen.RouteModel 降级为 cline，但组合必须判 zen-degraded。
+	// The classifier must never reinterpret a Zen model as a Cline route.
 	zen.StateMu.Lock()
 	zen.FailCount = 99
 	zen.FailUntil = time.Now().Add(time.Minute)
 	zen.StateMu.Unlock()
-	if got := zen.RouteModel(model); got != "cline" {
-		t.Fatalf("routeModel in failover window = %q, want cline", got)
+	if got := zen.RouteModel(model); got != "zen" {
+		t.Fatalf("routeModel in failover window = %q, want zen", got)
 	}
-	if k := combos.RouteKind(model); k != "zen-degraded" {
-		t.Fatalf("degraded combos.RouteKind = %q, want zen-degraded", k)
+	if k := combos.RouteKind(model); k != "zen" {
+		t.Fatalf("degraded combos.RouteKind = %q, want zen", k)
 	}
 }
 
@@ -654,7 +750,31 @@ func TestCallSingleModelDeterministic400StopsAccountLoop(t *testing.T) {
 	}
 }
 
-func TestCallFreeClineAPIDeterministic400FailsFast(t *testing.T) {
+func TestCallSingleModelFamilyPinRotatesAccountsWithinTheFamily(t *testing.T) {
+	installPool(t, []Model{{ID: "shared/free", Cost: "free", Status: "active", Source: "remote"}}, comboTestAccount("family-acc-1"), comboTestAccount("family-acc-2"))
+	installConfig(t, admin.DefaultProxyConfig())
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		t.Fatalf("ensure native provider families: %v", err)
+	}
+	attempts := 0
+	installTransport(t, func(req *http.Request) *http.Response {
+		attempts++
+		if attempts == 1 {
+			return stubResp(req, http.StatusTooManyRequests, `{"error":"quota","message":"Try again in 1h"}`)
+		}
+		return stubResp(req, http.StatusOK, `{"id":"ok","choices":[]}`)
+	})
+	resp, _, _, _, err := combos.CallSingleModel(chatParams("shared/free"), ComboEntry{Model: "shared/free", ProviderFamilyID: "cline"}, false, "")
+	if err != nil {
+		t.Fatalf("same-family account rotation failed: %v", err)
+	}
+	resp.Body.Close()
+	if attempts != 2 {
+		t.Fatalf("upstream attempts = %d, want one failed account then one same-family account", attempts)
+	}
+}
+
+func TestCallFreeClineAPIFailsClosedWithoutManagedRoute(t *testing.T) {
 	installPool(t, []Model{
 		{ID: "free-a", Cost: "free", Status: "active", Source: "remote"},
 		{ID: "free-b", Cost: "free", Status: "active", Source: "remote"},
@@ -669,11 +789,11 @@ func TestCallFreeClineAPIDeterministic400FailsFast(t *testing.T) {
 			`{"error":"Invalid input: expected string, received null","param":"tools.0.function.description"}`)
 	})
 	_, _, err := routing.CallFreeClineAPI(chatParams("free"), false)
-	if err == nil {
-		t.Fatal("expected upstream error to surface")
+	if err == nil || !strings.Contains(err.Error(), "managed") {
+		t.Fatalf("free alias without an enabled managed combo should fail with guidance, got %v", err)
 	}
-	if attempts != 1 {
-		t.Fatalf("upstream attempts = %d, want 1 (deterministic 400 must abort the whole free chain)", attempts)
+	if attempts != 0 {
+		t.Fatalf("upstream attempts = %d, want 0 when no managed free route is configured", attempts)
 	}
 }
 

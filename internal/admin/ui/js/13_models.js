@@ -485,6 +485,7 @@ function showMoreModelRows(btn) {
 function renderModelList() {
   const listEl = _('modelsList');
   if (!listEl) return;
+  if (typeof renderProviderFamilyModelCatalog === 'function' && renderProviderFamilyModelCatalog()) return;
   const merged = mergeModelsById(_cachedModels);
   renderModelStats(merged);
   buildProviderOptions(merged);

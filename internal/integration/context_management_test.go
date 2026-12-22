@@ -58,6 +58,7 @@ func cmInstallPool(t *testing.T) {
 	config := admin.DefaultProxyConfig()
 	config.Strategy = "fill"
 	admin.SetProxyConfig(config)
+	installClineManagedFreeRoute(t)
 }
 
 func TestContextManagementCountTokens(t *testing.T) {
@@ -136,6 +137,7 @@ func TestContextManagementNoCM(t *testing.T) {
 
 func TestContextManagementCompactionPaused(t *testing.T) {
 	baseURL := protocolTestServer(t)
+	cmInstallPool(t)
 	cmSetZenCompact(t)
 	restore := cmMockUpstream(t, `{"id":"x","object":"chat.completion","model":"free","choices":[{"index":0,"message":{"role":"assistant","content":"summary text"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":1}}`, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"answer\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 	defer restore()

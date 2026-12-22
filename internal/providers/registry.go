@@ -199,6 +199,70 @@ func Upsert(p *CustomProvider) CustomProvider {
 	return *cloneProvider(p)
 }
 
+// UpsertChecked persists one provider atomically and publishes it in memory
+// only after the provider store accepts the complete next snapshot. It is used
+// by admin lifecycle operations that must coordinate family identity changes.
+func UpsertChecked(p *CustomProvider) (CustomProvider, error) {
+	if p == nil {
+		return CustomProvider{}, fmt.Errorf("provider is nil")
+	}
+	Load()
+	ensurePaths()
+	Mu.Lock()
+	defer Mu.Unlock()
+	next := make([]*CustomProvider, 0, len(CustomProviders)+1)
+	found := false
+	var existingRef *CustomProvider
+	for _, existing := range CustomProviders {
+		if existing == nil {
+			continue
+		}
+		if existing.ID == p.ID {
+			copy := cloneProvider(p)
+			if copy.CreatedAt.IsZero() {
+				copy.CreatedAt = existing.CreatedAt
+			}
+			*p = *cloneProvider(copy)
+			existingRef = existing
+			next = append(next, copy)
+			found = true
+		} else {
+			next = append(next, cloneProvider(existing))
+		}
+	}
+	if !found {
+		if p.ID == "" {
+			p.ID = GenID()
+		}
+		if p.CreatedAt.IsZero() {
+			p.CreatedAt = time.Now()
+		}
+		next = append(next, cloneProvider(p))
+	}
+	values := make([]*domain.CustomProvider, 0, len(next))
+	for _, item := range next {
+		values = append(values, item)
+	}
+	if err := providerstore.Save(FilePath, values); err != nil {
+		return CustomProvider{}, err
+	}
+	if existingRef != nil {
+		// Preserve the pointer already published to callers while still keeping
+		// the durable write atomic. Several lifecycle owners retain a provider
+		// reference across a save; replacing it silently leaves that reference
+		// stale after family reconciliation.
+		*existingRef = *cloneProvider(p)
+		for index, item := range next {
+			if item.ID == existingRef.ID {
+				next[index] = existingRef
+				break
+			}
+		}
+	}
+	CustomProviders = next
+	return *cloneProvider(p), nil
+}
+
 func Delete(id string) bool {
 	Load()
 	Mu.Lock()
@@ -233,6 +297,56 @@ func Delete(id string) bool {
 	}
 	Mu.Unlock()
 	return false
+}
+
+// DeleteChecked removes one provider only after its durable provider-store
+// snapshot has been atomically replaced.
+func DeleteChecked(id string) error {
+	Load()
+	ensurePaths()
+	Mu.Lock()
+	index := -1
+	for i, provider := range CustomProviders {
+		if provider != nil && provider.ID == id {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		Mu.Unlock()
+		return ErrProviderNotFound
+	}
+	next := make([]*CustomProvider, 0, len(CustomProviders)-1)
+	for i, provider := range CustomProviders {
+		if i != index && provider != nil {
+			next = append(next, cloneProvider(provider))
+		}
+	}
+	if err := providerstore.Save(FilePath, next); err != nil {
+		Mu.Unlock()
+		return err
+	}
+	CustomProviders = next
+	var scopes []domain.AvailabilityScope
+	if _, exists := Cooldowns[id]; exists {
+		if scope, ok := legacyCooldownScope(id); ok {
+			scopes = append(scopes, scope)
+		}
+		delete(Cooldowns, id)
+	}
+	for key := range Cooldowns {
+		if strings.HasPrefix(key, id+":") {
+			if scope, ok := legacyCooldownScope(key); ok {
+				scopes = append(scopes, scope)
+			}
+			delete(Cooldowns, key)
+		}
+	}
+	saveProviderCooldownsLocked()
+	Mu.Unlock()
+	stickyClearForProvider(id)
+	recoverLegacyCooldownScopes(scopes)
+	return nil
 }
 
 // ResetRoutingState clears ephemeral sticky-session and provider cooldown

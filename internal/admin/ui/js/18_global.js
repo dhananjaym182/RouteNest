@@ -913,6 +913,7 @@ function openGlobalProviderView(tab, providerID) {
 
 async function loadGlobal(showSkeleton) {
   const generation = ++_globalLoadGeneration;
+  if (typeof loadProviderFamilies === 'function') loadProviderFamilies().catch(() => {});
   _globalLoadFailed = false;
   const ids = ['globalInstances', 'globalCredentials', 'globalOfferings', 'globalEgress'];
   if (showSkeleton !== false) {

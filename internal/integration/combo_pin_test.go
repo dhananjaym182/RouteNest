@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"routenest/internal/admin"
 	"routenest/internal/combos"
+	"routenest/internal/domain"
 	"routenest/internal/providers"
 	"routenest/internal/zen"
 	"testing"
@@ -62,6 +63,14 @@ func TestEntryRouteKind(t *testing.T) {
 		zen.FailCount, zen.FailUntil = oldCount, oldUntil
 		zen.StateMu.Unlock()
 	})
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		t.Fatal(err)
+	}
+	for model, family := range map[string]string{"m-a": "cline", "zen-free-x": "opencode"} {
+		if err := providers.SetDefaultProviderFamily(model, domain.ProviderFamilyID(family)); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	// 空固定 = 自动：与 combos.RouteKind 完全一致。
 	if got, want := combos.EntryRouteKind(ComboEntry{Model: "m-a"}), combos.RouteKind("m-a"); got != want || got != "cline" {
@@ -229,7 +238,8 @@ func TestValidateComboPins(t *testing.T) {
 		Entries: []ComboEntry{{Model: "m-a", Source: "provider", Provider: "P-serves"}}}, nil); err != nil {
 		t.Fatalf("valid provider pin rejected: %v", err)
 	}
-	// 空固定行为不变。
+	// An unpinned entry uses an explicitly selected default family.
+	setClineModelDefault(t, "m-a")
 	if err := combos.ValidateCombo(ModelCombo{ID: "c", Name: "C", Enabled: true,
 		Entries: []ComboEntry{{Model: "m-a"}}}, nil); err != nil {
 		t.Fatalf("empty-pin combo rejected: %v", err)

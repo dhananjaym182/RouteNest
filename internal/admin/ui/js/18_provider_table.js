@@ -200,6 +200,10 @@ function globalProviderCompactRows(rows) {
 function renderGlobalInstances(data) {
   const el = _('globalInstances');
   if (!el) return;
+  if (typeof _providerFamilyLoaded !== 'undefined' && !_providerFamilyLoaded && typeof loadProviderFamilies === 'function') {
+    loadProviderFamilies().catch(() => {});
+  }
+  if (typeof renderProviderInventoryFamilySummary === 'function') renderProviderInventoryFamilySummary(data);
   const instances = (data.instances || []).filter(globalProviderMatches);
   if (!instances.length) { el.innerHTML = globalEmpty(_globalProviderSearch || _globalProviderKind || _globalProviderStatus ? '暂无匹配 Provider' : '暂无 Provider'); return; }
   const rows = globalProviderSortRows(instances.map(i => globalProviderRow(i, data)));
@@ -214,6 +218,35 @@ function renderGlobalInstances(data) {
   el.innerHTML = '<div class="mgmt-table-wrap provider-table-wrap"><table class="mgmt-table provider-table">' +
     '<thead><tr>' + headers + '</tr></thead>' + globalProviderTableRows(rows) + '</table></div>' +
     '<div class="provider-compact-list">' + globalProviderCompactRows(rows) + '</div>';
+}
+
+function renderProviderInventoryFamilySummary(data) {
+  const host = _('providerFamilyInventory');
+  if (!host) return;
+  if (typeof _providerFamilyData === 'undefined' || !_providerFamilyData) {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+  const visible = (data.instances || []).filter(globalProviderMatches);
+  const visibleIDs = new Set(visible.map(instance => String(instance.id)));
+  const families = (typeof providerFamilyRows === 'function' ? providerFamilyRows() : []).filter(family =>
+    !family.tombstoned && (family.instances || []).some(instance => visibleIDs.has(String(instance.id))));
+  if (!families.length) {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+  host.hidden = false;
+  host.innerHTML = '<h3>' + esc(t('Provider families')) + '</h3>' + families.map(family => {
+    const members = (family.instances || []).filter(instance => visibleIDs.has(String(instance.id)));
+    const modelRows = providerFamilyCatalogRows().filter(row => row.familyId === family.id);
+    return '<details class="provider-family-inventory-group"><summary><span class="provider-family-inventory-name">' + esc(family.name || family.id) +
+      '</span><code>' + esc(family.id) + '</code><code>' + esc(family.prefix) + '/</code><span>' + members.length + ' ' + esc(t('instances')) +
+      ' · ' + modelRows.length + ' ' + esc(t('family models')) + '</span></summary><div class="provider-family-inventory-members">' +
+      members.map(instance => '<span><strong>' + esc(instance.name || instance.id) + '</strong><code>' + esc(instance.id) + '</code>' + globalBadge(instance.enabled ? '已启用' : '已停用', instance.enabled ? 'positive' : 'negative') + '</span>').join('') +
+      '</div></details>';
+  }).join('');
 }
 
 // Re-render after the managed-provider data (health, sync) changed.

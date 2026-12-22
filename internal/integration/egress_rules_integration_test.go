@@ -2,6 +2,7 @@ package integration
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"routenest/internal/combos"
 	"routenest/internal/config"
+	"routenest/internal/domain"
 	"routenest/internal/egress"
 	"routenest/internal/providers"
 )
@@ -127,6 +130,7 @@ func TestErrorRuleStopPreventsAccountAndModelFallback(t *testing.T) {
 	installRuleConfig(t, config.RequestErrorRule{
 		StatusCodes: []int{http.StatusTeapot}, Match: "terminal budget", Action: config.ErrorActionStop,
 	})
+	setProviderModelDefault(t, "stop/model", "stop-provider")
 
 	providerHits, accountHits := 0, 0
 	egress.Client.Transport = freeModelRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -159,5 +163,75 @@ func TestErrorRuleStopPreventsAccountAndModelFallback(t *testing.T) {
 	}
 	if providerHits != 1 || accountHits != 0 {
 		t.Fatalf("dispatch counts provider/account = %d/%d, want 1/0", providerHits, accountHits)
+	}
+}
+
+func TestErrorRuleStopPreventsExplicitComboFallback(t *testing.T) {
+	installPool(t, nil)
+	installConfig(t, admin.DefaultProxyConfig())
+	installProviders(t,
+		&CustomProvider{ID: "combo_stop_first", Name: "First", BaseURL: "http://first-stop.test/v1", Enabled: true, ModelIDs: []string{"shared"}},
+		&CustomProvider{ID: "combo_stop_second", Name: "Second", BaseURL: "http://second-stop.test/v1", Enabled: true, ModelIDs: []string{"shared"}},
+	)
+	installRuleConfig(t, config.RequestErrorRule{
+		StatusCodes: []int{http.StatusServiceUnavailable}, Match: "terminal budget", Action: config.ErrorActionStop,
+	})
+	if err := providers.EnsureProviderFamilies(); err != nil {
+		t.Fatal(err)
+	}
+	var hosts []string
+	installTransport(t, func(req *http.Request) *http.Response {
+		hosts = append(hosts, req.URL.Host)
+		if req.URL.Host == "first-stop.test" {
+			return stubResp(req, http.StatusServiceUnavailable, `{"error":"terminal budget"}`)
+		}
+		return stubResp(req, http.StatusOK, okCompletion)
+	})
+	combo := domain.ModelCombo{ID: "stop-combo", Enabled: true, Entries: []domain.ComboEntry{
+		{Model: "shared", ProviderFamilyID: providers.Find("combo_stop_first").FamilyID},
+		{Model: "shared", ProviderFamilyID: providers.Find("combo_stop_second").FamilyID},
+	}}
+	run := combos.RunCombo(chatParams(combo.ID), combo, false, "")
+	if run.Resp != nil {
+		run.Resp.Body.Close()
+	}
+	if run.Err == nil || egress.ErrorStatus(run.Err) != http.StatusServiceUnavailable {
+		t.Fatalf("combo must return the terminal upstream error, got %v", run.Err)
+	}
+	if _, stopped := egress.StopCause(run.Err); stopped {
+		t.Fatalf("combo leaked its internal stop marker: %v", run.Err)
+	}
+	if got := strings.Join(hosts, ","); got != "first-stop.test" {
+		t.Fatalf("stop rule allowed combo fallback: %s", got)
+	}
+}
+
+func TestErrorRuleStopPreventsFamilyClineCredentialRotation(t *testing.T) {
+	for _, comboRoute := range []bool{false, true} {
+		t.Run(fmt.Sprintf("combo=%v", comboRoute), func(t *testing.T) {
+			const model = "stop-cline"
+			installPool(t, []Model{{ID: model, Source: "remote", Cost: "free", Status: "active"}}, comboTestAccount("stop-one"), comboTestAccount("stop-two"))
+			installConfig(t, admin.DefaultProxyConfig())
+			setClineModelDefault(t, model)
+			installRuleConfig(t, config.RequestErrorRule{StatusCodes: []int{http.StatusTooManyRequests}, Match: "terminal quota", Action: config.ErrorActionStop})
+			calls := 0
+			installTransport(t, func(req *http.Request) *http.Response {
+				calls++
+				return stubResp(req, http.StatusTooManyRequests, `{"error":"terminal quota"}`)
+			})
+			var err error
+			if comboRoute {
+				combo := domain.ModelCombo{ID: "stop-cline-combo", Enabled: true, Entries: []domain.ComboEntry{{Model: model, ProviderFamilyID: "cline"}}}
+				err = combos.RunCombo(chatParams(combo.ID), combo, false, "").Err
+			} else {
+				_, _, err = routing.CallClineAPI(chatParams(model), false)
+			}
+			if egress.ErrorStatus(err) != http.StatusTooManyRequests || calls != 1 {
+				t.Fatalf("stop rule must halt Cline credential rotation: err=%v calls=%d", err, calls)
+			}
+			if _, stopped := egress.StopCause(err); stopped {
+				t.Fatalf("outer router leaked stop marker: %v", err)
+			}
+		})
 	}
 }

@@ -11,10 +11,13 @@ const (
 
 // CustomProvider is a user-configured OpenAI-compatible upstream.
 type CustomProvider struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	BaseURL string `json:"baseURL"`
-	APIKey  string `json:"apiKey"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// FamilyID explicitly places this configured instance in one immutable
+	// provider family. Empty on legacy records until family migration assigns it.
+	FamilyID ProviderFamilyID `json:"familyId,omitempty"`
+	BaseURL  string           `json:"baseURL"`
+	APIKey   string           `json:"apiKey"`
 	// AuthType is the explicit credential mode ("api_key" or "oauth"). Empty on
 	// legacy records; the provider layer infers it once and persists on save.
 	AuthType string `json:"authType,omitempty"`

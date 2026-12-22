@@ -130,6 +130,7 @@ func TestOpenAIChatCompletionsFreeFallsBackToDS(t *testing.T) {
 	config := admin.DefaultProxyConfig()
 	config.Strategy = "fill"
 	admin.SetProxyConfig(config)
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
@@ -243,6 +244,7 @@ func TestOpenAIResponsesFreeFallsBackToDSAndPreservesResponseFormat(t *testing.T
 	config := admin.DefaultProxyConfig()
 	config.Strategy = "fill"
 	admin.SetProxyConfig(config)
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
@@ -354,6 +356,7 @@ func TestAnthropicMessagesFreeFallsBackToDSAndPreservesResponseFormat(t *testing
 	config := admin.DefaultProxyConfig()
 	config.Strategy = "fill"
 	admin.SetProxyConfig(config)
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
@@ -465,6 +468,7 @@ func TestOpenAIChatCompletionsFreeStreamFallsBackBeforeResponseHeaders(t *testin
 	config := admin.DefaultProxyConfig()
 	config.Strategy = "fill"
 	admin.SetProxyConfig(config)
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
@@ -557,6 +561,7 @@ func TestOpenAIChatCompletionsFreeStreamDoesNotRetryAfterResponseStarts(t *testi
 	config := admin.DefaultProxyConfig()
 	config.Strategy = "fill"
 	admin.SetProxyConfig(config)
+	installClineManagedFreeRoute(t)
 
 	var attempts []string
 	var models []string
