@@ -55,7 +55,8 @@ func ParseRetryAfterAt(h string, now time.Time) time.Duration {
 // after an upstream error. A zero time means no cooldown.
 //
 // Configuration errors (400/401/403) get a long cooldown because retrying cannot
-// heal them. 421 without quota keywords is not cooled: another provider/proxy
+// heal them. Request-specific context overflows do not cool the provider.
+// 421 without quota keywords is not cooled: another provider/proxy
 // node can usually serve it immediately. 429 honors Retry-After (capped at 30m)
 // and defaults to 2m. 5xx errors get a short cooldown.
 func ProviderCooldownUntil(status int, retryAfterHeader, body string) time.Time {
@@ -64,6 +65,9 @@ func ProviderCooldownUntil(status int, retryAfterHeader, body string) time.Time 
 
 // ProviderCooldownUntilAt is ProviderCooldownUntil with an injected clock.
 func ProviderCooldownUntilAt(status int, retryAfterHeader, body string, now time.Time) time.Time {
+	if IsContextLengthFailure(status, body) {
+		return time.Time{}
+	}
 	switch status {
 	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden:
 		return now.Add(30 * time.Minute)

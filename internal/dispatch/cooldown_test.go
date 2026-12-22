@@ -72,6 +72,11 @@ func TestProviderCooldownUntilAt(t *testing.T) {
 		want       time.Duration
 	}{
 		{"bad request", http.StatusBadRequest, "", "", 30 * time.Minute},
+		{"context error code", http.StatusBadRequest, "", `{"error":{"message":"Too much input","code":"context_length_exceeded"}}`, 0},
+		{"context window", http.StatusBadRequest, "", "prompt exceeds the context window", 0},
+		{"context length", http.StatusBadRequest, "", "maximum context length is 8192 tokens", 0},
+		{"prompt too long", http.StatusBadRequest, "", "prompt is too long", 0},
+		{"invalid model", http.StatusBadRequest, "", "invalid model name", 30 * time.Minute},
 		{"unauthorized", http.StatusUnauthorized, "", "", 30 * time.Minute},
 		{"forbidden", http.StatusForbidden, "", "", 30 * time.Minute},
 		{"421 reroute", http.StatusMisdirectedRequest, "", "wrong edge", 0},
