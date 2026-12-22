@@ -96,10 +96,15 @@ overloading the existing provider-instance ID:
   credential/account—along with the family/model request alias and actual
   upstream model ID.
 
-Configuration adds a durable family registry/namespace mapping and a
-`DefaultProviderByModel` map. Family-registry IDs are immutable; renames update
-only labels. Existing legacy instance-prefix bindings remain a separate
-compatibility namespace map.
+Add one durable `.routenest-provider-families.json` state store as the source of
+truth for immutable family records, configured-instance membership, reserved
+family prefixes, the per-model default-family map, and migration journal/report.
+Keep existing `ProviderModelPrefixes` in `.routenest-config.json` as the legacy
+exact-instance namespace map. Provider aliases and combos remain in their
+existing configuration store. Family-registry IDs are immutable; renames update
+only family display labels. The family-state store has a versioned schema,
+atomic save, defensive snapshots, and startup reconciliation with existing
+provider records.
 
 Each family has one stable generated namespace. Known examples are `op/` for
 OpenCode Zen and `or/` for OpenRouter. Custom family prefixes are generated
