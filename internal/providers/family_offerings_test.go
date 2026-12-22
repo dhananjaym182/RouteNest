@@ -80,3 +80,41 @@ func findFamilyOffering(t *testing.T, offerings []domain.ProviderFamilyOffering,
 	t.Fatalf("family offering %q not found in %+v", familyID, offerings)
 	return domain.ProviderFamilyOffering{}
 }
+
+// A legacy family record can carry an empty name. Pickers must then show a
+// readable name (the member instance), never the raw family_<hex> ID.
+func TestFamilyOfferingNameFallsBackToInstanceNameWhenFamilyNameIsEmpty(t *testing.T) {
+	installProviderFamilyState(t)
+	provider := &CustomProvider{ID: "legacy_a", Name: "Legacy Provider A", BaseURL: "https://legacy.test/v1", Enabled: true, FamilyID: "family_legacy", ModelIDs: []string{"shared/model"}}
+	installOfferingStateTest(t, []domain.Model{{ID: "shared/model", Source: models.SourceProvider, Status: "active"}}, provider)
+	state := domain.NewProviderFamilyState()
+	// Empty Name reproduces the legacy record shape that produced the
+	// "family_2c320aa7... (family_2c320aa7...)" picker headers.
+	state.Families["family_legacy"] = domain.ProviderFamily{ID: "family_legacy", Name: "", Prefix: "lg"}
+	state.InstanceFamilies["legacy_a"] = "family_legacy"
+	familyStateMu.Lock()
+	familyFamilies = state
+	familyStateLoaded = true
+	familyStateMu.Unlock()
+
+	got, err := SnapshotFamilyOfferings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := findFamilyOffering(t, got, "family_legacy")
+	if row.FamilyName != "Legacy Provider A" {
+		t.Fatalf("family name = %q, want the member instance name %q", row.FamilyName, "Legacy Provider A")
+	}
+}
+
+func TestFamilyDisplayNameResolutionOrder(t *testing.T) {
+	if name := familyDisplayName(domain.ProviderFamily{ID: "family_x", Name: "Named"}, "Instance"); name != "Named" {
+		t.Fatalf("named family resolved to %q", name)
+	}
+	if name := familyDisplayName(domain.ProviderFamily{ID: "family_x"}, "Instance"); name != "Instance" {
+		t.Fatalf("unnamed family resolved to %q, want the instance name", name)
+	}
+	if name := familyDisplayName(domain.ProviderFamily{ID: "family_x"}, ""); name != "family_x" {
+		t.Fatalf("nameless family resolved to %q, want the ID as last resort", name)
+	}
+}

@@ -104,7 +104,7 @@ func Catalog() []map[string]any {
 			source, providerID = "zen", "opencode"
 		}
 		entry := map[string]any{
-			"id": offering.ModelID, "familyId": string(offering.FamilyID), "qualifiedId": offering.QualifiedID,
+			"id": offering.ModelID, "familyId": string(offering.FamilyID), "familyName": offering.FamilyName, "qualifiedId": offering.QualifiedID,
 			"providerId": providerID, "instanceCount": offering.InstanceCount, "eligibleInstanceCount": offering.EligibleCount,
 			"provider": instance.Name, "providerName": instance.Name, "source": source,
 			"cost": cost, "access": access, "accessSummary": offering.AccessSummary, "costSummary": offering.CostSummary,

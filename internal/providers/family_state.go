@@ -222,6 +222,36 @@ func ensureBuiltInFamilies(state *domain.ProviderFamilyState, now time.Time) err
 	return nil
 }
 
+// familyDisplayName resolves the presentation name for a family. Legacy
+// records can carry an empty name (validation only guards new records), and
+// showing a raw family_<hex> ID in pickers is unreadable. Fall back to the
+// member instance's name, then to the family ID as a last resort.
+func familyDisplayName(family domain.ProviderFamily, instanceName string) string {
+	if name := strings.TrimSpace(family.Name); name != "" {
+		return name
+	}
+	if name := strings.TrimSpace(instanceName); name != "" {
+		return name
+	}
+	return string(family.ID)
+}
+
+// providerInstanceNames maps instance IDs to their display names for family
+// presentation fallbacks. SnapshotInstances can fail (broken registry state);
+// name resolution is cosmetic, so an error yields an empty map instead of
+// failing the whole offering snapshot.
+func providerInstanceNames() map[domain.ProviderInstanceID]string {
+	instances, err := SnapshotInstances()
+	if err != nil {
+		return map[domain.ProviderInstanceID]string{}
+	}
+	names := make(map[domain.ProviderInstanceID]string, len(instances))
+	for _, instance := range instances {
+		names[instance.ID] = instance.Name
+	}
+	return names
+}
+
 func familyForProvider(state domain.ProviderFamilyState, p CustomProvider, now time.Time) (domain.ProviderFamilyID, error) {
 	instanceID := domain.ProviderInstanceID(p.ID)
 	if existing, ok := state.InstanceFamilies[instanceID]; ok {
@@ -616,6 +646,7 @@ func SnapshotFamilyOfferings() ([]domain.ProviderFamilyOffering, error) {
 	if err != nil {
 		return nil, err
 	}
+	instanceNames := providerInstanceNames()
 	byKey := map[string]*domain.ProviderFamilyOffering{}
 	for _, offering := range offerings {
 		familyID := state.InstanceFamilies[offering.ProviderID]
@@ -626,7 +657,7 @@ func SnapshotFamilyOfferings() ([]domain.ProviderFamilyOffering, error) {
 		key := string(familyID) + "\x00" + offering.ModelID
 		row := byKey[key]
 		if row == nil {
-			row = &domain.ProviderFamilyOffering{FamilyID: familyID, FamilyName: family.Name, Prefix: family.Prefix, ModelID: offering.ModelID, QualifiedID: family.Prefix + "/" + offering.ModelID, Availability: "unavailable"}
+			row = &domain.ProviderFamilyOffering{FamilyID: familyID, FamilyName: familyDisplayName(family, instanceNames[offering.ProviderID]), Prefix: family.Prefix, ModelID: offering.ModelID, QualifiedID: family.Prefix + "/" + offering.ModelID, Availability: "unavailable"}
 			byKey[key] = row
 		}
 		row.Instances = append(row.Instances, offering)

@@ -262,6 +262,7 @@ func familyOfferingsForMembership(state domain.ProviderFamilyState) ([]domain.Pr
 	if err != nil {
 		return nil, err
 	}
+	instanceNames := providerInstanceNames()
 	groups := map[string]*domain.ProviderFamilyOffering{}
 	for _, child := range offerings {
 		familyID := state.InstanceFamilies[child.ProviderID]
@@ -272,7 +273,7 @@ func familyOfferingsForMembership(state domain.ProviderFamilyState) ([]domain.Pr
 		key := string(familyID) + "\x00" + child.ModelID
 		row := groups[key]
 		if row == nil {
-			row = &domain.ProviderFamilyOffering{FamilyID: familyID, FamilyName: family.Name, Prefix: family.Prefix, ModelID: child.ModelID, QualifiedID: family.Prefix + "/" + child.ModelID, Availability: "unavailable"}
+			row = &domain.ProviderFamilyOffering{FamilyID: familyID, FamilyName: familyDisplayName(family, instanceNames[child.ProviderID]), Prefix: family.Prefix, ModelID: child.ModelID, QualifiedID: family.Prefix + "/" + child.ModelID, Availability: "unavailable"}
 			groups[key] = row
 		}
 		row.Instances = append(row.Instances, child)

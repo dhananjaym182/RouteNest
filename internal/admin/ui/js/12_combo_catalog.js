@@ -129,7 +129,9 @@ function comboOptgroupKey(model) {
 }
 
 function comboGroupLabel(model) {
-  if (model.familyId) return comboSourceName(model) + ' (' + model.familyId + ')';
+  // Family groups show the resolved name only; the raw family_<hex> ID is an
+  // implementation detail and made every group header unreadable.
+  if (model.familyId) return comboSourceName(model);
   const name = comboSourceName(model);
   if (model.source !== 'provider' || !model.providerId) return name;
   const sameName = new Set((_comboCatalog || []).filter(row => row.source === 'provider' && comboSourceName(row) === name)
