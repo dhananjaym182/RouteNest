@@ -66,6 +66,8 @@ type CustomProvider struct {
 // Existing persistence continues to use CustomProvider during migration.
 type ProviderInstance struct {
 	ID             ProviderInstanceID         `json:"id"`
+	FamilyID       ProviderFamilyID           `json:"familyId,omitempty"`
+	FamilyPrefix   string                     `json:"familyPrefix,omitempty"`
 	DefinitionID   ProviderDefinitionID       `json:"definitionId,omitempty"`
 	AdapterID      string                     `json:"adapter"`
 	Name           string                     `json:"name"`

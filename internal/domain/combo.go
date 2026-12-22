@@ -6,6 +6,9 @@ import "time"
 type ComboEntry struct {
 	Model    string `json:"model"`
 	Disabled bool   `json:"disabled,omitempty"`
+	// ProviderFamilyID pins this entry to one explicit provider family. It is
+	// additive so old source/provider instance pins remain readable unchanged.
+	ProviderFamilyID ProviderFamilyID `json:"providerFamilyId,omitempty"`
 	// Source pins an upstream: "", "cline", "zen", or "provider".
 	Source string `json:"source,omitempty"`
 	// Provider is the target custom provider when Source == "provider".
