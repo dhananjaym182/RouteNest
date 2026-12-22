@@ -106,7 +106,7 @@ func verifyWindowsPrivatePath(path string, directory bool, currentUser *windows.
 		return err
 	}
 	if info.Mode()&os.ModeSymlink != 0 || info.IsDir() != directory || (!directory && !info.Mode().IsRegular()) {
-		return fmt.Errorf("unsafe private path")
+		return fmt.Errorf("verify %s: %w", path, errPrivatePathUnsafelyTyped)
 	}
 	descriptor, err := windows.GetNamedSecurityInfo(
 		path,

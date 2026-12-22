@@ -1,10 +1,16 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 )
+
+// errPrivatePathUnsafelyTyped marks a path whose type (symlink, directory in
+// place of a file, or vice versa) fails the private-path verification. State
+// file hardening tolerates it; directory security must not.
+var errPrivatePathUnsafelyTyped = errors.New("unsafe private path")
 
 // EnsurePrivateDir creates dir and restricts it to the current user. Platform
 // implementations use owner-only mode bits or a protected Windows ACL.
@@ -20,6 +26,13 @@ func EnsurePrivateDir(dir string) error {
 
 func ensureFileMode(path string, mode os.FileMode) error {
 	if err := secureFilePermissions(path, mode); err != nil {
+		// Hardening is best-effort for state files. A file the platform refuses
+		// to rewrite (for example one whose ACL check fails on Windows) must not
+		// take the whole data directory down: the directory ACL still gates
+		// access, and panicking would turn a mode mismatch into an outage.
+		if errors.Is(err, errPrivatePathUnsafelyTyped) {
+			return nil
+		}
 		return fmt.Errorf("set mode %04o on %s: %w", mode, path, err)
 	}
 	return nil
