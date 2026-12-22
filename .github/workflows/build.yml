@@ -87,6 +87,9 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
+      # macOS runners queue for long stretches; a blocked macOS target must
+      # never hold the whole release hostage. Optional targets that never
+      # produce an artifact are dropped by assemble instead of failing.
       matrix:
         include:
           - runner: windows-latest
@@ -103,6 +106,15 @@ jobs:
             archive_suffix: tar.gz
             platform_ldflags: ''
             arch: arm64
+            optional: true
+          - runner: macos-14
+            target: darwin_x64
+            executable: routenest-desktop
+            archive_format: tar.gz
+            archive_suffix: tar.gz
+            platform_ldflags: ''
+            arch: amd64
+            optional: true
           - runner: ubuntu-22.04
             target: linux_amd64
             executable: routenest-desktop
@@ -426,9 +438,7 @@ jobs:
           PACKAGE_VERSION: ${{ needs.metadata.outputs.package_version }}
         run: |
           set -euo pipefail
-          expected=(
-            "routenest_${PACKAGE_VERSION}_darwin_arm64.spdx.json"
-            "routenest_${PACKAGE_VERSION}_darwin_arm64.tar.gz"
+          required=(
             "routenest_${PACKAGE_VERSION}_headless_linux_amd64"
             "routenest_${PACKAGE_VERSION}_headless_linux_amd64.deb"
             "routenest_${PACKAGE_VERSION}_headless_linux_amd64.rpm"
@@ -441,6 +451,18 @@ jobs:
             "routenest_${PACKAGE_VERSION}_windows_amd64.spdx.json"
             "routenest_${PACKAGE_VERSION}_windows_amd64.zip"
           )
+          # macOS builds are optional: runners queue for long stretches and a
+          # missing target must not block the release. Record what arrived.
+          optional_targets=(darwin_arm64 darwin_x64)
+          optional=()
+          for target in "${optional_targets[@]}"; do
+            if compgen -G "release-assets/routenest_${PACKAGE_VERSION}_${target}.*" > /dev/null; then
+              optional+=("routenest_${PACKAGE_VERSION}_${target}.spdx.json" "routenest_${PACKAGE_VERSION}_${target}.tar.gz")
+            else
+              echo "::warning::macOS target ${target} produced no artifact; releasing without it"
+            fi
+          done
+          expected=("${required[@]}" "${optional[@]}")
           shopt -s nullglob
           actual=(release-assets/*)
           test "${#actual[@]}" -eq "${#expected[@]}"
@@ -485,7 +507,8 @@ jobs:
           sha256sum --check SHA256SUMS
           shopt -s nullglob
           files=(*)
-          test "${#files[@]}" -eq 14
+          listed=$(wc -l < SHA256SUMS)
+          test "$(( ${#files[@]} - 1 ))" -eq "$listed"
 
       - name: Attest archives and SBOM files
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
@@ -503,11 +526,19 @@ jobs:
           subject-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_windows_amd64.zip
           sbom-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_windows_amd64.spdx.json
 
-      - name: Attest macOS SBOM
+      - name: Attest macOS SBOM (arm64)
+        if: hashFiles('release-assets/routenest_*_darwin_arm64.tar.gz') != ''
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_darwin_arm64.tar.gz
           sbom-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_darwin_arm64.spdx.json
+
+      - name: Attest macOS SBOM (x64)
+        if: hashFiles('release-assets/routenest_*_darwin_x64.tar.gz') != ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_darwin_x64.tar.gz
+          sbom-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_darwin_x64.spdx.json
 
       - name: Attest Linux SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
@@ -558,8 +589,6 @@ jobs:
           fi
           expected=(
             SHA256SUMS
-            "routenest_${PACKAGE_VERSION}_darwin_arm64.spdx.json"
-            "routenest_${PACKAGE_VERSION}_darwin_arm64.tar.gz"
             "routenest_${PACKAGE_VERSION}_headless_linux_amd64"
             "routenest_${PACKAGE_VERSION}_headless_linux_amd64.deb"
             "routenest_${PACKAGE_VERSION}_headless_linux_amd64.rpm"
@@ -572,6 +601,10 @@ jobs:
             "routenest_${PACKAGE_VERSION}_windows_amd64.spdx.json"
             "routenest_${PACKAGE_VERSION}_windows_amd64.zip"
           )
+          # macOS targets are optional: include whatever assemble shipped.
+          for mac_file in release-assets/routenest_${PACKAGE_VERSION}_darwin_*.tar.gz release-assets/routenest_${PACKAGE_VERSION}_darwin_*.spdx.json; do
+            expected+=("$(basename "$mac_file")")
+          done
           shopt -s nullglob
           actual=(release-assets/*)
           test "${#actual[@]}" -eq "${#expected[@]}"
