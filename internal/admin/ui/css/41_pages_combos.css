@@ -51,7 +51,7 @@
 .combos-table .mgmt-actions{flex-wrap:nowrap}
 
 /* ===== 组合：一键复制 ID、编辑器校验与未保存提示 ===== */
-.combo-id-copy{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:2px 6px;margin:-3px -7px;border:1px solid transparent;border-radius:6px;background:none;color:inherit;font:inherit;cursor:copy;text-align:left}
+.combo-id-copy{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:2px 6px;margin:-3px -7px;border:1px solid transparent;border-radius:6px;background:none;color:inherit;font:inherit;cursor:copy;text-align:left}
 .combos-table .combo-id-copy{font-family:var(--font-mono);font-size:12.5px}
 .combo-id-copy .combo-id-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .combos-table .combo-id-text{max-width:min(280px,28vw)}
