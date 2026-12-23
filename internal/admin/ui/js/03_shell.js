@@ -454,6 +454,29 @@ async function logoutAdmin() {
   }
 }
 
+// Validate an external link before opening or handing it to the backend.
+function externalHttpURL(raw) {
+  const value = String(raw == null ? '' : raw).trim();
+  if (!value) return '';
+  try {
+    const base = typeof location !== 'undefined' && location.href ? location.href : undefined;
+    const parsed = new URL(value, base);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.href;
+  } catch (e) { return ''; }
+}
+
+function openExternalInBrowser(url) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
 // 关于页项目链接：普通浏览器直接跟随真实 <a> 在新标签页打开；桌面 WebView 内
 // 导航会留在应用里，所以改为交给后端用系统默认浏览器打开。返回 true 时保留
 // 锚点的原生行为（新标签页），返回 false 时阻止默认导航。
@@ -464,12 +487,31 @@ function openExternalLink(event, url) {
   return false;
 }
 
-// 用系统默认浏览器打开外部链接（桌面 WebView 内导航不会跳外部浏览器，需走后端）
+// Open an external URL in the local browser. Ordinary browser sessions use a
+// real new-tab navigation and never ask the server to launch a browser process.
+// Native desktop sessions hand off to the OS browser through the backend and
+// only show success after the opener reports a successful start.
 async function openExternal(url) {
+  const target = externalHttpURL(url);
+  if (!target) {
+    toast(t('打开失败: ') + t('外部链接无效'), 'error');
+    return false;
+  }
+  if (typeof nativeDesktopAvailable !== 'function' || !nativeDesktopAvailable()) {
+    try {
+      openExternalInBrowser(target);
+      return true;
+    } catch (e) {
+      toast(t('打开失败: ') + (e && e.message ? e.message : t('外部链接无效')), 'error');
+      return false;
+    }
+  }
   try {
-    await api('POST', '/open-external', { url: url });
+    const result = await api('POST', '/open-external', { url: target });
+    if (!result || result.success !== true) throw new Error((result && result.error) || t('外部链接无效'));
     toast(t('已在系统浏览器中打开'), 'success');
-  } catch (e) { toast(t('打开失败: ') + e.message, 'error'); }
+    return true;
+  } catch (e) { toast(t('打开失败: ') + (e && e.message ? e.message : t('外部链接无效')), 'error'); return false; }
 }
 
 // ========== 主题（浅色 / 深色） ==========

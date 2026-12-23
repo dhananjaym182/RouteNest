@@ -72,6 +72,8 @@ async function loadConnectionSnapshot() {
   renderConnectionsList();
   loadConnectionProviderState();
   if (typeof renderCredentialSummary === 'function') renderCredentialSummary();
+  if (typeof loadGlobal === 'function') loadGlobal(false);
+  if (typeof renderConfigurationCredentials === 'function' && typeof loadGlobal !== 'function') renderConfigurationCredentials();
   // 导入弹窗的 Provider 下拉随连接列表刷新（流程 / 已有连接分组可能变化）
   const imp = _('connImportModal');
   if (imp && imp.style.display === 'flex') connImportBuildSelect();
@@ -323,7 +325,7 @@ function startProviderLogin(provider, btn) {
   if (title) title.textContent = t('设备码登录') + ' · ' + flowLabel(provider);
   _('connLoginCode').textContent = '';
   const link = _('connLoginUrl');
-  link.textContent = ''; link.removeAttribute('href');
+  link.textContent = ''; link.removeAttribute('href'); link.onclick = null;
   _('connLoginCode').parentElement.style.display = '';
   _('connLoginStatus').innerHTML = '<span class="loading"></span> ' + t('发起中...');
   _('connLoginModal').style.display = 'flex';
@@ -367,7 +369,17 @@ async function beginDeviceLogin(btn, provider) {
     const codeRow = _('connLoginCode') ? _('connLoginCode').parentElement : null;
     if (codeRow) codeRow.style.display = browserOnly ? 'none' : '';
     const a = _('connLoginUrl');
-    a.href = r.authUrl || '#'; a.textContent = r.authUrl || '';
+    const authURL = typeof externalHttpURL === 'function' ? externalHttpURL(r.authUrl) : (r.authUrl || '');
+    a.textContent = authURL || r.authUrl || '';
+    if (authURL) {
+      a.href = authURL;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.onclick = function(e) { return openExternalLink(e, authURL); };
+    } else {
+      a.removeAttribute('href');
+      a.onclick = null;
+    }
     _('connLoginStatus').innerHTML = '<span class="loading"></span> ' + t('等待授权...');
     if (_loginPollTimer) clearInterval(_loginPollTimer);
     _loginPollTimer = setInterval(pollDeviceLogin, 2000);
@@ -832,7 +844,8 @@ async function submitConnBatch(btn) {
 }
 
 async function testConnection(id, cell) {
-  const out = cell && cell.closest ? cell.closest('td').querySelector('.conn-row-test-out') : null;
+  const td = cell && cell.closest ? cell.closest('td') : null;
+  const out = td ? (td.querySelector('.conn-row-test-out') || td.querySelector('.config-action-result')) : null;
   const orig = cell ? cell.innerHTML : '';
   if (cell) { cell.disabled = true; cell.innerHTML = '<span class="loading"></span> ' + t('测试中...'); }
   if (out) out.innerHTML = '';

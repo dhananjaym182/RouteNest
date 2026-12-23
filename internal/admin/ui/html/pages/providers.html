@@ -1,57 +1,50 @@
-<div id="tab-providers" class="tab-panel system-page" style="display:none">
+<div id="tab-providers" class="tab-panel system-page configuration-page" style="display:none">
   <div class="page-header">
     <div>
       <div class="page-kicker">连接管理</div>
       <div class="large-title">Provider 管理</div>
-      <div class="large-subtitle">在这里连接服务、管理账号并选择可用模型。</div>
+      <div class="large-subtitle">在统一入口连接服务、管理账号与凭据，并查看可用模型。</div>
     </div>
     <div class="action-row">
-      <button type="button" class="btn btn-sm" onclick="loadGlobal(true);loadProviders()">刷新</button>
-      <button type="button" class="btn btn-primary" id="connectProviderBtn" onclick="openProviderSetup()">连接 Provider</button>
+      <button type="button" class="btn btn-sm" onclick="refreshProviderInstance('',this)">Refresh</button>
+      <button type="button" class="btn btn-primary" id="connectProviderBtn" onclick="openProviderSetup()">Connect provider</button>
     </div>
   </div>
-  <div class="subtabs page-subtabs" data-page="providers"><button type="button" class="subtab active" data-sub="inventory">已配置的服务</button><button type="button" class="subtab" data-sub="oauth">OAuth 设置</button></div>
+  <div class="subtabs page-subtabs" data-page="providers"><button type="button" class="subtab active" data-sub="inventory">Instances</button><button type="button" class="subtab" data-sub="oauth">OAuth directory</button></div>
   <div class="page-subpage" data-subpage="inventory">
   <div id="globalSummary" class="provider-overview-strip" aria-live="polite"></div>
   <div class="section system-section">
-    <div class="section-title"><span>已配置的服务</span></div>
+    <div class="section-title"><span>Configured instances</span></div>
     <div id="providerSyncBanner" class="sync-banner" aria-live="polite"></div>
     <div id="providerCooldowns" aria-live="polite"></div>
-    <details id="providerFamilyMigrationDetails" class="provider-family-migration" ontoggle="if(this.open)openProviderFamilyMigration()">
-      <summary>Provider family migration <span id="providerFamilyMigrationSummary" class="provider-family-migration-summary-inline"></span></summary>
-      <div id="providerFamilyMigrationBody" class="provider-family-migration-body"><p class="hint-sm">Review legacy defaults and combo entries before applying the provider-family migration.</p></div>
-      <div class="provider-family-migration-actions">
-        <button type="button" class="btn btn-sm" onclick="openProviderFamilyMigration()">Refresh review</button>
-        <button type="button" class="btn btn-sm btn-primary" id="providerFamilyMigrationApply" onclick="applyProviderFamilyMigration()" disabled>Apply reviewed migration</button>
-      </div>
-    </details>
     <div id="providerFamilyInventory" class="provider-family-inventory" hidden></div>
     <div class="system-toolbar">
       <div class="system-toolbar-grid">
         <div class="field system-filter-field system-search-field">
-          <label for="globalProviderSearch">搜索</label>
-          <input type="search" id="globalProviderSearch" placeholder="搜索名称、ID、适配器或地址…" oninput="setGlobalProviderSearch(this.value)">
+          <label for="globalProviderSearch">Search</label>
+          <input type="search" id="globalProviderSearch" placeholder="Name, ID, endpoint…" oninput="setGlobalProviderSearch(this.value)">
         </div>
         <div class="field system-filter-field">
           <label for="globalProviderFilter">Provider</label>
           <select id="globalProviderFilter" onchange="setGlobalFilter(this.value)"></select>
         </div>
         <div class="field system-filter-field">
-          <label for="globalProviderKindFilter">类型</label>
-          <select id="globalProviderKindFilter" onchange="setGlobalProviderKind(this.value)"><option value="">全部类型</option></select>
+          <label for="globalProviderKindFilter">Type</label>
+          <select id="globalProviderKindFilter" onchange="setGlobalProviderKind(this.value)"><option value="">All types</option></select>
         </div>
         <div class="field system-filter-field">
-          <label for="globalProviderStatusFilter">状态</label>
-          <select id="globalProviderStatusFilter" onchange="setGlobalProviderStatus(this.value)"><option value="">全部状态</option><option value="enabled">已启用</option><option value="disabled">已停用</option></select>
+          <label for="globalProviderStatusFilter">Status</label>
+          <select id="globalProviderStatusFilter" onchange="setGlobalProviderStatus(this.value)"><option value="">All statuses</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select>
         </div>
       </div>
     </div>
     <div id="globalInstances" class="section-body system-inventory" aria-live="polite"></div>
+    <details class="config-provider-extra" id="providerFamilyMigrationDetails" ontoggle="if(this.open&&!_providerFamilyMigrationPreview)openProviderFamilyMigration()"><summary>Legacy provider-family migration review <span id="providerFamilyMigrationSummary"></span></summary><div class="section-body"><div id="providerFamilyMigrationBody" class="provider-family-migration-body"></div><div class="provider-family-migration-actions"><button type="button" class="btn btn-sm" onclick="openProviderFamilyMigration()">Refresh review</button><button type="button" class="btn btn-sm btn-primary" id="providerFamilyMigrationApply" onclick="applyProviderFamilyMigration()" disabled>Apply reviewed migration</button></div></div></details>
   </div>
 
   </div>
   <div class="page-subpage" data-subpage="oauth" style="display:none">
-<div class="section"><div class="section-title"><span>OAuth 服务</span><span class="title-tools"><button type="button" class="btn btn-sm" onclick="showPageSubTab('credentials','conns')">查看已连接账号</button></span></div><div class="section-desc">选择服务并登录。已有账号统一在「账号与凭据」中查看；服务配置保持原生方式。</div><div class="section-body"><div class="oauth-native-entry"><img class="oauth-native-logo" src="/admin/assets/providers/cline.png" alt="" aria-hidden="true"><strong>Cline</strong><span>浏览器登录、刷新令牌或批量导入</span><button type="button" class="btn btn-primary" onclick="openProviderSetup('cline')">添加账号</button><button type="button" class="btn" onclick="openProviderSetup('cline-config')">连接设置</button></div><div id="connProviderGroups" data-conn-provider-groups class="conn-provider-host"></div></div></div>
+<div class="section"><div class="section-title"><span>OAuth integrations &amp; native accounts</span><span class="title-tools"><button type="button" class="btn btn-sm" onclick="showPageSubTab('credentials','conns')">View credentials</button></span></div><div class="section-desc">Connect a supported OAuth integration or manage a native Cline login. Credentials appear in the unified Accounts &amp; Credentials inventory; provider settings remain with their owning integration.</div><div class="section-body"><div class="oauth-native-entry"><img class="oauth-native-logo" src="/admin/assets/providers/cline.png" alt="" aria-hidden="true"><strong>Cline</strong><span>Native OAuth login, refresh token or batch import</span><button type="button" class="btn btn-primary" onclick="openProviderSetup('cline')">Add account</button><button type="button" class="btn" onclick="openProviderSetup('cline-config')">Configure</button></div><div id="connProviderGroups" data-conn-provider-groups class="conn-provider-host"></div></div></div>
   <div class="section" id="loginImportSection" style="display:none">
     <div class="section-title"><button class="btn btn-sm btn-icon" id="loginImportToggle" onclick="toggleLoginImport()" title="展开" aria-label="展开" aria-expanded="false" aria-controls="loginImportBody"><svg class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button><span>Cline OAuth 登录与导入</span></div>
     <div id="loginImportBody" style="display:none">

@@ -28,6 +28,7 @@ import (
 	"routenest/internal/accounts"
 	"routenest/internal/combos"
 	"routenest/internal/config"
+	"routenest/internal/domain"
 	"routenest/internal/egress"
 	"routenest/internal/i18n"
 	"routenest/internal/platform"
@@ -190,13 +191,10 @@ func RunQuickModelTest(model string, forcedProvider *CustomProvider, pinSource s
 			return result
 		}
 		var lastErr error
-		for _, provider := range providers.List() {
-			if provider.FamilyID != resolved.ProviderFamilyID || !provider.Enabled || !containsModelID(provider.ModelIDs, model) {
-				continue
-			}
+		for _, provider := range providers.ResolveForFamilyProbe(model, resolved.ProviderFamilyID) {
 			result["providerId"] = provider.ID
 			result["providerName"] = provider.Name
-			resp, callErr := providers.ProbeCall(&provider, params, false)
+			resp, callErr := providers.ProbeCall(provider, params, false)
 			if callErr == nil {
 				recordSuccess(zen.UpstreamProvider, resp)
 				return result
@@ -394,7 +392,88 @@ func readMiniTestUsage(resp *http.Response) (prompt, completion int64, valid boo
 
 // ---- EP3：单模型测试 ----------------------------------------------------
 
-// POST /admin/api/models/test  body: {model}
+// testModelConnectivity resolves an operational probe, not a routing request.
+// A provider ID identifies an exact instance; an unqualified model without a
+// target is accepted only when a single enabled instance offers it. In
+// particular, connectivity never reads or writes a bare-ID routing default.
+// Qualified references retain the strict namespace/conflict checks used by
+// RunQuickModelTest. Combo tests keep their separate routing validation path.
+func testModelConnectivity(model, providerID string) map[string]any {
+	fail := func(message string) map[string]any {
+		return map[string]any{"ok": false, "model": model, "error": message, "durationMs": int64(0)}
+	}
+	if providerID == "" {
+		state, err := providers.SnapshotProviderFamilies()
+		if err != nil {
+			return fail(err.Error())
+		}
+		prefix, _, qualified := strings.Cut(model, "/")
+		_, _, instanceQualified := config.Live().SplitProviderModel(model)
+		if instanceQualified || qualified && state.FamilyPrefixes[prefix] != "" {
+			return QuickModelTest(model, nil)
+		}
+		offerings, err := providers.SnapshotModelOfferings()
+		if err != nil {
+			return fail(err.Error())
+		}
+		targets := map[domain.ProviderInstanceID]bool{}
+		for _, offering := range offerings {
+			if offering.ModelID == model && offering.ProviderEnabled {
+				targets[offering.ProviderID] = true
+			}
+		}
+		if len(targets) != 1 {
+			return fail("select a provider instance to test this model independently of routing defaults")
+		}
+		for id := range targets {
+			providerID = string(id)
+		}
+	}
+	// Resolve explicit qualification against the selected target before probing.
+	// A test must never send an explicitly qualified sibling's model through a
+	// different provider instance. Family and instance-qualified names are both
+	// supported as strict selectors, not as routing-default resolution.
+	probeModel := model
+	if providerID != "" {
+		if familyState, stateErr := providers.SnapshotProviderFamilies(); stateErr != nil {
+			return fail(stateErr.Error())
+		} else if prefix, tail, qualified := strings.Cut(model, "/"); qualified && familyState.FamilyPrefixes[prefix] != "" {
+			familyID := familyState.FamilyPrefixes[prefix]
+			instanceFamily := familyState.InstanceFamilies[domain.ProviderInstanceID(providerID)]
+			if instanceFamily != familyID {
+				return fail("model reference conflicts with the selected provider instance")
+			}
+			if strings.TrimSpace(tail) == "" {
+				return fail("model ID is required")
+			}
+			probeModel = tail
+		}
+		if upstream, target, qualified := config.Live().SplitProviderModel(model); qualified {
+			if target != providerID || strings.TrimSpace(upstream) == "" {
+				return fail("model reference conflicts with the selected provider instance")
+			}
+			probeModel = upstream
+		}
+	}
+	var result map[string]any
+	switch providerID {
+	case "cline":
+		result = RunQuickModelTest(probeModel, nil, "cline", QuickTestPoolTimeout)
+	case "opencode":
+		result = RunQuickModelTest(probeModel, nil, "zen", 0)
+	default:
+		// Connectivity accepts canonical IDs only, never mutable display names.
+		provider := providers.Find(providerID)
+		if provider == nil || provider.ID != providerID || !provider.Enabled {
+			return fail("selected provider instance is unavailable or disabled")
+		}
+		result = RunQuickModelTest(probeModel, provider, "provider", 0)
+	}
+	result["providerId"] = providerID
+	return result
+}
+
+// POST /admin/api/models/test  body: {model, providerId?}
 // data: QuickModelTest 结果（ok / upstream / model / durationMs / error? /
 // inputTokens? / outputTokens?）。上游失败仍是 200 + ok:false。
 func HandleAdminModelTest(w http.ResponseWriter, r *http.Request) {
@@ -403,7 +482,8 @@ func HandleAdminModelTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Model string `json:"model"`
+		Model      string `json:"model"`
+		ProviderID string `json:"providerId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAPI(w, http.StatusBadRequest, apiResponse{Error: i18n.TAPI(r, "invalid_json")})
@@ -414,7 +494,7 @@ func HandleAdminModelTest(w http.ResponseWriter, r *http.Request) {
 		writeAPI(w, http.StatusBadRequest, apiResponse{Error: i18n.TAPI(r, "model_id_required")})
 		return
 	}
-	writeAPI(w, http.StatusOK, apiResponse{Success: true, Data: QuickModelTest(model, nil)})
+	writeAPI(w, http.StatusOK, apiResponse{Success: true, Data: testModelConnectivity(model, strings.TrimSpace(req.ProviderID))})
 }
 
 // ---- EP4：组合测试 ------------------------------------------------------

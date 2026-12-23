@@ -43,6 +43,8 @@ var adminUIJSAssets = []string{
 	"ui/js/21_routing_preview.js",
 	"ui/js/22_gateway_diagnostics.js",
 	"ui/js/23_provider_families.js",
+	"ui/js/24_configuration.js",
+	"ui/js/25_settings_updates.js",
 	// 16_init runs applyLang/applyTab, so it must stay last.
 	"ui/js/16_init.js",
 }
@@ -72,6 +74,8 @@ var adminUIBodyParts = []string{
 	"ui/html/dialogs/provider_setup.html",
 	"ui/html/pages/quickstart.html",
 	"ui/html/pages/quota.html",
+	"ui/html/pages/settings.html",
+	"ui/html/pages/updates.html",
 	"ui/html/pages/about.html",
 	"ui/html/dialogs/toast.html",
 	"ui/html/pages/login.html",
@@ -110,4 +114,8 @@ var adminUICSSLayers = []string{
 	// Final optimization layer: shared radius/elevation/contrast tokens plus the
 	// page-header, toolbar, table, notification and mobile top-bar corrections.
 	"ui/css/100_ui_optimization.css",
+	"ui/css/101_configuration.css",
+	// Console polish layer: compact responsive chrome, card-first inventory
+	// projections and mobile touch/overflow corrections.
+	"ui/css/102_console_polish.css",
 }

@@ -321,13 +321,20 @@ function renderPresetPickerList() {
     return;
   }
   const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
+  const featured = list.filter(p => p.featured === true);
+  const rest = list.filter(p => p.featured !== true);
+  const featuredHTML = featured.length
+    ? '<div class="preset-group-title">' + t('推荐服务') + '</div>' + featured.map(presetRowHTML).join('')
+    : '';
   if (_presetFilter === 'login') {
-    _('presetPickerList').innerHTML = '<div class="preset-group-title">' + t('需登录') + '</div>' +
-      list.slice().sort(byName).map(presetRowHTML).join('');
+    _('presetPickerList').innerHTML = featuredHTML + (rest.length
+      ? '<div class="preset-group-title">' + t('需登录') + '</div>' +
+        rest.slice().sort(byName).map(presetRowHTML).join('')
+      : '');
     return;
   }
-  _('presetPickerList').innerHTML = _presetKinds.map(g => {
-    const items = list.filter(p => (p.kind || 'other') === g.kind).sort(byName);
+  _('presetPickerList').innerHTML = featuredHTML + _presetKinds.map(g => {
+    const items = rest.filter(p => (p.kind || 'other') === g.kind).sort(byName);
     if (!items.length) return '';
     return '<div class="preset-group-title">' + t(g.label) +
       (g.desc ? '<span class="preset-group-desc">· ' + t(g.desc) + '</span>' : '') + '</div>' +

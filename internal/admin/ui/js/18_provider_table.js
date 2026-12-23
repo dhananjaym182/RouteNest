@@ -14,7 +14,13 @@ function globalProviderRow(instance, data) {
   const initial = Array.from(name || '?')[0] || '?';
   const credentials = (data.credentials || []).filter(c => (c.providerIds || []).some(pid => String(pid) === id));
   const offerings = (data.offerings || []).filter(o => String(o.providerId || '') === id);
-  const authMethods = [...new Set(credentials.map(c => c.authFlow || t(_globalCredentialKinds[c.kind] || c.kind)).filter(Boolean))];
+  const owners = credentials.filter(c => (c.providerIds || []).some(pid => String(pid) === id));
+  const directAuth = { api_key: 'API key', oauth: 'OAuth connection', public: 'Public endpoint' };
+  const authMethods = [...new Set(owners.map(c => {
+    const kind = _globalCredentialKinds[c.kind] || c.kind;
+    const flow = c.authFlow ? (typeof flowLabel === 'function' ? flowLabel(c.authFlow) : c.authFlow) : '';
+    return flow ? flow + ' · ' + (kind || '') : String(kind || '').trim();
+  }).filter(Boolean).concat(owners.length ? [] : (instance.authType ? [t(directAuth[instance.authType] || instance.authType)] : [])))];
   const managed = globalProviderCache()[id] || null;
   const priority = Number(instance.priority);
   return {
@@ -26,6 +32,11 @@ function globalProviderRow(instance, data) {
     kindLabel: instance.runtimeBuiltin ? '内置' : '自定义',
     isCustom: instance.deletable === true,
     enabled: !!instance.enabled,
+    authType: instance.authType || '',
+    description: instance.description || '',
+    familyID: instance.familyId || '',
+    familyPrefix: instance.familyPrefix || '',
+    health: (data.state || []).filter(observation => String((observation.scope || {}).providerId || '') === id && observation.kind !== 'recovered' && observation.kind !== 'quota_reset'),
     free: !!instance.freeTier,
     managed: managed,
     connections: managed ? ((managed.connectionIds || []).length || (managed.connectionId ? 1 : 0)) : 0,
@@ -92,8 +103,13 @@ function globalProviderNameHTML(row) {
 
 function globalProviderStatusHTML(row) {
   const badge = globalBadge(row.enabled ? '已启用' : '已停用', row.enabled ? 'positive' : 'negative');
-  if (!row.managed || !row.enabled) return badge;
-  return badge + '<div class="prov-health">' + provMiniHealthHTML(row.managed) + '</div>';
+  const base = typeof provMiniHealthHTML === 'function' ? provMiniHealthHTML(row.managed || row) : '';
+  const sampleHealth = row.managed && row.enabled ? '<div class="prov-health">' + base + '</div>' : '';
+  const issues = row.enabled ? row.health.slice(0, 2).map(item => '<small class="mgmt-id">' + esc(t(_globalObservations[item.kind] || item.kind)) + '</small>').join('') : '';
+  // Keep the status cell focused on state and health: credentials and model
+  // counts already have their own columns in the table, and duplicating them
+  // here squeezed metadata into ellipses.
+  return badge + sampleHealth + issues;
 }
 
 function globalProviderTypeHTML(row) {
@@ -105,7 +121,7 @@ function globalProviderModelsToggleHTML(row) {
   const open = !!_globalExpandedProviders[row.id];
   return '<button type="button" class="prov-models-toggle' + (open ? ' open' : '') + '" data-prov-toggle="' + escAttr(row.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '"' +
     ' title="' + escAttr(t(open ? '收起' : '展开全部')) + '" onclick="toggleGlobalProviderModels(' + globalJS(row.id) + ')">' +
-    '<span class="prov-models-chevron" aria-hidden="true">▸</span>' + formatNumber(row.offeringsCount) + '</button>';
+    '<span class="prov-models-chevron" aria-hidden="true"></span>' + formatNumber(row.offeringsCount) + '</button>';
 }
 
 function globalProviderCheckHTML(row) {
@@ -115,17 +131,16 @@ function globalProviderCheckHTML(row) {
 function globalProviderActionsHTML(row) {
   const id = globalJS(row.id);
   const details = '<button type="button" class="btn btn-sm btn-primary" onclick="openGlobalProviderDetail(' + id + ')">' + esc(t('详情')) + '</button>';
-  if (!row.isCustom) {
-    return details + '<button type="button" class="btn btn-sm" onclick="setupProviderInstance(' + id + ')">' + esc(t('连接设置')) + '</button>';
-  }
-  const icon = (handler, label, glyph, extra) => '<button type="button" class="btn btn-sm btn-icon' + (extra ? ' ' + extra : '') + '" onclick="' + handler + '" title="' + escAttr(t(label)) +
+  const icon = (handler, label, glyph, extra, action) => '<button type="button" class="btn btn-sm btn-icon' + (extra ? ' ' + extra : '') + '"' +
+    (action ? ' data-provider-action="' + escAttr(action) + '"' : '') + ' onclick="' + handler + '" title="' + escAttr(t(label)) +
     '" aria-label="' + escAttr(t(label)) + '">' + uiIcon(glyph) + '</button>';
-  return details +
-    icon('editProvider(' + id + ')', '编辑', 'edit') +
-    icon('testProviderById(' + id + ',this)', '测试', 'bolt') +
-    icon('recheckProvider(' + id + ',this)', '重新检测', 'reset') +
-    icon('toggleProvider(' + id + ',' + (!row.enabled) + ',this)', row.enabled ? '停用' : '启用', row.enabled ? 'pause' : 'play') +
-    icon('deleteProvider(' + id + ')', '删除', 'close', 'btn-danger');
+  const defaultTest = row.offerings[0] ? ', ' + escAttr(JSON.stringify(row.offerings[0].modelId)) + ', this' : ', null, this';
+  const testing = row.isCustom
+    ? '<button type="button" class="btn btn-sm" data-provider-action="test" onclick="testProviderById(' + id + ',this)" title="' + escAttr(t('测试')) + '">' + esc(t('测试')) + '</button>'
+    : row.enabled ? '<button type="button" class="btn btn-sm" data-provider-action="test" onclick="testProviderInstance(' + id + defaultTest + ')" title="' + escAttr(t('Test an enabled model offered by this provider')) + '">' + esc(t('Test')) + '</button>' : '';
+  const refresh = '<button type="button" class="btn btn-sm" data-provider-action="refresh" onclick="refreshProviderInstance(' + id + ',this)" title="' + escAttr(t('刷新状态')) + '">' + esc(t('Refresh')) + '</button>';
+  return details + testing +
+    (row.isCustom ? '<button type="button" class="btn btn-sm" data-provider-action="edit" onclick="editProvider(' + id + ')" title="' + escAttr(t('编辑')) + '">' + esc(t('编辑')) + '</button>' + refresh + icon('toggleProvider(' + id + ',' + (!row.enabled) + ',this)', row.enabled ? '停用' : '启用', row.enabled ? 'pause' : 'play', '', 'toggle') + icon('deleteProvider(' + id + ')', '删除', 'close', 'btn-danger', 'delete') : refresh + '<button type="button" class="btn btn-sm" data-provider-action="edit" onclick="setupProviderInstance(' + id + ')">' + esc(t('配置连接')) + '</button>');
 }
 
 // Inline test / re-check outcomes (written by testProviderById and recheckProvider, kept across re-renders).
@@ -150,8 +165,15 @@ function globalProviderExpandHTML(row) {
     '<div class="prov-expand-meta">' +
       '<span><b>Base URL</b> <code class="mgmt-mono">' + esc(row.baseURL || '—') + '</code></span>' +
       '<span><b>ID</b> <code class="mgmt-mono">' + esc(row.id) + '</code></span>' +
+      ((() => {
+        const family = row.familyID && typeof _providerFamilyData !== 'undefined' && _providerFamilyData
+          ? (_providerFamilyData.families || []).find(item => item.id === row.familyID) : null;
+        const label = family && family.name ? family.name : row.familyID;
+        return row.familyID ? '<span><b>' + esc(t('Family')) + '</b> <code class="mgmt-mono">' + esc((row.familyPrefix ? row.familyPrefix + '/ · ' : '') + label) + '</code></span>' : '';
+      })()) +
       (row.priority == null ? '' : '<span><b>' + esc(t('优先级')) + '</b> ' + esc(String(row.priority)) + '</span>') +
     '</div>' +
+    '<div class="detail-actions config-provider-links"><button type="button" class="btn btn-sm" onclick="openGlobalProviderView(\'credentials\',' + escAttr(JSON.stringify(row.id)) + ')">' + esc(t('查看凭据')) + '</button><button type="button" class="btn btn-sm" onclick="openGlobalProviderView(\'models\',' + escAttr(JSON.stringify(row.id)) + ')">' + esc(t('View model offerings')) + '</button></div>' +
     '<div class="prov-expand-models" aria-label="' + escAttr(t('模型')) + '">' + (chips || '<span class="hint-sm">' + esc(t('暂无模型')) + '</span>') + '</div></div>';
 }
 
@@ -221,6 +243,12 @@ function renderGlobalInstances(data) {
 }
 
 function renderProviderInventoryFamilySummary(data) {
+  const host = _('providerFamilyInventory');
+  // Families remain routing metadata in expanded instance details and the
+  // migration review. The inventory is one instance table, not a second group tree.
+  if (host) { host.hidden = true; host.innerHTML = ''; }
+}
+function renderProviderInventoryFamilySummaryLegacy(data) {
   const host = _('providerFamilyInventory');
   if (!host) return;
   if (typeof _providerFamilyData === 'undefined' || !_providerFamilyData) {

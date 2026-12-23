@@ -143,12 +143,12 @@ function renderProviderSetupChoices() {
   }
   setProviderSetupSearchMode('ready');
   const choices = [
-    { kind: 'cline', name: 'Cline', logo: '/admin/assets/providers/cline.png', note: '浏览器登录、刷新令牌或批量导入' },
-    { kind: 'opencode', name: 'OpenCode Zen', logo: '/admin/assets/providers/opencode.png', note: '公共模型或 API Key 连接' },
-    { kind: 'api', name: '自定义 API 或本地服务', note: '填写服务地址和 API Key' },
-    ..._presetList.map(p => ({ kind: 'preset', key: p.key, name: p.name, logo: p.logo || '', preset: p,
-      note: p.loginFlow ? (_connFlows.includes(p.authFlow) ? '浏览器登录或导入 Token' : '导入 Token')
-        : (p.kind === 'local' ? '本地服务' : p.kind === 'free' ? '无需 API Key' : 'API Key 连接') })),
+    { kind: 'cline', name: 'Cline', logo: '/admin/assets/providers/cline.png', note: 'Native OAuth login, refresh token or batch import' },
+    { kind: 'opencode', name: 'OpenCode Zen', logo: '/admin/assets/providers/opencode.png', note: 'Built-in provider; configure endpoint and policy' },
+    { kind: 'api', name: 'Custom API endpoint', logo: '', note: 'Custom OpenAI-compatible or other supported endpoint' },
+    ..._presetList.map(p => ({ kind: 'preset', key: p.key, name: p.name, logo: p.logo || '', preset: p, featured: p.featured === true,
+      note: p.loginFlow ? (_connFlows.includes(p.authFlow) ? 'OAuth login or import token' : 'Import token')
+        : (p.kind === 'local' ? 'Local service' : p.kind === 'free' ? 'No API key required' : 'API key connection') })),
   ];
   // A supported flow without a preset remains an account-import workflow; do
   // not invent the endpoint/model configuration needed to route that service.
@@ -175,15 +175,27 @@ function renderProviderSetupChoices() {
       : '<span class="connect-provider-icon" aria-hidden="true">' + monogram + '</span>';
     return '<button type="button" class="connect-provider-choice" data-setup-kind="' + escAttr(c.kind) + '" data-setup-key="' + escAttr(c.key || '') + '"' +
       ' data-setup-category="' + escAttr(providerSetupCategoryOf(c)) + '"' +
+      (c.featured ? ' data-setup-featured="true"' : '') +
       ' onclick="chooseProviderSetup(' + globalJS(c.kind) + ',' + globalJS(c.key || '') + ')">' +
       icon + '<span><strong>' + esc(t(c.name)) +
       '</strong><small>' + esc(note) + '</small></span><span aria-hidden="true">→</span></button>';
   };
+  const featured = shown.filter(c => c.featured);
+  const rest = shown.filter(c => !c.featured);
   // A single flat list when the operator narrowed to one category; otherwise
-  // group under a heading so 100+ services stay scannable.
-  if (_providerSetupCategory !== 'all') { box.innerHTML = '<div class="connect-provider-grid">' + shown.map(card).join('') + '</div>'; return; }
-  box.innerHTML = SETUP_CATEGORIES.map(cat => {
-    const group = matched.filter(c => providerSetupCategoryOf(c) === cat.id);
+  // group under a heading so 100+ services stay scannable. Featured presets
+  // (for example a sponsor) stay pinned above the normal category groups.
+  if (_providerSetupCategory !== 'all') {
+    box.innerHTML = '<div class="connect-provider-grid">' + featured.concat(rest).map(card).join('') + '</div>';
+    return;
+  }
+  const featuredHTML = featured.length
+    ? '<section class="connect-provider-group connect-provider-featured" aria-label="' + escAttr(t('推荐服务')) + '">' +
+      '<h3 class="connect-provider-group-title">' + esc(t('推荐服务')) + '</h3>' +
+      '<div class="connect-provider-grid">' + featured.map(card).join('') + '</div></section>'
+    : '';
+  const groupsHTML = SETUP_CATEGORIES.map(cat => {
+    const group = rest.filter(c => providerSetupCategoryOf(c) === cat.id);
     if (!group.length) return '';
     const expanded = !!_providerSetupExpanded[cat.id];
     const visible = expanded ? group : group.slice(0, SETUP_GROUP_CAP);
@@ -196,7 +208,8 @@ function renderProviderSetupChoices() {
       '<h3 class="connect-provider-group-title" id="setupGroup-' + cat.id + '">' + esc(t(cat.label)) +
       '<span class="connect-provider-group-note">' + esc(t(cat.note)) + '</span></h3>' +
       '<div class="connect-provider-grid">' + visible.map(card).join('') + '</div>' + more + '</section>';
-  }).join('') || globalEmpty('没有匹配的服务');
+  }).join('');
+  box.innerHTML = featuredHTML + (groupsHTML || (featured.length ? '' : globalEmpty('没有匹配的服务')));
 }
 
 async function openProviderSetup(kind, key, preserveRoute) {

@@ -1,0 +1,55 @@
+<div id="tab-updates" class="tab-panel system-page updates-page" style="display:none">
+  <div class="page-header">
+    <div>
+      <div class="page-kicker">系统</div>
+      <div class="large-title">应用更新</div>
+      <div class="large-subtitle">检查稳定版发布、查看当前与最新版本信息，并打开官方发布页面。</div>
+    </div>
+    <div class="action-row">
+      <button type="button" class="btn btn-primary" id="updatesCheckBtn" onclick="checkForUpdate(true,this)">检查更新</button>
+    </div>
+  </div>
+
+  <div class="updates-grid">
+    <div class="section">
+      <div class="section-title"><span>版本状态</span><span class="title-tools"><span id="updatesStatusBadge" class="system-badge neutral">未检查</span></span></div>
+      <div class="section-desc">更新检查只查询稳定版发布，服务端缓存结果 6 小时；点击「检查更新」会立即刷新。</div>
+      <div class="section-body">
+        <dl class="updates-facts">
+          <div><dt>当前版本</dt><dd><code id="updatesCurrentVersion">—</code></dd></div>
+          <div><dt>最新稳定版</dt><dd><code id="updatesLatestVersion">—</code></dd></div>
+          <div><dt>发布时间</dt><dd id="updatesPublishedAt">—</dd></div>
+          <div><dt>上次检查</dt><dd id="updatesCheckedAt">—</dd></div>
+        </dl>
+        <div id="updatesResult" class="updates-result" role="status" aria-live="polite">尚未检查更新。</div>
+        <div class="action-row mt-12">
+          <a id="updatesLatestReleaseLink" class="btn btn-sm" href="https://github.com/dhananjaym182/RouteNest/releases" target="_blank" rel="noopener noreferrer" onclick="return openExternalLink(event, 'https://github.com/dhananjaym182/RouteNest/releases')">官方发布页面</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title"><span>发布信息</span></div>
+      <div class="section-body">
+        <div id="updatesReleaseSummary" class="updates-release-summary">尚未获取发布信息。</div>
+        <details id="updatesReleaseNotesDetails" class="updates-release-notes" hidden>
+          <summary>发布说明</summary>
+          <div id="updatesReleaseNotes"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><span>更新方式</span></div>
+    <div class="section-desc">RouteNest 不会在后台自动替换可执行文件。请先从官方发布页面下载与当前运行方式匹配的版本，再按部署方式替换并重启。</div>
+    <div class="section-body">
+      <div class="about-para">
+        <div>• 桌面版：关闭应用后替换同平台的可执行文件，继续使用原数据目录。</div>
+        <div>• 无头 / 服务端：下载对应架构的二进制或安装包（.deb / .rpm），备份数据目录后升级并重启服务。</div>
+        <div>• 升级前请备份完整数据目录（包含凭据与配置）；不要使用初始化参数重置已有安装。</div>
+        <div>• 预发布版本和草稿不会出现在稳定版检查结果中，如需使用请从发布页面明确选择。</div>
+      </div>
+    </div>
+  </div>
+</div>

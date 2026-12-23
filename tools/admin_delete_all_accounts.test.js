@@ -27,22 +27,15 @@ function harness(confirmResult = true) {
   return { context, calls, toasts, button };
 }
 
-test('deleteAllAccounts cancels without a request', async () => {
-  const { context, calls, button } = harness(false);
-  await context.deleteAllAccounts(button);
-  assert.equal(calls.filter(call => call[0] === 'api').length, 0);
-  assert.equal(button.disabled, false);
-  assert.equal(button.innerHTML, 'Delete all accounts');
-});
-
-test('deleteAllAccounts sends one request and restores feedback state', async () => {
+test('deleteAllAccounts refuses native credential deletion without a request or host UI action', async () => {
   const { context, calls, toasts, button } = harness(true);
   await Promise.all([context.deleteAllAccounts(button), context.deleteAllAccounts(button)]);
-  const apiCalls = calls.filter(call => call[0] === 'api');
-  assert.equal(apiCalls.length, 1);
-  assert.deepEqual(apiCalls[0].slice(0, 3), ['api', 'POST', '/accounts/delete-all']);
-  assert.equal(JSON.stringify(apiCalls[0][3]), '{}');
+  assert.equal(calls.filter(call => call[0] === 'api').length, 0);
+  assert.equal(calls.filter(call => call[0] === 'confirm').length, 0);
   assert.equal(button.disabled, false);
   assert.equal(button.innerHTML, 'Delete all accounts');
-  assert.deepEqual(toasts, [['全部 Cline 账号已删除；客户端 API 密钥和独立配置已保留', 'success']]);
+  assert.equal(toasts.length, 2);
+  assert.equal(toasts[0][1], 'info');
+  const security = fs.readFileSync(new URL('../internal/admin/ui/html/pages/security.html', `file://${__dirname}/`), 'utf8');
+  assert.doesNotMatch(security, /onclick="deleteAllAccounts\(/);
 });

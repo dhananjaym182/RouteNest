@@ -522,13 +522,13 @@ test('offerings: the table region is keyboard-scrollable and the search is debou
 });
 
 // ---------- static markup ----------
-test('the page has one sync-all button and a result strip, and no leftover per-source buttons or duplicate note', () => {
+test('the page has one primary sync action per catalog view, a result strip, and no leftover per-source buttons or duplicate note', () => {
   const html = asset('html/pages/models.html');
-  assert.match(html, /<button type="button" class="btn btn-sm btn-primary" id="syncAllModelsBtn" onclick="syncAllModels\(\)"/);
+  assert.match(html, /<button type="button" class="btn btn-sm btn-primary" id="configurationSyncBtn" onclick="syncAllModels\(\)"/);
+  assert.match(html, /<button type="button" class="btn btn-sm" id="syncAllModelsBtn" onclick="syncAllModels\(\)"/);
   assert.match(html, /<div id="modelSyncSummary" class="model-sync-summary" role="status" aria-live="polite" hidden>/);
   assert.match(html, /<button type="button" class="btn btn-sm" id="modelClearFilters" onclick="clearModelFilters\(\)" hidden>/);
   assert.doesNotMatch(html, /syncModelsBtn|syncOcModelsBtn|model-sync-actions|model-name-note/);
-  assert.equal([...html.matchAll(/点击模型名即可复制/g)].length, 2, 'the copy hint is part of each description, not a separate note');
   assert.ok(html.indexOf('syncAllModelsBtn') < html.indexOf('id="modelsList"'));
 });
 

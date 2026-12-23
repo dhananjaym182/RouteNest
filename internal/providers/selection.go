@@ -30,21 +30,29 @@ func ResolveForModelProbe(model string) []*CustomProvider {
 // ResolveForFamily retains normal provider eligibility and ordering while
 // restricting the result to one immutable family.
 func ResolveForFamily(model string, familyID domain.ProviderFamilyID) []*CustomProvider {
-	all := resolveForModel(model, false)
-	out := make([]*CustomProvider, 0, len(all))
-	for _, provider := range all {
-		if provider.FamilyID == familyID {
-			out = append(out, provider)
-		}
-	}
-	return out
+	return resolveForFamily(model, familyID, false)
 }
 
 func ResolveForFamilyProbe(model string, familyID domain.ProviderFamilyID) []*CustomProvider {
-	all := resolveForModel(model, true)
+	return resolveForFamily(model, familyID, true)
+}
+
+func resolveForFamily(model string, familyID domain.ProviderFamilyID, probe bool) []*CustomProvider {
+	state, err := SnapshotProviderFamilies()
+	if err != nil {
+		return nil
+	}
+	family, exists := state.Families[familyID]
+	if !exists || family.Tombstoned {
+		return nil
+	}
+	all := resolveForModel(model, probe)
 	out := make([]*CustomProvider, 0, len(all))
 	for _, provider := range all {
-		if provider.FamilyID == familyID {
+		// Match the same canonical membership used by SnapshotInstances. Legacy
+		// compatibility records may not yet carry the additive familyId field.
+		if state.InstanceFamilies[domain.ProviderInstanceID(provider.ID)] == familyID {
+			provider.FamilyID = familyID
 			out = append(out, provider)
 		}
 	}

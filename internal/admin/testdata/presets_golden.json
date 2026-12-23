@@ -3,6 +3,20 @@
   "data": {
     "presets": [
       {
+        "key": "malibu",
+        "name": "Malibu",
+        "baseURL": "https://api.malibu.tech/v1",
+        "modelsFetcher": {
+          "url": "https://api.malibu.tech/v1/models",
+          "type": "openai"
+        },
+        "notes": "Uncensored and private AI router with OpenAI- and Anthropic-compatible APIs; 1M free tokens/day on eligible accounts. Key: malibu.tech",
+        "freeTier": true,
+        "kind": "freeTier",
+        "featured": true,
+        "logo": "/admin/assets/providers/malibu.png"
+      },
+      {
         "key": "agentrouter",
         "name": "AgentRouter",
         "baseURL": "https://agentrouter.org/v1",

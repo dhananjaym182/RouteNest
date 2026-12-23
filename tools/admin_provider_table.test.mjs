@@ -144,14 +144,15 @@ test('a provider with no models shows a plain 0 and cannot be expanded', () => {
   assert.doesNotMatch(alpha, /prov-expand-row/);
 });
 
-test('quick actions: custom providers get edit, test, re-check, toggle and delete; built-ins get connection settings only', () => {
+test('quick actions: custom providers get edit, test, refresh, toggle and delete; built-ins retain test, configure and refresh', () => {
   const ui = createUI();
   const html = load(ui, { managed: [custom] });
   const alpha = group(html, 'prov_a');
   assert.match(alpha, /openGlobalProviderDetail\(&quot;prov_a&quot;\)/);
   assert.match(alpha, /editProvider\(&quot;prov_a&quot;\)/);
   assert.match(alpha, /testProviderById\(&quot;prov_a&quot;,this\)/);
-  assert.match(alpha, /recheckProvider\(&quot;prov_a&quot;,this\)/);
+  assert.match(alpha, /refreshProviderInstance\(&quot;prov_a&quot;,this\)/);
+  assert.match(alpha, /data-provider-action="test"[^>]*>测试</);
   assert.match(alpha, /toggleProvider\(&quot;prov_a&quot;,false,this\)/, 'an enabled provider offers disable');
   assert.match(alpha, /deleteProvider\(&quot;prov_a&quot;\)/);
   assert.match(alpha, /aria-label="停用"/);

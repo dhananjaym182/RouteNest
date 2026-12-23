@@ -18,6 +18,10 @@ var versionCheckURL = "https://api.github.com/repos/dhananjaym182/RouteNest/rele
 
 const versionCheckTTL = 6 * time.Hour
 
+// maxReleaseNotesRunes keeps the cached release summary bounded while
+// retaining enough context for operators reviewing an update.
+const maxReleaseNotesRunes = 8000
+
 // HTTPClient 是更新检查使用的出站客户端。main 侧在 http.go 的 init 中注入共享的
 // 代理感知 httpClient（与其它出站请求一致，走 cline 出口代理池）；未注入时回退到 http.DefaultClient。
 var HTTPClient *http.Client
@@ -30,22 +34,35 @@ func outbound() *http.Client {
 }
 
 type versionCheckCache struct {
-	mu        sync.Mutex
-	latest    string
-	htmlURL   string
-	published string
-	err       string
-	checkedAt time.Time
+	mu           sync.Mutex
+	latest       string
+	releaseName  string
+	releaseNotes string
+	htmlURL      string
+	published    string
+	err          string
+	checkedAt    time.Time
 }
 
 var versionState = &versionCheckCache{}
 
 type githubReleaseJSON struct {
 	TagName     string `json:"tag_name"`
+	Name        string `json:"name"`
+	Body        string `json:"body"`
 	HTMLURL     string `json:"html_url"`
 	PublishedAt string `json:"published_at"`
 	Draft       bool   `json:"draft"`
 	Prerelease  bool   `json:"prerelease"`
+}
+
+func boundedReleaseNotes(body string) string {
+	body = strings.TrimSpace(body)
+	runes := []rune(body)
+	if len(runes) <= maxReleaseNotesRunes {
+		return body
+	}
+	return strings.TrimSpace(string(runes[:maxReleaseNotesRunes])) + "…"
 }
 
 // refresh 拉取最新版本信息并更新缓存；force=false 且缓存新鲜时直接返回。
@@ -91,6 +108,8 @@ func (v *versionCheckCache) refresh(force bool) {
 	}
 	v.err = ""
 	v.latest = latest
+	v.releaseName = strings.TrimSpace(rel.Name)
+	v.releaseNotes = boundedReleaseNotes(rel.Body)
 	v.htmlURL = rel.HTMLURL
 	v.published = rel.PublishedAt
 }
@@ -221,6 +240,8 @@ func versionNewer(current, latest string) bool {
 type VersionStatus struct {
 	Current         string
 	Latest          string
+	ReleaseName     string
+	ReleaseNotes    string
 	ReleaseURL      string
 	PublishedAt     string
 	CheckedAtMillis int64
@@ -237,6 +258,8 @@ func CurrentVersionStatus(force bool) VersionStatus {
 	return VersionStatus{
 		Current:         AppVersion,
 		Latest:          versionState.latest,
+		ReleaseName:     versionState.releaseName,
+		ReleaseNotes:    versionState.releaseNotes,
 		ReleaseURL:      versionState.htmlURL,
 		PublishedAt:     versionState.published,
 		CheckedAtMillis: versionState.checkedAt.UnixMilli(),

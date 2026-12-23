@@ -24,6 +24,7 @@ var requiredAdminIDs = []string{
 	"tab-routing", "tab-combos", "tab-upstreams", "tab-providers",
 	"tab-quickstart", "tab-quota", "tab-about", "tab-global",
 	"tab-credentials", "tab-models", "tab-network", "tab-health",
+	"tab-settings", "tab-updates",
 	"globalProviderFilter", "globalInstances", "globalCredentials",
 	"globalOfferings", "globalState", "globalEgress",
 	"globalCredentialProviderFilter", "globalModelProviderFilter",
@@ -72,7 +73,7 @@ func TestAdminUIEmbedsProviderLogos(t *testing.T) {
 	if len(entries) < 100 {
 		t.Fatalf("embedded provider logo count = %d, want complete provider catalogue", len(entries))
 	}
-	for _, name := range []string{"openai.png", "github.png", "cline.png", "reka.jpg", "ai21.png", "deepinfra.png", "vllm-local.png", "electronhub.png", "friendliai.png"} {
+	for _, name := range []string{"openai.png", "github.png", "cline.png", "reka.jpg", "ai21.png", "deepinfra.png", "vllm-local.png", "electronhub.png", "friendliai.png", "malibu.png"} {
 		data, err := adminUIFS.ReadFile("ui/assets/providers/" + name)
 		if err != nil || len(data) == 0 {
 			t.Fatalf("provider logo %s is not embedded: %v", name, err)
@@ -270,6 +271,14 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 				`class="nav-label">用量与配额</span>`,
 				`data-tab="health"`,
 				`class="nav-label">Provider 健康</span>`,
+				`data-tab="security"`,
+				`class="nav-label">管理员安全</span>`,
+				`data-tab="settings"`,
+				`class="nav-label">系统设置</span>`,
+				`data-tab="updates"`,
+				`class="nav-label">应用更新</span>`,
+				`data-tab="about"`,
+				`class="nav-label">关于 RouteNest</span>`,
 			},
 		},
 		{
@@ -278,8 +287,9 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			want: []string{
 				`id="tab-credentials"`,
 				`class="large-title">账号与凭据</div>`,
-				`data-sub="inventory">API 凭据</button>`,
-				`data-sub="conns">OAuth 已连接账号</button>`,
+				`data-sub="conns">Provider 凭据</button>`,
+				`data-sub="client-keys">客户端 API 密钥</button>`,
+				`data-subpage="conns"`,
 				`id="connectionsList"`,
 				`id="accountTableBody"`,
 			},
@@ -306,6 +316,53 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			},
 		},
 		{
+			name:  "settings",
+			asset: "ui/html/pages/settings.html",
+			want: []string{
+				`id="tab-settings"`,
+				`class="large-title">系统设置</div>`,
+				`data-theme-opt="light"`,
+				`data-theme-opt="dark"`,
+				`data-lang-opt="en"`,
+				`data-lang-opt="zh"`,
+				`id="settingsModelScope"`,
+				`onchange="setModelScope(this.value)"`,
+				`id="settingsModelScopeReadOnly"`,
+				`onclick="showPageSubTab('security','devices')"`,
+				`onclick="showPageSubTab('routing','tuning')"`,
+			},
+		},
+		{
+			name:  "updates",
+			asset: "ui/html/pages/updates.html",
+			want: []string{
+				`id="tab-updates"`,
+				`class="large-title">应用更新</div>`,
+				`id="updatesCheckBtn"`,
+				`onclick="checkForUpdate(true,this)"`,
+				`id="updatesResult"`,
+				`id="updatesReleaseSummary"`,
+				`id="updatesReleaseNotesDetails"`,
+				`https://github.com/dhananjaym182/RouteNest/releases`,
+				`onclick="return openExternalLink(event, 'https://github.com/dhananjaym182/RouteNest/releases')"`,
+			},
+		},
+		{
+			name:  "about",
+			asset: "ui/html/pages/about.html",
+			want: []string{
+				`id="tab-about"`,
+				`class="large-title">关于 RouteNest</div>`,
+				`id="aboutVersion"`,
+				`id="aboutGitInfo"`,
+				`id="aboutApiAddr"`,
+				`id="aboutUptime"`,
+				`https://github.com/dhananjaym182/RouteNest/releases`,
+				`onclick="switchTab('updates')"`,
+				`onclick="switchTab('settings')"`,
+			},
+		},
+		{
 			name:  "english translations",
 			asset: "ui/js/01_i18n.js",
 			want: []string{
@@ -322,6 +379,12 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 				`'OAuth 已连接账号': 'OAuth Connected Accounts'`,
 				`'API 凭据': 'API Credentials'`,
 				`'默认出口代理': 'Default outbound proxy'`,
+				`'应用更新': 'Updates'`,
+				`'关于 RouteNest': 'About RouteNest'`,
+				`'系统设置': 'System Settings'`,
+				`'界面与语言': 'Appearance and language'`,
+				`'模型访问范围': 'Model access scope'`,
+				`'Provider 凭据': 'Provider Credentials'`,
 			},
 		},
 	}
@@ -477,7 +540,7 @@ func TestAdminUISeparatesAdministratorSecurityFromClientKeys(t *testing.T) {
 			t.Errorf("accounts and credentials missing client-key ownership %q", contract)
 		}
 	}
-	if !strings.Contains(nav, `page === 'security' && sub === 'keys'`) || !strings.Contains(nav, `switchPageSubTab('credentials', 'client-keys')`) {
+	if !strings.Contains(nav, `page === 'security' && sub === 'keys'`) || !strings.Contains(nav, `applyTab('client-keys')`) {
 		t.Error("legacy API-key links are not redirected to the client-key owner")
 	}
 }
@@ -584,6 +647,51 @@ func TestAdminUIDirectSubtabLinks(t *testing.T) {
 	}
 	if !strings.Contains(dashboard, `showPageSubTab('credentials', 'conns')`) {
 		t.Error("dashboard login alerts do not link directly to Provider OAuth")
+	}
+}
+
+func TestAdminUISettingsUpdatesAndAboutAreDedicatedPages(t *testing.T) {
+	about := adminUIAsset(t, "ui/html/pages/about.html")
+	if strings.Contains(about, `class="page-subtabs"`) || strings.Contains(about, `id="aboutVerCheck"`) || strings.Contains(about, `onclick="checkForUpdate`) {
+		t.Error("about still nests settings tabs or update checks")
+	}
+	settings := adminUIAsset(t, "ui/html/pages/settings.html")
+	if strings.Contains(settings, `class="page-subtabs"`) {
+		t.Error("settings still uses nested tabs")
+	}
+	for _, control := range []string{`data-theme-opt="light"`, `data-lang-opt="zh"`, `id="settingsModelScope"`, `onchange="setModelScope(this.value)"`} {
+		if !strings.Contains(settings, control) {
+			t.Errorf("settings missing functional control %q", control)
+		}
+	}
+	updates := adminUIAsset(t, "ui/html/pages/updates.html")
+	if strings.Contains(updates, `class="page-subtabs"`) {
+		t.Error("updates uses nested tabs instead of a dedicated page")
+	}
+	for _, control := range []string{`id="updatesCheckBtn"`, `onclick="checkForUpdate(true,this)"`, `id="updatesReleaseSummary"`, `onclick="return openExternalLink(event,`} {
+		if !strings.Contains(updates, control) {
+			t.Errorf("updates page missing %q", control)
+		}
+	}
+	nav := adminUIAsset(t, "ui/js/02_nav.js")
+	for _, want := range []string{
+		"function parseAdminRoute(name)",
+		`'client-keys': { tab: 'credentials', sub: 'client-keys' }`,
+		"const canWriteKeys = typeof adminHasPermission !== 'function' || adminHasPermission('credential.write');",
+		"history.replaceState(null, '', '#' + canonical)",
+		"nav.dataset.page === 'modelviews' || nav.dataset.page === 'credentials'",
+	} {
+		if !strings.Contains(nav, want) {
+			t.Errorf("navigation missing deterministic route contract %q", want)
+		}
+	}
+	shell := adminUIAsset(t, "ui/html/shell.html")
+	if !strings.Contains(shell, `class="nav-item nav-sub-item" data-subtab="client-keys"`) {
+		t.Error("client API keys lost its dedicated sidebar destination")
+	}
+	search := adminUIAsset(t, "ui/js/25_settings_updates.js")
+	if !strings.Contains(search, "function checkForUpdate(force, btn)") || !strings.Contains(search, "function syncSettingsPage()") {
+		t.Error("settings and update behaviour asset is not wired")
 	}
 }
 
@@ -731,7 +839,7 @@ func TestAdminUILegacyWorkflowsRemainReachable(t *testing.T) {
 		t.Error("routing does not link to model combinations")
 	}
 	shell := adminUIAsset(t, "ui/html/shell.html")
-	for _, tab := range []string{"dashboard", "logs", "quota", "health", "quickstart", "security", "about"} {
+	for _, tab := range []string{"dashboard", "logs", "quota", "health", "quickstart", "security", "settings", "updates", "about"} {
 		if !strings.Contains(shell, `data-tab="`+tab+`"`) {
 			t.Errorf("sidebar workflow %s is no longer reachable", tab)
 		}

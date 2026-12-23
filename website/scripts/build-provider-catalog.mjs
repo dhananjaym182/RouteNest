@@ -57,6 +57,7 @@ function normalize(entry, provenance) {
     protocolLabel: protocolLabels[preset.protocol || 'openai-chat'] || (preset.protocol || 'OpenAI Chat Completions'),
     kind: preset.kind || '',
     freeTier: preset.freeTier === true,
+    featured: preset.featured === true,
     runtime,
     registryOrigin: provenance,
     auth: auth.label,
@@ -76,7 +77,7 @@ function normalize(entry, provenance) {
 const providers = [
   ...Object.values(imported).map((preset) => normalize(preset, 'imported')),
   ...manual.map((preset) => normalize(preset, 'manual'))
-].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+].sort((a, b) => (Number(b.featured) - Number(a.featured)) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 
 const selectable = providers.filter((p) => !p.runtime);
 const stats = {

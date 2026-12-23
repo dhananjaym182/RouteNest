@@ -1,27 +1,16 @@
-<div id="tab-about" class="tab-panel" style="display:none">
+<div id="tab-about" class="tab-panel system-page about-page" style="display:none">
   <div class="page-header">
     <div>
       <div class="page-kicker">系统</div>
-      <div class="large-title">系统设置</div>
-      <div class="large-subtitle">进入常用系统设置，并查看当前进程、版本、地址和项目资料。</div>
+      <div class="large-title">关于 RouteNest</div>
+      <div class="large-subtitle">查看当前运行版本、构建信息、API 地址、项目资料与数据隐私说明。</div>
+    </div>
+    <div class="action-row">
+      <button type="button" class="btn btn-sm" onclick="switchTab('updates')">查看更新</button>
+      <button type="button" class="btn btn-sm" onclick="switchTab('settings')">打开设置</button>
     </div>
   </div>
 
-  <div class="subtabs page-subtabs" data-page="about">
-    <button type="button" class="subtab active" data-sub="settings">常用设置</button>
-    <button type="button" class="subtab" data-sub="about">关于本机</button>
-  </div>
-
-  <div class="page-subpage" data-subpage="settings">
-  <div class="settings-hub" aria-label="系统设置入口">
-    <button type="button" class="settings-hub-card" onclick="switchTab('security')"><strong>管理员安全</strong><span>密码、恢复码、用户权限、会话与单点登录</span></button>
-    <button type="button" class="settings-hub-card" onclick="showPageSubTab('routing','tuning')"><strong>运行调优</strong><span>重试、流式、亲和和错误规则</span></button>
-    <button type="button" class="settings-hub-card" onclick="showPageSubTab('upstreams','cline')"><strong>全局出口代理</strong><span>所有 Provider 共用的代理池与出口策略</span></button>
-    <button type="button" class="settings-hub-card" onclick="switchTab('quickstart')"><strong>客户端接入</strong><span>Base URL、协议与快速验证示例</span></button>
-  </div>
-  </div>
-
-  <div class="page-subpage" data-subpage="about" style="display:none">
   <div class="section">
     <div class="section-title">应用信息</div>
     <div class="section-body">
@@ -49,7 +38,7 @@
   <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#rnGlowAbout)"/>
 
   <!-- Outer Hexagonal Nest Frame -->
-  <path d="M64 22 L98 41.5 V80.5 L64 100 L30 80.5 V41.5 Z" 
+  <path d="M64 22 L98 41.5 V80.5 L64 100 L30 80.5 V41.5 Z"
         stroke="url(#rnAccentGradAbout)" stroke-width="5" stroke-linejoin="round" fill="none" opacity="0.45"/>
 
   <!-- Routing Pathways -->
@@ -72,7 +61,7 @@
   <circle cx="92" cy="82" r="4.5" fill="#43C995"/>
 </svg>
         </div>
-        <div>
+        <div class="about-copy">
           <div class="about-brand">RouteNest</div>
           <div class="page-sub-title">Free-First AI API Routing · Multiple Providers · Intelligent Routing · Cost-Aware Choices</div>
           <div class="hint-sm mt-4"><span id="aboutVersion">版本 dev</span> · MIT License · Go 1.26 + Wails v2</div>
@@ -91,7 +80,6 @@
         <div><span class="about-kv">仓库地址</span><a href="https://github.com/dhananjaym182/RouteNest" target="_blank" rel="noopener noreferrer" onclick="return openExternalLink(event, 'https://github.com/dhananjaym182/RouteNest')" class="oauth-url">github.com/dhananjaym182/RouteNest</a></div>
         <div><span class="about-kv">问题反馈</span><a href="https://github.com/dhananjaym182/RouteNest/issues" target="_blank" rel="noopener noreferrer" onclick="return openExternalLink(event, 'https://github.com/dhananjaym182/RouteNest/issues')" class="oauth-url">github.com/dhananjaym182/RouteNest/issues</a></div>
         <div><span class="about-kv">下载更新</span><a href="https://github.com/dhananjaym182/RouteNest/releases" target="_blank" rel="noopener noreferrer" onclick="return openExternalLink(event, 'https://github.com/dhananjaym182/RouteNest/releases')" class="oauth-url">github.com/dhananjaym182/RouteNest/releases</a></div>
-        <div><span class="about-kv">更新检查</span><span id="aboutVerCheck" class="hint-md">未检查</span> <button type="button" class="btn btn-sm" onclick="checkForUpdate(true,this)">检查更新</button></div>
         <div><span class="about-kv">开源协议</span>MIT License © 2026 dhananjaym182 (RouteNest)；上游 Cline2API © 2026 luawei1 见 THIRD_PARTY_NOTICES</div>
       </div>
     </div>
@@ -107,7 +95,6 @@
         <div>• 桌面版关闭窗口即停止服务；CLI/服务模式无后台驻留进程。</div>
       </div>
     </div>
-  </div>
   </div>
 </div>
 

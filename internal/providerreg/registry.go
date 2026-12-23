@@ -126,6 +126,9 @@ type Preset struct {
 	// Provenance is derived from the source file set and is not stored in
 	// preset files.
 	Provenance string `json:"provenance,omitempty"`
+	// Featured pins a preset to the top of provider lists, for example a
+	// sponsor or partner. It does not affect routing or authentication.
+	Featured bool `json:"featured,omitempty"`
 	// Logo is a relative path to the provider's logo asset, used by the admin
 	// UI to render a brand icon next to provider names.
 	Logo string `json:"logo,omitempty"`
@@ -295,6 +298,22 @@ func (r *Registry) IDs() []string {
 	}
 	sort.Strings(ids)
 	return ids
+}
+
+// OrderedIDs returns every preset ID for display: featured presets first,
+// followed by the remaining presets, each group sorted by ID.
+func (r *Registry) OrderedIDs() []string {
+	ids := r.IDs()
+	out := make([]string, 0, len(ids))
+	rest := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if r.byID[id].Featured {
+			out = append(out, id)
+		} else {
+			rest = append(rest, id)
+		}
+	}
+	return append(out, rest...)
 }
 
 // Len returns the number of presets.

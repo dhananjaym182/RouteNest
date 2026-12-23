@@ -19,7 +19,7 @@ if (!chromium) throw new Error('Set PLAYWRIGHT_MODULE to an existing Playwright 
 const base = new URL(process.env.BASE_URL || 'http://127.0.0.1:3467/admin/');
 const bootstrapSecret = process.env.ADMIN_TEST_BOOTSTRAP_SECRET || '';
 const testPassword = process.env.ADMIN_TEST_PASSWORD || '';
-const tabs = ['dashboard', 'providers', 'credentials', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'about', 'quickstart'];
+const tabs = ['dashboard', 'providers', 'credentials', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'];
 const aliases = { global: 'providers', accounts: 'credentials', import: 'credentials', upstreams: 'network' };
 const widths = (process.env.VERIFY_WIDTHS || '1440,1280,1024,768,390,360').split(',').map(Number).filter(Number.isFinite);
 const themes = (process.env.VERIFY_THEMES || 'light,dark').split(',').map(value => value.trim()).filter(Boolean);
@@ -74,6 +74,19 @@ async function selectedPage(page, expected, label) {
   check(state.hash, '#' + expected, label + ': canonical hash');
   check(state.overflow, false, label + ': no page overflow');
   check(state.title, state.navTitle, label + ': shell title matches sidebar');
+}
+
+async function clickSidebarItem(page, selector, label) {
+  currentStep = label + ': sidebar click';
+  await dismissSyncNotice(page);
+  const mobileButton = page.locator('#mobileNavBtn');
+  const mobile = await mobileButton.isVisible();
+  if (mobile) {
+    await mobileButton.click();
+    await page.waitForFunction(() => document.documentElement.dataset.mobileNav === 'open');
+  }
+  await page.locator(selector).click();
+  if (mobile) await page.waitForFunction(() => document.documentElement.dataset.mobileNav !== 'open');
 }
 
 async function clickDestination(page, tab, label) {
@@ -269,15 +282,43 @@ try {
             check(await page.locator('#tab-security .page-subpage[data-subpage="identity"]').isVisible(), true, label + ': identity subpage shown by default');
           }
           if (tab === 'credentials') {
-            await page.locator('#tab-credentials .subtab[data-sub="client-keys"]').click();
-            check(await page.locator('#tab-credentials [data-subpage="client-keys"]').isVisible(), true, label + ': client keys are owned by Accounts & Credentials');
+            check(await page.locator('#tab-credentials [data-subpage="conns"]').isVisible(), true, label + ': credentials opens Provider Credentials');
+            check(await page.locator('#tab-credentials [data-subpage="client-keys"]').isVisible(), false, label + ': credentials does not open Client API Keys');
+            check(await page.locator('#tab-credentials .subtab[data-sub="conns"]').getAttribute('aria-selected'), 'true', label + ': Provider Credentials tab selected');
+            // A previous visit to Client API Keys must never override #credentials.
+            await page.evaluate(() => localStorage.setItem('cline_admin_subtab_credentials', 'client-keys'));
+            await clickSidebarItem(page, '.nav-item[data-tab="credentials"]', label + ': credentials with saved subtab');
+            await page.waitForFunction(() => location.hash === '#credentials' && document.querySelector('#tab-credentials [data-subpage="conns"]')?.getClientRects().length > 0);
+            check(await page.locator('#tab-credentials [data-subpage="conns"]').isVisible(), true, label + ': saved client-keys subtab does not override #credentials');
+            await clickSidebarItem(page, '.nav-item[data-subtab="client-keys"]', label + ': API keys destination');
+            await page.waitForFunction(() => location.hash === '#client-keys' && document.querySelector('#tab-credentials [data-subpage="client-keys"]')?.getClientRects().length > 0);
+            check(await page.locator('#tab-credentials [data-subpage="client-keys"]').isVisible(), true, label + ': API Keys sidebar destination opens Client API Keys');
+            check(await page.locator('#tab-credentials .subtab[data-sub="client-keys"]').getAttribute('aria-selected'), 'true', label + ': Client API Keys tab selected');
+            check(await page.locator('.nav-item[data-subtab="client-keys"]').getAttribute('aria-current'), 'page', label + ': API Keys sidebar item is active');
+            await page.locator('#tab-credentials .subtab[data-sub="conns"]').click();
+            await page.waitForFunction(() => location.hash === '#credentials' && document.querySelector('#tab-credentials [data-subpage="conns"]')?.getClientRects().length > 0);
+            check(await page.locator('#tab-credentials [data-subpage="conns"]').isVisible(), true, label + ': returning to Provider Credentials updates the route');
+            check(await page.locator('.nav-item[data-tab="credentials"]').getAttribute('aria-current'), 'page', label + ': Provider Credentials sidebar item is active');
+          }
+          if (tab === 'settings') {
+            check(await page.locator('#settingsModelScope').isVisible(), true, label + ': Settings exposes functional model scope');
+            check(await page.locator('#tab-settings [data-theme-opt]').count(), 2, label + ': Settings exposes theme preference');
+            check(await page.locator('#tab-settings [data-lang-opt]').count(), 2, label + ': Settings exposes language preference');
+          }
+          if (tab === 'updates') {
+            check(await page.locator('#updatesCheckBtn').isVisible(), true, label + ': Updates exposes Check for updates');
+            check((await page.locator('#updatesLatestReleaseLink').getAttribute('href') || '').startsWith('https://github.com/dhananjaym182/RouteNest/releases'), true, label + ': Releases link has a valid destination');
+          }
+          if (tab === 'about') {
+            check(await page.locator('#tab-about .page-subtabs').count(), 0, label + ': About is a dedicated page without nested tabs');
+            check(await page.locator('#aboutVersion').isVisible(), true, label + ': About shows version details');
           }
           if (tab === 'quickstart') {
             const openAIExample = await page.locator('#quickstartOpenAICode').innerText();
             check(openAIExample.includes(base.origin + '/v1'), true, label + ': Quick Start uses current gateway address');
             check(openAIExample.includes('cline-free/glm-5.2'), false, label + ': Quick Start does not force a fictional Cline model');
           }
-          if (screenshotDir && ['dashboard', 'providers', 'credentials', 'network', 'models', 'health', 'security', 'quickstart'].includes(tab)) {
+          if (screenshotDir && ['dashboard', 'providers', 'credentials', 'network', 'models', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'].includes(tab)) {
             await page.screenshot({ path: resolve(screenshotDir, label + '-' + tab + '.png'), fullPage: true, animations: 'disabled' });
             result.screenshots++;
           }
@@ -308,7 +349,7 @@ try {
         }
         check(await page.evaluate(() => document.documentElement.lang), 'zh-CN', label + ': Chinese localization');
         result.localizationChecks++;
-        console.error('Verified ' + label + ': 13 destinations, 4 aliases, back/forward, embedded fonts.');
+        console.error('Verified ' + label + ': 15 destinations, 4 aliases, back/forward, embedded fonts.');
       } finally {
         await context.close();
       }

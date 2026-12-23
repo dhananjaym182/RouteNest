@@ -135,6 +135,14 @@ function filteredGlobalData(data) {
 function renderGlobalSummary(data) {
   const el = _('globalSummary');
   if (!el) return;
+  const summary = _('globalSummary');
+  if (summary) {
+    const active = (data.instances || []).filter(p => p.enabled).length;
+    const attention = (data.state || []).filter(s => s.kind !== 'recovered' && s.kind !== 'quota_reset').length;
+    const accounts = (data.credentials || []).filter(c => c.kind !== 'public' && c.kind !== 'session').length;
+    summary.innerHTML = [[(data.instances || []).length, 'Providers'], [active, 'Enabled'], [accounts, 'Credentials'], [(data.offerings || []).length, 'Model offerings'], [attention, 'Active observations']]
+      .map(([value, label]) => '<div class="system-stat"><strong>' + formatNumber(value) + '</strong><span>' + esc(t(label)) + '</span></div>').join('');
+  }
   const view = filteredGlobalData(data);
   const stat = (value, label) => '<div class="system-stat"><strong>' + formatNumber(value) + '</strong><span>' + esc(t(label)) + '</span></div>';
   el.innerHTML =
@@ -253,6 +261,10 @@ function globalCredentialCount(value, formatter) {
 }
 
 function renderGlobalCredentials(data) {
+  if (typeof renderConfigurationCredentials === 'function' && _('configurationCredentials')) {
+    renderConfigurationCredentials();
+    return;
+  }
   const el = _('globalCredentials');
   if (!el) return;
   const credentials = (data.credentials || []).filter(c => ['api_key', 'public', 'session'].includes(c.kind) &&
@@ -365,7 +377,7 @@ function manageCredentialProvider(id) {
   const instance = ((_globalData && _globalData.instances) || []).find(p => String(p.id) === String(id));
   if (!instance) return;
   if (instance.runtimeBuiltin) setupProviderInstance(id);
-  else { applyTab('providers'); editProvider(id); }
+  else if (typeof editProvider === 'function') { applyTab('providers'); editProvider(id); }
 }
 
 function accessTone(access) {
@@ -396,6 +408,13 @@ function globalCapabilityEvidenceHTML(evidence) {
 function renderGlobalOfferings(data) {
   const el = _('globalOfferings');
   if (!el) return;
+  if (typeof renderConfigurationModels === 'function' && _('configurationOfferingList')) {
+    el.innerHTML = '';
+    if (typeof _configuredCredentialStatus !== 'undefined') _configuredCredentialStatus = 'ok';
+    renderConfigurationModels();
+    return;
+  }
+  if (!_globalData) { el.innerHTML = globalSkeleton(); return; }
   const q = _globalOfferingSearch.toLowerCase();
   const offerings = (data.offerings || []).filter(o => {
     if (!globalMatches(o.providerId)) return false;
@@ -659,10 +678,9 @@ function renderGlobalHealthCredentials(data) {
 function openGlobalHealthCredential(credentialID, providerID) {
   const credential = _globalHealthData && _globalHealthData.credentialsState === 'ok' && (_globalHealthData.credentials || []).find(item => String(item.id) === String(credentialID));
   if (!credential || typeof adminHasPermission === 'function' && !adminHasPermission('credential.write')) return;
-  const subpage = (credential.providerIds || []).includes('cline') ? 'cline' : (['oauth_account', 'refresh_token', 'imported_token'].includes(credential.kind) ? 'conns' : 'inventory');
   _globalFilter = String(providerID || '');
   applyTab('credentials');
-  switchPageSubTab('credentials', subpage, true);
+  switchPageSubTab('credentials', 'conns', true);
   if (_globalData) renderGlobal();
 }
 
@@ -840,6 +858,16 @@ function renderGlobal() {
     renderGlobalSummary(data);
     renderGlobalInstances(data);
     renderGlobalCredentials(data);
+    if (typeof renderConfigurationCredentials === 'function') renderConfigurationCredentials();
+    const summary = _('globalSummary');
+  if (summary) {
+    const active = (data.instances || []).filter(p => p.enabled).length;
+    const attention = (data.state || []).filter(s => s.kind !== 'recovered' && s.kind !== 'quota_reset').length;
+    const accounts = (data.credentials || []).filter(c => c.kind !== 'public' && c.kind !== 'session').length;
+    summary.innerHTML = [[(data.instances || []).length, 'Providers'], [active, 'Enabled'], [accounts, 'Credentials'], [(data.offerings || []).length, 'Model offerings'], [attention, 'Active observations']]
+      .map(([value, label]) => '<div class="system-stat"><strong>' + formatNumber(value) + '</strong><span>' + esc(t(label)) + '</span></div>').join('');
+  }
+  if (typeof renderConfigurationModels === 'function') renderConfigurationModels();
     renderGlobalOfferings(data);
     renderGlobalEgress(data);
   }
@@ -904,8 +932,8 @@ function openGlobalProviderView(tab, providerID) {
   applyTab(tab);
   if (tab === 'credentials') {
     const credentials = ((credentialData && credentialData.credentials) || []).filter(c => (c.providerIds || []).includes(providerID));
-    const oauth = providerID === 'cline' || credentials.some(c => ['oauth_account', 'refresh_token', 'imported_token'].includes(c.kind));
-    switchPageSubTab('credentials', oauth ? 'conns' : 'inventory', true);
+    switchPageSubTab('credentials', 'conns', true);
+    if (typeof _configurationProviderFilter !== 'undefined') { _configurationProviderFilter = String(providerID || ''); renderConfigurationCredentials(); }
   }
   if (tab === 'models') switchPageSubTab('modelviews', 'offerings');
   if (_globalData) renderGlobal();
@@ -940,6 +968,7 @@ async function loadGlobal(showSkeleton) {
       profiles: (egress.data && egress.data.profiles) || [],
       globalProfileId: (egress.data && egress.data.globalProfileId) || '',
     };
+    if (typeof _configuredCredentialStatus !== 'undefined') _configuredCredentialStatus = 'ok';
     renderGlobal();
     if (typeof renderModelList === 'function') renderModelList();
     if (typeof renderCredentialSummary === 'function') renderCredentialSummary();
@@ -948,6 +977,8 @@ async function loadGlobal(showSkeleton) {
     if (generation !== _globalLoadGeneration) return;
     _globalData = null;
     _globalLoadFailed = true;
+    if (typeof _configuredCredentialStatus !== 'undefined') _configuredCredentialStatus = 'failed';
+    if (typeof renderModelList === 'function') renderModelList();
     if (typeof renderCredentialSummary === 'function') renderCredentialSummary();
     const message = '<div class="system-empty"><span>' + esc(t('加载失败')) + ': ' + esc(e.message) + '</span></div>';
     ids.forEach(id => {

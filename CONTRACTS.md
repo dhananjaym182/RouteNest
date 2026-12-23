@@ -88,7 +88,7 @@ within their scopes; this document records the proposed reconciliation.
 
 The accepted provider-system ADR keeps existing persistence stores as compatibility
 owners until a separately approved migration. This Phase 1 instruction also preserves
-all 13 canonical routes and four aliases, forbids a broader reset without separate
+all canonical routes and four aliases, forbids a broader reset without separate
 approval, and forbids implementing C1 or C2 in this documentation phase.
 
 ## Desktop first-run and administrator recovery contract
@@ -264,7 +264,11 @@ that name only the client-key resource class, never the key value.
 
 ## Critical contract C1: Delete All Accounts
 
-### Implemented behavior
+### Protection amendment (2026-12-23)
+
+Native Cline OAuth connections are protected from deletion. The admin UI exposes no individual, selected or bulk native-account delete action (including the Security dangerous-action view). `POST /admin/api/accounts/delete` and `POST /admin/api/accounts/delete-all` return HTTP 403 `native_connection_protected` from the production admin composition. Their routes, permission policy and compatibility signatures remain registered; the historical C1 behavior below describes the underlying persistence owner and is not an available native-credential deletion path.
+
+### Original Phase 2 behavior
 
 The visible **Delete all accounts** action calls `POST /admin/api/accounts/delete-all`
 and now means account-only deletion:
@@ -524,10 +528,13 @@ coverage. The broader release verification matrix remains:
 
 ## Proposed contract: canonical navigation and ownership
 
-The following 13 hashes are the complete canonical sidebar destination set for this
-phase. No additional canonical destination or compatibility alias is implied. The owner
-column records primary and contract-critical shared workflows, not every helper function
-that happens to render into a page.
+The following 15 primary hashes plus the dedicated `#client-keys` sub-destination are
+the complete canonical sidebar destination set for this phase. No additional canonical
+destination or compatibility alias is implied. The owner column records primary and
+contract-critical shared workflows, not every helper function that happens to render
+into a page. Every destination resolves deterministically from its hash; saved local
+subtab preferences must not override a canonical route (in particular `#credentials`
+always selects Provider Credentials).
 
 Permissions below are the current server permissions. A page may combine dependencies
 with different permissions; that is recorded rather than hidden. `admin.view` is
@@ -539,7 +546,7 @@ loads, including composite failures, not the proposed partial-rendering behavior
 | --- | --- | --- | --- | --- | --- | --- |
 | Overview | `#dashboard` | `tab-dashboard`, `pages/dashboard.html` | `15_dashboard.js`, `04_accounts.js` | `/stats`, `/dashboard/overview`, `/request-logs`; optional `/accounts` and `/connections` enrich account attention | Core view: `admin.view`; account/connection enrichment: `credential.write` | None; links to existing workflows |
 | Providers | `#providers` | `tab-providers`, `pages/providers.html` | Primary page: `18_global.js`, `06_providers_custom.js`, `08_providers_detect.js`, `19_provider_setup.js`; shared/native workflows: `05_settings.js`, `07_providers_detail.js`, `09_providers_pickers.js`, `10_providers_import.js`, `11_connections.js`, `11_upstreams.js` | View projections and presets; secret-bearing `/providers`; provider-native configuration; `/connections` for login/binding | Projections/presets: `admin.view`; current full page load calls both `provider.write` and `credential.write` routes | Provider instances, model declarations, credential bindings, provider-native settings |
-| Accounts & Credentials | `#credentials` | `tab-credentials`, `pages/accounts.html` | `04_accounts.js`, `11_connections.js`, `18_global.js` | `/accounts`, `/account-health`, `/connections`, `/credentials`, `/stats` | `credential.write`; export additionally `credential.export` | Cline accounts and provider connections; provider API credentials remain edited by their provider owner |
+| Accounts & Credentials | `#credentials` | `tab-credentials`, `pages/accounts.html` | `02_nav.js`, `04_accounts.js`, `11_connections.js`, `18_global.js`, `24_configuration.js` | `/accounts`, `/account-health`, `/connections`, `/credentials`, `/stats` | `credential.write`; export additionally `credential.export` | Unified upstream credentials; `#credentials` always opens Provider Credentials; Client API Keys is the separate sidebar destination `#client-keys` |
 | Global Egress Proxy | `#network` | `tab-network`, `pages/network.html` | `11_upstreams.js`, `18_global.js` | `/egress-profiles` currently projects named global and Zen pools without provider binding; `/routenest/config` and update | Projection: `admin.view`; current full page load also reads `/routenest/config` with `admin.view`; update: `provider.write` | Shared default egress pool for all providers; per-provider proxy/header overrides remain under Providers |
 | Models & Offerings | `#models` | `tab-models`, `pages/models.html` | `13_models.js`, `13_model_sync.js`, `13_model_cleanup.js`, `13_model_provider_actions.js`, `18_global.js`; Zen sync uses `11_upstreams.js` | `/models`, global projections, provider identities/sync status; model mutations/imports | Base catalog/projections: `admin.view`; current `loadGlobal` handles credential detail as optional; mutation/test/sync/import: `provider.write` | Logical-model catalog and provider-scoped offerings |
 | Routing Policy | `#routing` | `tab-routing`, `pages/routing.html` | `05_settings.js`, `13_models.js`, `20_routing_inspector.js`, `21_routing_preview.js` | Models, offerings, provider state, combos, logs; protected config and credential reads; read-only `POST /routing/preview` uses the same snapshot/planner as unified dispatch | The settings tabs require `provider.write` (`/config` and saves); without it they are disabled with a notice. The inspector and live preview need only `admin.view`: its global-config part (`provider.write`) and credential counts/identities (`credential.write`) are optional and shown as unavailable when not permitted; preview planning state is unavailable rather than fabricated when the authoritative snapshot cannot load | Global routing policy, fallback chain, aliases, exclusions, retry/stream/affinity/error policies |
@@ -548,7 +555,9 @@ loads, including composite failures, not the proposed partial-rendering behavior
 | Usage & Quotas | `#quota` | `tab-quota`, `pages/quota.html` | `17_quota.js` | `/providers`, `/stats`, cooldown reset | Current page load requires `provider.write` because `/providers` is fetched first; `/stats` alone uses `admin.view`; reset uses `provider.write` | Read-only provider budget/usage summaries plus provider cooldown reset; reset clears matching transient legacy/normalized/connection cooling but preserves configured budget and permanent auth/model evidence; budget editing remains in the Providers editor |
 | Provider Health & Gateway Diagnostics | `#health` | `tab-health`, `pages/health.html` | `18_global.js`, `22_gateway_diagnostics.js` | `/provider-instances`, `/model-offerings`, `/provider-state`, `/egress-profiles`; credential projection when permitted; read-only `GET /diagnostics` reuses runtime state, request-log summaries and Phase A `POST /routing/preview` for optional model checks | Base health/diagnostics: `admin.view`; diagnostics omits credential evidence and credential identities without `credential.write`; anonymous requests are rejected | None; diagnostics never probes upstreams, consumes quota, advances counters, persists observations or repairs state; shadow/legacy dispatch and session-affinity limitations are reported explicitly |
 | Administrator Security | `#security` | `tab-security`, `pages/security.html` | `03_shell.js`, `05_settings.js`, `06_security_users.js`, `06_security_devices.js`; config hydration in `13_models.js` | Current password, recovery code, trusted desktop devices, users, sessions, SSO, listener, dangerous account/key actions; current listener/config read depends on `/config` | Current password/logout: `admin.view`; device/users/sessions/SSO and listener mutation: `security.write`; current config read also requires `provider.write`; dangerous account/key operations also need their domain permission plus `dangerous.execute` | Administrator identity, sessions, recovery, trusted devices and listener security; account/key owners remain compatibility workflows on the page |
-| Settings & Runtime | `#about` | `tab-about`, `pages/about.html` | `15_dashboard.js`, `05_settings.js`, `02_nav.js` | `/version-check`; `/stats` polling populates runtime values; `/config` may populate additional values only for `provider.write` | Version/runtime overview and stats: `admin.view`; config-derived values: `provider.write`; linked owners retain their own permissions | None; navigation and process information hub |
+| Settings | `#settings` | `tab-settings`, `pages/settings.html` | `25_settings_updates.js`, `05_model_scope.js`, `03_shell.js`, `01_core.js`, `02_nav.js` | Theme/language are local browser preferences; model scope posts `/config/update`; optional `/config` read for current value | Appearance/language shortcuts: `admin.view`; model-scope read/write: `provider.write`; linked owners retain their own permissions | Local UI preferences and persisted global model scope; advanced workflow shortcuts |
+| Updates | `#updates` | `tab-updates`, `pages/updates.html` | `25_settings_updates.js`, `03_shell.js` | `/version-check` (stable releases; cached 6h; `?force=1` refreshes); external release links | `admin.view` | None; displays current/latest stable version, release name/notes/date, and opens official release pages through accurate browser/desktop link handling |
+| About | `#about` | `tab-about`, `pages/about.html` | `13_models.js`, `15_dashboard.js`, `25_settings_updates.js`, `02_nav.js` | `/config` may populate version/build/address only for `provider.write`; `/stats` populates version/uptime for `admin.view` | Version/runtime overview and stats: `admin.view`; config-derived build values: `provider.write` | None; product, build, project-link, and data/privacy information |
 | Quick Start | `#quickstart` | `tab-quickstart`, `pages/quickstart.html` | `02_nav.js` | Static content and links | `admin.view` | None |
 
 ### Compatibility aliases
@@ -561,7 +570,11 @@ loads, including composite failures, not the proposed partial-rendering behavior
 | `#upstreams` | `#network` | Rewrite to Global Egress Proxy |
 
 Aliases and compatibility DOM anchors remain public compatibility interfaces. They
-must not return as duplicate sidebar destinations.
+must not return as duplicate sidebar destinations. Client API Keys is not an alias:
+it is the canonical `#client-keys` destination and keeps its dedicated sidebar item.
+External links use native anchor behavior in ordinary browsers and only invoke the
+desktop browser-open helper from the native shell; success feedback requires the
+helper to report a successful start.
 
 ## Proposed contract: UI behavioral requirements
 
@@ -758,7 +771,7 @@ A browser result is current only when the record includes:
 
 Required Phase 1 follow-up coverage:
 
-1. All 13 destinations and four aliases under an authenticated break-glass session.
+1. All 15 primary destinations, the Client API Keys sub-destination, and four aliases under an authenticated break-glass session.
 2. Viewer, each single administrator role, representative additive role combinations,
    and break-glass visibility/unavailable-section behavior; combinations include at
    least provider+credential and security+one dangerous role.

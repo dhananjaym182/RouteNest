@@ -283,9 +283,8 @@
     <details class="security-card access-details access-danger-details" data-admin-permission="credential.write dangerous.execute" open>
       <summary>危险操作</summary>
       <div class="access-details-body danger-zone">
-        <p class="access-card-desc">以下操作不可恢复。删除账号只移除 Cline 账号及其状态；客户端 API 密钥、模型、默认模型和监听设置会保留。删除全部密钥会按当前兼容策略禁用客户端 API 认证。</p>
+        <p class="access-card-desc">以下操作不可恢复。原生 Cline OAuth 连接受保护，不能在管理界面删除，也不能通过管理 API 删除。删除全部密钥会按当前兼容策略禁用客户端 API 认证。</p>
         <div class="action-row">
-          <button class="btn btn-danger" onclick="deleteAllAccounts(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>删除全部账号</button>
           <button class="btn btn-danger" onclick="deleteAllKeys()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>删除全部密钥</button>
         </div>
       </div>

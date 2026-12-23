@@ -8,7 +8,7 @@ let _passwordRecoveryBusy = false;
 let _passwordRecoverySetup = false;
 let _issuedRecoveryCodeRestartRequired = false;
 let _adminAuthReturnTab = 'dashboard';
-const ADMIN_AUTH_DESTINATIONS = new Set(['dashboard', 'providers', 'credentials', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'about', 'quickstart', 'global', 'accounts', 'import', 'upstreams']);
+const ADMIN_AUTH_DESTINATIONS = new Set(['dashboard', 'providers', 'credentials', 'client-keys', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'settings', 'updates', 'about', 'quickstart', 'global', 'accounts', 'import', 'upstreams']);
 
 function rememberAdminAuthDestination() {
   const requested = String(location.hash || '').replace(/^#/, '');

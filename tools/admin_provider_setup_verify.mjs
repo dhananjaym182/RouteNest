@@ -259,7 +259,7 @@ try {
       check(await page.locator('#tab-network #clineProxies, #tab-network #clineProxyStrategy').count() === 2, 'Network retains existing default egress settings');
       step = label + ': open connected accounts';
       await page.evaluate(() => showPageSubTab('credentials', 'conns'));
-      check(await page.locator('#tab-credentials > [data-subpage="conns"]').isVisible() && !await page.locator('#tab-credentials > [data-subpage="inventory"]').isVisible(), 'Credentials OAuth accounts and API inventory have distinct subviews');
+      check(await page.locator('#tab-credentials > [data-subpage="conns"]').isVisible() && !await page.locator('#tab-credentials > [data-subpage="client-keys"]').isVisible(), 'Provider Credentials is the default credentials view');
       step = label + ': connected accounts to Providers OAuth';
       await page.locator('#tab-credentials button[onclick="showPageSubTab(\'providers\',\'oauth\')"]').click();
       check(await page.evaluate(() => location.hash === '#providers'), 'account management link opens Providers route');
@@ -285,10 +285,9 @@ try {
       await page.locator('#tab-providers .subtab[data-sub="oauth"]').click();
       step = label + ': Providers OAuth to connected accounts';
       await page.locator('#tab-providers button[onclick="showPageSubTab(\'credentials\',\'conns\')"]').click();
-      check(await page.evaluate(() => location.hash === '#credentials') && await page.locator('#connectionsList').isVisible(), 'Providers OAuth link returns to connected account management');
-      step = label + ': open API credential inventory';
-      await page.locator('#tab-credentials .subtab[data-sub="inventory"]').click();
-      check(await page.locator('#globalCredentials').isVisible() && !await page.locator('#connectionsList').isVisible(), 'API credential tab shows its inventory separately');
+      check(await page.evaluate(() => location.hash === '#credentials') && await page.locator('#configurationCredentials').isVisible(), 'Providers OAuth link returns to connected account management');
+      step = label + ': inspect unified credential inventory';
+      check(await page.locator('#configurationCredentials').isVisible() && !await page.locator('#keysList').isVisible(), 'Provider Credentials shows the unified inventory separately from Client API Keys');
       step = label + ': open API provider editor';
       await page.locator('#tab-credentials button[onclick="openProviderSetup(\'api\')"]').click();
       await page.locator('#providerEditor.open').waitFor();
@@ -310,6 +309,8 @@ try {
       releaseCatalogue(); releaseCatalogue = null;
       await page.locator('#providerSetupChoices [data-setup-kind="cline"]').waitFor();
       check(await page.evaluate(() => location.hash === '#providers'), 'directory stays on Providers');
+      check(await page.locator('#providerSetupChoices [data-setup-kind]').first().getAttribute('data-setup-key') === 'malibu', 'featured Malibu preset is pinned first in directory');
+      check(await page.locator('#providerSetupChoices [data-setup-key="malibu"]').getAttribute('data-setup-featured') === 'true', 'featured Malibu preset keeps its feature marker');
       step = label + ': directory search';
       await page.locator('#providerSetupSearch').fill('__no_matching_provider__');
       check(await page.locator('#providerSetupChoices [data-setup-kind]').count() === 0, 'search removes unmatched choices');

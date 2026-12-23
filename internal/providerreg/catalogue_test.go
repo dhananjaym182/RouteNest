@@ -8,15 +8,44 @@ import (
 	"routenest/internal/deviceflow"
 )
 
-// Global provider plan counts: 111 definitions = 21 manual + 90 imported.
+// Global provider plan counts: 112 definitions = 22 manual + 90 imported.
 func TestCatalogueCountsByProvenance(t *testing.T) {
 	reg := Builtin()
 	counts := map[string]int{}
 	for _, p := range reg.All() {
 		counts[p.Provenance]++
 	}
-	if reg.Len() != 111 || counts[ProvenanceManual] != 21 || counts[ProvenanceImported] != 90 {
-		t.Fatalf("total=%d manual=%d imported=%d, want 111/21/90", reg.Len(), counts[ProvenanceManual], counts[ProvenanceImported])
+	if reg.Len() != 112 || counts[ProvenanceManual] != 22 || counts[ProvenanceImported] != 90 {
+		t.Fatalf("total=%d manual=%d imported=%d, want 112/22/90", reg.Len(), counts[ProvenanceManual], counts[ProvenanceImported])
+	}
+}
+
+func TestFeaturedMalibuPresetIsPinnedFirst(t *testing.T) {
+	reg := Builtin()
+	p, ok := reg.Get("malibu")
+	if !ok {
+		t.Fatal("missing malibu preset")
+	}
+	if p.BaseURL != "https://api.malibu.tech/v1" || !p.FreeTier || p.Kind != "freeTier" ||
+		p.ModelsFetcher == nil || p.ModelsFetcher.URL != "https://api.malibu.tech/v1/models" ||
+		p.ModelsFetcher.Type != "openai" || p.Logo != "/admin/assets/providers/malibu.png" || !p.Featured {
+		t.Fatalf("unexpected malibu preset: %+v", p)
+	}
+	unordered := reg.IDs()
+	ordered := reg.OrderedIDs()
+	if len(ordered) != len(unordered) || ordered[0] != "malibu" {
+		t.Fatalf("ordered ids = %v, want malibu first", ordered)
+	}
+	seenNonFeatured := false
+	for _, id := range ordered {
+		item, _ := reg.Get(id)
+		if item.Featured {
+			if seenNonFeatured {
+				t.Fatalf("featured preset %q appears after non-featured presets: %v", id, ordered)
+			}
+			continue
+		}
+		seenNonFeatured = true
 	}
 }
 

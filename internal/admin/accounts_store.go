@@ -38,6 +38,7 @@ func validateNewAccountRefreshToken(token string) (adminapi.RefreshedAccount, er
 }
 
 var adminAccounts = &adminapi.Accounts{
+	ProtectNative: true,
 	Store:     rootAccountStore{},
 	Refresh:   validateNewAccountRefreshToken,
 	Now:       time.Now,

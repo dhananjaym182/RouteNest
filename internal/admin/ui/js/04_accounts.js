@@ -6,6 +6,7 @@ const _checkedAccounts = new Set();
 let _lastAccountList = []; // loadAccounts 缓存：全选本页/分页器复用，避免重复请求
 // idle: not requested yet · ok · failed · denied (the principal lacks credential.write)
 let _accountsState = 'idle';
+let _accountsFetched = false;
 
 // Every endpoint behind Accounts & Credentials (/accounts, /connections, /credentials, /keys,
 // /account-health) requires credential.write, so roles without it must not fire those calls.
@@ -31,7 +32,6 @@ function refreshCredentials() {
   loadGlobal(true);
   loadAccounts();
   loadConnections(true);
-  loadStats();
   loadKeys();
 }
 let _accSearch = ''; // 邮箱搜索词（不区分大小写）
@@ -144,6 +144,8 @@ async function loadAccounts() {
     const list = d.data.accounts;
     _lastAccountList = list || [];
     _accountsState = 'ok';
+    _accountsFetched = true;
+    if (typeof renderConfigurationCredentials === 'function') renderConfigurationCredentials();
     loaded = true;
     if (window.renderAttention) renderAttention();
     const view = filteredAccountList(); // 搜索后的视图
@@ -198,8 +200,7 @@ async function loadAccounts() {
         '<td>' + formatDateTime(a.createdAt, true) + '</td>' +
         '<td class="td-nowrap">' +
           '<button class="btn btn-sm" onclick="testAccount(' + jsArg(a.accountId) + ',this)" title="' + t('测试') + '" aria-label="' + t('测试') + '">'+uiIcon('bolt')+'</button> ' +
-          '<button class="btn btn-sm" onclick="resetAccount(' + jsArg(a.accountId) + ')" title="' + t('重置') + '" aria-label="' + t('重置') + '">'+uiIcon('reset')+'</button> ' +
-          '<button class="btn btn-sm btn-danger" onclick="deleteAccount(' + jsArg(a.accountId) + ', this)" title="' + t('删除') + '" aria-label="' + t('删除') + '">'+uiIcon('close')+'</button>' +
+          '<button class="btn btn-sm" onclick="resetAccount(' + jsArg(a.accountId) + ')" title="' + t('Reset') + '" aria-label="' + t('Reset') + '">'+uiIcon('reset')+'</button>' +
         '</td></tr>';
     }).join('');
     cards.innerHTML = pageList.map(a => {
@@ -221,13 +222,18 @@ async function loadAccounts() {
         '</div>' + modelHtml +
         '<div class="account-card-footer"><span>' + t('最后使用：') + lu + '</span><span class="account-card-actions">' +
           '<button class="btn btn-sm" onclick="testAccount(' + jsArg(a.accountId) + ',this)" title="' + t('测试') + '" aria-label="' + t('测试') + '">'+uiIcon('bolt')+'</button>' +
-          '<button class="btn btn-sm" onclick="resetAccount(' + jsArg(a.accountId) + ')" title="' + t('重置') + '" aria-label="' + t('重置') + '">'+uiIcon('reset')+'</button>' +
-          '<button class="btn btn-sm btn-danger" onclick="deleteAccount(' + jsArg(a.accountId) + ', this)" title="' + t('删除') + '" aria-label="' + t('删除') + '">'+uiIcon('close')+'</button>' +
+          '<button class="btn btn-sm" onclick="resetAccount(' + jsArg(a.accountId) + ')" title="' + t('Reset') + '" aria-label="' + t('Reset') + '">'+uiIcon('reset')+'</button>' +
         '</span></div></article>';
     }).join('');
   } catch (e) {
-    if (!loaded) { _accountsState = 'failed'; renderCredentialSummary(); }
-    toast(t('加载账号失败: ') + e.message, 'error');
+    if (!loaded && !_accountsFetched) {
+      _accountsState = 'failed';
+      const failedBody = _('accountTableBody');
+      if (failedBody) failedBody.innerHTML = '<tr><td colspan="12" class="empty">' + esc(t('Failed to load Cline accounts: ') + e.message) + ' <button type="button" class="btn btn-sm" onclick="loadAccounts()">' + esc(t('重试')) + '</button></td></tr>';
+      const cards = _('accountCards'); if (cards) cards.innerHTML = '';
+      renderCredentialSummary();
+    }
+    if (!_accountsFetched) toast(t('Failed to load Cline accounts: ') + e.message, 'error');
   }
 }
 
@@ -243,6 +249,7 @@ function countLabel(n, one, many) {
 
 function renderCredentialSummary() {
   applyCredentialAccess();
+  if (typeof renderConfigurationCredentials === 'function' && _('configurationCredentials')) { renderConfigurationCredentials(); return; }
   const box = _('credentialSummary');
   if (!box) return;
   if (!canManageCredentials()) { box.innerHTML = ''; return; }
@@ -388,22 +395,7 @@ async function resetSelectedAccounts(btn) {
 }
 
 async function deleteSelectedAccounts(btn) {
-  const ids = [..._checkedAccounts];
-  if (!ids.length) { toast(t('请先勾选要删除的账号'), 'info'); return; }
-  if (!(await showConfirm(t('确认删除选中的 ') + ids.length + t(' 个账号？此操作不可恢复')))) return;
-  const orig = btn ? btn.innerHTML : '';
-  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('删除中...'); }
-  let ok = 0, fail = 0;
-  for (const id of ids) {
-    try { await api('POST', '/accounts/delete', { accountId: id }); ok++; }
-    catch (e) { fail++; }
-  }
-  _checkedAccounts.clear();
-  if (btn) { btn.disabled = false; btn.innerHTML = orig; }
-  if (fail) toast(t('已删除 ') + ok + t(' 个，失败 ') + fail + t(' 个失败'), 'error');
-  else toast(t('已删除 ') + ok + t(' 个账号'), 'success');
-  await loadAccounts();
-  await loadStats();
+  toast(t('Native Cline connections are protected; delete actions are not available for this pool.'), 'info');
 }
 
 // 统一空值占位（缺失/未知）
@@ -555,15 +547,8 @@ async function testAllAccounts(btn) {
 }
 
 async function deleteAccount(id, btn) {
-  if (!(await showConfirm(t('确定删除此账号？')))) return;
-  const orig = btn ? btn.innerHTML : '';
-  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('删除中...'); }
-  try {
-    await api('POST', '/accounts/delete', { accountId: id });
-    toast(t('账号已删除'), 'success');
-    loadAccounts(); loadStats(); loadGlobal(false);
-  } catch (e) { toast(t('删除失败: ') + e.message, 'error'); }
-  finally { if (btn) { btn.disabled = false; btn.innerHTML = orig; } }
+  // Native Cline connections are protected in the UI and by the admin API.
+  toast(t('Native Cline connections are protected and cannot be deleted here.'), 'info');
 }
 
 async function resetAccount(id) {
@@ -577,18 +562,7 @@ async function resetAccount(id) {
 
 let _deleteAllAccountsBusy = false;
 async function deleteAllAccounts(btn) {
-  if (_deleteAllAccountsBusy || (btn && btn.disabled)) return;
-  if (!(await showConfirm(t('确定删除所有 Cline 账号及其账号内状态？客户端 API 密钥、模型、默认模型和监听设置将保留。此操作不可撤销。')))) return;
-  if (_deleteAllAccountsBusy || (btn && btn.disabled)) return;
-  _deleteAllAccountsBusy = true;
-  const orig = btn ? btn.innerHTML : '';
-  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('删除中...'); }
-  try {
-    await api('POST', '/accounts/delete-all', {});
-    toast(t('全部 Cline 账号已删除；客户端 API 密钥和独立配置已保留'), 'success');
-    await Promise.all([loadAccounts(), loadStats(), loadGlobal(false)]);
-  } catch (e) { toast(t('删除失败: ') + e.message, 'error'); }
-  finally { _deleteAllAccountsBusy = false; if (btn) { btn.disabled = false; btn.innerHTML = orig; } }
+  toast(t('原生 Cline 连接受保护，不能批量删除。'), 'info');
 }
 
 async function refreshAllTokens(btn) {
@@ -615,9 +589,17 @@ async function startOAuth() {
     const s = d.data;
     _('oauthStatus').textContent = t('请在浏览器中打开链接并输入代码');
     const u = _('oauthUrl');
-    u.textContent = s.verificationUri;
-    u.href = '#';
-    u.onclick = async function(e) { e.preventDefault(); await openExternal(s.verificationUri); };
+    const verificationURL = typeof externalHttpURL === 'function' ? externalHttpURL(s.verificationUri) : (s.verificationUri || '');
+    u.textContent = verificationURL || s.verificationUri || '';
+    if (verificationURL) {
+      u.href = verificationURL;
+      u.target = '_blank';
+      u.rel = 'noopener noreferrer';
+      u.onclick = function(e) { return openExternalLink(e, verificationURL); };
+    } else {
+      u.href = '#';
+      u.onclick = function(e) { e.preventDefault(); return false; };
+    }
     _('oauthUserCode').textContent = s.userCode;
     let pollFails = 0;
     const poll = setInterval(async () => {

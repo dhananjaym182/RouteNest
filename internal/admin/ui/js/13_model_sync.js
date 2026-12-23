@@ -414,7 +414,7 @@ async function runModelSyncSource(src) {
 }
 
 function setModelSyncControlsBusy(busy, trigger, done, total) {
-  document.querySelectorAll('[data-model-sync], #syncAllModelsBtn').forEach(b => {
+  document.querySelectorAll('[data-model-sync], #syncAllModelsBtn, #configurationSyncBtn').forEach(b => {
     if (busy) {
       if (b._origHTML === undefined) b._origHTML = b.innerHTML;
       b.disabled = true;
@@ -489,7 +489,7 @@ async function runModelSyncBatch(sources, trigger) {
 
 async function syncAllModels() {
   if (_modelSyncAllBusy || !modelSyncCanRemove()) return;
-  const btn = _('syncAllModelsBtn');
+  const btn = _('configurationSyncBtn') || _('syncAllModelsBtn');
   if (btn) btn.disabled = true;
   const sources = await connectedModelSyncSources();
   await runModelSyncBatch(sources, btn);

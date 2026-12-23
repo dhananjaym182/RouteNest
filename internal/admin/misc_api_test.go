@@ -35,8 +35,8 @@ func TestRequestLogsClearAdapter(t *testing.T) {
 
 // The version envelope keeps its keys; error appears only when the check failed.
 func TestVersionCheckEnvelope(t *testing.T) {
-	ok := versionCheckData(buildinfo.VersionStatus{Current: "v1", Latest: "v2", ReleaseURL: "u", PublishedAt: "p", CheckedAtMillis: 7, UpdateAvailable: true})
-	for _, k := range []string{"current", "latest", "releaseURL", "publishedAt", "checkedAt", "updateAvailable"} {
+	ok := versionCheckData(buildinfo.VersionStatus{Current: "v1", Latest: "v2", ReleaseName: "Release", ReleaseNotes: "Notes", ReleaseURL: "u", PublishedAt: "p", CheckedAtMillis: 7, UpdateAvailable: true})
+	for _, k := range []string{"current", "latest", "releaseName", "releaseNotes", "releaseURL", "publishedAt", "checkedAt", "updateAvailable"} {
 		if _, found := ok[k]; !found {
 			t.Errorf("envelope missing %q", k)
 		}

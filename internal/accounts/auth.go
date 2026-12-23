@@ -1,14 +1,18 @@
 package accounts
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"routenest/internal/domain"
 	"routenest/internal/platform"
@@ -144,35 +148,80 @@ const ClineAPIBase = clineupstream.DefaultAPIBase
 // OpenBrowser opens a URL in the user's browser (exported for root admin ops).
 func OpenBrowser(url string) error { return openBrowser(url) }
 
-func openBrowser(url string) error {
-	var cmd string
-	var args []string
-
-	switch {
-	case isWindows():
-		cmd = "rundll32"
-		args = []string{"url.dll,FileProtocolHandler", url}
-	default:
-		// Try common browser openers
-		for _, candidate := range []string{"xdg-open", "open", "gnome-open"} {
-			if _, err := os.Stat("/usr/bin/" + candidate); err == nil {
-				cmd = candidate
-				break
-			}
-			if _, err := os.Stat("/usr/local/bin/" + candidate); err == nil {
-				cmd = candidate
-				break
-			}
-		}
-	}
-
-	if cmd == "" {
-		return fmt.Errorf("no browser opener found")
-	}
-
-	return platform.RunCommand(cmd, args...)
+type browserOpener struct {
+	name string
+	args []string
 }
 
-func isWindows() bool {
-	return strings.Contains(strings.ToLower(os.Getenv("OS")), "windows")
+func browserOpeners(goos string) []browserOpener {
+	switch goos {
+	case "windows":
+		return []browserOpener{{name: "rundll32", args: []string{"url.dll,FileProtocolHandler"}}}
+	case "darwin":
+		return []browserOpener{{name: "open"}}
+	default:
+		return []browserOpener{
+			{name: "xdg-open"},
+			{name: "gio", args: []string{"open"}},
+			{name: "gnome-open"},
+			{name: "sensible-browser"},
+			{name: "x-www-browser"},
+		}
+	}
+}
+
+// openBrowser reports success only after a browser opener has started without
+// an immediate failure. Detached systems such as a headless service often have
+// xdg-open installed but no browser or display; its non-zero exit must surface
+// as an error instead of a false success toast in the console.
+func openBrowser(rawURL string) error {
+	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
+		return fmt.Errorf("unsupported browser URL")
+	}
+	return openBrowserWith(rawURL, browserOpeners(runtime.GOOS), exec.LookPath, 4*time.Second)
+}
+
+func openBrowserWith(rawURL string, openers []browserOpener, lookPath func(string) (string, error), wait time.Duration) error {
+	var lastErr error
+	for _, opener := range openers {
+		path, err := lookPath(opener.name)
+		if err != nil {
+			if lastErr == nil {
+				lastErr = err
+			}
+			continue
+		}
+		args := append(append([]string(nil), opener.args...), rawURL)
+		cmd := exec.Command(path, args...)
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		if err := cmd.Start(); err != nil {
+			lastErr = err
+			continue
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		timer := time.NewTimer(wait)
+		select {
+		case err := <-done:
+			timer.Stop()
+			if err == nil {
+				return nil
+			}
+			detail := strings.TrimSpace(stderr.String())
+			if detail != "" {
+				lastErr = fmt.Errorf("%s: %w: %s", opener.name, err, detail)
+			} else {
+				lastErr = fmt.Errorf("%s: %w", opener.name, err)
+			}
+		case <-timer.C:
+			// The opener is still running and has not reported failure yet;
+			// treat that as launched instead of waiting for the browser exit.
+			return nil
+		}
+	}
+	if lastErr != nil {
+		return fmt.Errorf("no browser opener succeeded: %w", lastErr)
+	}
+	return fmt.Errorf("no browser opener found")
 }

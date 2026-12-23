@@ -35,6 +35,8 @@ func versionCheckData(st buildinfo.VersionStatus) map[string]any {
 	data := map[string]any{
 		"current":         st.Current,
 		"latest":          st.Latest,
+		"releaseName":     st.ReleaseName,
+		"releaseNotes":    st.ReleaseNotes,
 		"releaseURL":      st.ReleaseURL,
 		"publishedAt":     st.PublishedAt,
 		"checkedAt":       st.CheckedAtMillis,

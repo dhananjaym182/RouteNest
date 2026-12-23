@@ -1,0 +1,68 @@
+<div id="tab-settings" class="tab-panel system-page settings-page" style="display:none">
+  <div class="page-header">
+    <div>
+      <div class="page-kicker">系统</div>
+      <div class="large-title">系统设置</div>
+      <div class="large-subtitle">管理界面外观、语言与模型访问范围；高级路由、安全和接入选项集中在下方入口。</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><span>界面与语言</span></div>
+    <div class="section-desc">这些偏好保存在当前浏览器或设备，修改后立即生效。</div>
+    <div class="section-body">
+      <div class="settings-preference-grid">
+        <div class="field">
+          <span class="settings-field-label" id="settingsThemeLabel">主题</span>
+          <div class="seg settings-seg" role="group" aria-labelledby="settingsThemeLabel">
+            <button type="button" data-theme-opt="light" onclick="setTheme('light')">浅色</button>
+            <button type="button" data-theme-opt="dark" onclick="setTheme('dark')">深色</button>
+          </div>
+          <div class="field-hint">切换浅色或深色界面。</div>
+        </div>
+        <div class="field">
+          <span class="settings-field-label" id="settingsLanguageLabel">语言</span>
+          <div class="seg settings-seg" role="group" aria-labelledby="settingsLanguageLabel">
+            <button type="button" data-lang-opt="en" onclick="setLang('en')" aria-pressed="true">English</button>
+            <button type="button" data-lang-opt="zh" onclick="setLang('zh')" aria-pressed="false">中文</button>
+          </div>
+          <div class="field-hint">切换管理界面语言，无需重新加载页面。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><span>模型访问范围</span></div>
+    <div class="section-desc">与顶栏「模型范围」是同一个全局开关：影响客户端可见模型与请求可用范围，不改变管理页的模型清单。</div>
+    <div class="section-body">
+      <div class="form-row">
+        <div class="field settings-scope-field">
+          <label for="settingsModelScope">模型范围</label>
+          <select id="settingsModelScope" onchange="setModelScope(this.value)">
+            <option value="all">全部模型（免费与付费）</option>
+            <option value="free">仅免费模型</option>
+            <option value="paid">仅付费模型</option>
+          </select>
+          <div class="field-hint">选择「仅免费模型」可避免意外产生费用；该设置会持久化到服务端并立即影响客户端模型列表与路由。</div>
+        </div>
+      </div>
+      <div id="settingsModelScopeReadOnly" class="security-note" role="status" hidden>当前角色没有修改路由配置的权限（需要 provider.write）。模型范围由持有权限的管理员管理。</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><span>高级设置</span></div>
+    <div class="section-desc">按职责进入专用配置页；每个入口只打开对应页面，不改变其他配置。</div>
+    <div class="section-body">
+      <div class="settings-hub" aria-label="高级设置入口">
+        <button type="button" class="settings-hub-card" onclick="showPageSubTab('routing','config')"><strong>路由策略</strong><span>默认模型、轮询策略、回退链与模型范围</span></button>
+        <button type="button" class="settings-hub-card" onclick="showPageSubTab('routing','tuning')"><strong>运行调优</strong><span>重试、流式、亲和和错误规则</span></button>
+        <button type="button" class="settings-hub-card" onclick="switchTab('network')"><strong>全局出口代理</strong><span>所有 Provider 共用的代理池与出口策略</span></button>
+        <button type="button" class="settings-hub-card" onclick="switchTab('security')"><strong>管理员安全</strong><span>密码、恢复码、用户权限、会话与单点登录</span></button>
+        <button type="button" class="settings-hub-card" onclick="showPageSubTab('security','devices')"><strong>设备与会话</strong><span>活动会话、桌面登录与受信任设备</span></button>
+        <button type="button" class="settings-hub-card" onclick="switchTab('quickstart')"><strong>客户端接入</strong><span>Base URL、协议与快速验证示例</span></button>
+      </div>
+    </div>
+  </div>
+</div>

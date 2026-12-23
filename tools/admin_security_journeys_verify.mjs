@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const TABS = ['dashboard', 'providers', 'credentials', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'about', 'quickstart'];
+const TABS = ['dashboard', 'providers', 'credentials', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'];
 const ALIASES = { global: 'providers', accounts: 'credentials', import: 'credentials', upstreams: 'network' };
 const AUTH_COOKIE = 'cline_admin_session';
 const CSRF_COOKIE = 'routenest_admin_csrf';
@@ -175,7 +175,7 @@ export async function runVerification(environment = process.env) {
       loginResponse: 'Immediate UI reload can evict the login response body in Chromium. Login requires HTTP 200 plus a fresh authenticated session API response and authenticated principal/owner DOM, never visibility or status alone.',
       deviceFixtures: 'none; a nonempty initial device list is rejected',
       nativeErrorPresentation: 'Browser-only production guard invoked directly to inspect its real error presentation; no native transition or OS failure is simulated.',
-      navigation: '13 canonical sidebar destinations and four aliases at 1440/light/EN and 390/dark/ZH, plus signed-out #login/#recover refresh and real back/forward; comprehensive authenticated history/font/width coverage remains in the navigation harness',
+      navigation: '15 canonical sidebar destinations, the dedicated API Keys sub-destination, and four aliases at 1440/light/EN and 390/dark/ZH, plus signed-out #login/#recover refresh and real back/forward; comprehensive authenticated history/font/width coverage remains in the navigation harness',
       accessibility: 'Targeted computed sRGB text contrast, semantics, target size/spacing, keyboard page flow, reduced-motion and reflow checks; not a WCAG conformance audit.',
       zoom: '200%/400% desktop equivalent: effective layout viewport 720/360 CSS px with Chromium device scale 2/4, verified from innerWidth, DPR and layout; not native browser-menu zoom.',
       auxiliaryErrors: 'Provider/model/network/update reads are diagnostic-only unless authentication, route ownership or tested security UI fails. No provider mutation controls are used; server-side upstream egress is not observable here.',
@@ -939,7 +939,7 @@ export async function runVerification(environment = process.env) {
     for (const cell of [{ width: 1440, theme: 'light', language: 'en' }, { width: 390, theme: 'dark', language: 'zh' }]) {
       await preference(page, cell.theme, cell.language);
       await page.setViewportSize({ width: cell.width, height: 1000 });
-      equal(await page.locator('.nav-item[data-tab]').evaluateAll(items => items.map(item => item.dataset.tab)), TABS, 'all 13 canonical destinations are registered', 'navigationChecks');
+      equal(await page.locator('.nav-item[data-tab]').evaluateAll(items => items.map(item => item.dataset.tab)), TABS, 'all 15 canonical destinations are registered', 'navigationChecks');
       for (const tab of TABS) {
         currentStep = 'navigation/' + cell.width + '/' + tab;
         await dismissNotice(page);
@@ -1249,9 +1249,9 @@ export async function selfTests() {
     assert.equal(retryDelay('12'), 12100);
     for (const value of ['0', '16', '-1', '1.5', undefined, 'Wed, 1 Jan', 'Infinity']) assert.equal(retryDelay(value), null);
   });
-  test('route inventory retains 13 routes, four canonical aliases, and real surface scopes', () => {
-    assert.equal(TABS.length, 13);
-    assert.equal(new Set(TABS).size, 13);
+  test('route inventory retains 15 routes, four canonical aliases, and real surface scopes', () => {
+    assert.equal(TABS.length, 15);
+    assert.equal(new Set(TABS).size, 15);
     assert.equal(Object.keys(ALIASES).length, 4);
     assert.ok(Object.values(ALIASES).every(value => TABS.includes(value)));
     assert.equal(SCOPES.security, '#tab-security');

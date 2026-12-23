@@ -1,0 +1,14 @@
+{
+  "id": "malibu",
+  "name": "Malibu",
+  "baseURL": "https://api.malibu.tech/v1",
+  "notes": "Uncensored and private AI router with OpenAI- and Anthropic-compatible APIs; 1M free tokens/day on eligible accounts. Key: malibu.tech",
+  "freeTier": true,
+  "kind": "freeTier",
+  "modelsFetcher": {
+    "url": "https://api.malibu.tech/v1/models",
+    "type": "openai"
+  },
+  "featured": true,
+  "logo": "/admin/assets/providers/malibu.png"
+}

@@ -7,7 +7,7 @@
    classes. The goals come from docs/ui/reference-design-comparison.md:
 
      1. one radius scale, one elevation scale, one card padding rhythm;
-     2. one page-header composition for all 13 routes;
+     2. one page-header composition for all admin routes;
      3. one filter/toolbar row that never wraps into ragged lines;
      4. table density and numeric alignment that match the reference tables;
      5. WCAG AA text contrast in both themes (token values only — hues kept);

@@ -1,0 +1,156 @@
+/* Shared operational configuration surface. Reuse existing tokens and controls. */
+.configuration-page .page-kicker{display:none}
+.configuration-page .page-header{margin-bottom:14px}
+.configuration-page .page-header .large-subtitle{max-width:72ch}
+.configuration-page .page-subtabs{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+.configuration-page .system-section{border-color:var(--border);box-shadow:none}
+.configuration-page .section-title{padding-bottom:4px;gap:8px;flex-wrap:wrap}
+.configuration-page .section-desc{max-width:85ch;line-height:1.5}
+.configuration-page .system-toolbar{padding:12px 16px;border-top:1px solid var(--border2);border-bottom:1px solid var(--border2);background:var(--surface2)}
+.configuration-page .system-toolbar-grid{gap:10px}
+.configuration-page .system-toolbar .field label{font-size:12px;color:var(--text2);margin-bottom:4px}
+.configuration-page .system-stat span{font-size:12px}
+.configuration-page .system-stat strong{font-size:22px}
+.configuration-page .mgmt-table th{white-space:nowrap}
+.configuration-page .mgmt-table td{vertical-align:middle}
+.configuration-page .mgmt-table td small{display:block;margin-top:3px}
+.configuration-page .mgmt-actions{align-items:center;gap:4px;flex-wrap:wrap}
+.configuration-page .mgmt-actions .btn{white-space:nowrap}
+.configuration-page .mgmt-id{font-size:11.5px;overflow-wrap:anywhere;display:block}
+.configuration-page .mgmt-name{font-weight:550;overflow-wrap:anywhere}
+.configuration-page .mgmt-provider-cell{gap:10px}
+.configuration-page .mgmt-link{border:0;background:none;color:var(--accent);cursor:pointer;padding:2px 0;text-decoration:underline;text-underline-offset:2px;font:inherit;text-align:left;max-width:100%;overflow-wrap:anywhere;white-space:nowrap}
+.configuration-page .mgmt-provider-name{border:0;background:transparent;padding:6px;color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;min-width:28px;min-height:30px}
+.configuration-page .mgmt-provider-name svg{width:16px;height:16px;transition:transform .15s ease}
+.configuration-page .mgmt-provider-name.open svg{transform:rotate(90deg)}
+.configuration-page .config-actions .btn{min-height:28px;padding:3px 9px;font-size:12px}
+.configuration-page .config-protected{font-size:11.5px;color:var(--text2);padding:3px 4px;white-space:nowrap}
+.configuration-page .config-action-result,.configuration-page .config-result{display:inline-flex;max-width:230px;font-size:11.5px;overflow-wrap:anywhere}
+.configuration-page .config-result:empty,.configuration-page .config-action-result:empty{display:none}
+.configuration-page .config-capabilities{font-size:12px;color:var(--text2);line-height:1.4}
+.configuration-page .config-account-count{font-variant-numeric:tabular-nums;font-weight:600}
+.configuration-page .config-account-count.ok{color:var(--green)}
+.configuration-page .config-account-count.warn{color:var(--text2)}
+.configuration-page .credential-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.configuration-page .credential-summary-tile{min-width:0}
+.configuration-page .credential-boundary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
+.configuration-page .credential-boundary>div{padding:10px 12px}
+.configuration-page .credential-diagnostics{margin:0 0 16px;border:1px solid var(--border);background:var(--surface)}
+.configuration-page .credential-diagnostics>summary{padding:13px 16px;font-weight:550;cursor:pointer}
+.configuration-page .credential-diagnostics-body{padding:0 16px}
+.configuration-page .credential-diagnostics .metric-section{border:0;box-shadow:none}
+.configuration-page .provider-native-entry{gap:10px;flex-wrap:wrap}
+.configuration-page .provider-native-entry .btn{margin:0}
+.configuration-page details.config-provider-extra{margin-top:8px}
+.configuration-page details.config-provider-extra>summary{font-size:12px;color:var(--text2);cursor:pointer;margin:0}
+.configuration-page .prov-expand-meta{gap:4px 16px;flex-wrap:wrap}
+.configuration-page .prov-expand-meta>span{overflow-wrap:anywhere}
+.configuration-page #providerSetup .connect-provider-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.configuration-page #providerSetup .connect-provider-choice{min-width:0;text-align:left}
+.configuration-page #providerSetup .connect-provider-choice strong{overflow-wrap:anywhere}
+.configuration-page #providerSetup .connect-provider-choice small{line-height:1.4}
+.configuration-page .setup-selected-title{font-size:17px;margin:10px 0 6px}
+.configuration-page .drawer-edit .drawer-body{padding-bottom:24px}
+.configuration-page .drawer-edit .form-row{min-width:0}
+.configuration-page .drawer-edit .field input,.configuration-page .drawer-edit .field select,.configuration-page .drawer-edit .field textarea{max-width:100%;min-width:0;box-sizing:border-box}
+.configuration-page .drawer-edit .drawer-group{min-width:0;padding-bottom:14px}
+.configuration-page .drawer-edit .form-group-label{font-weight:650}
+.configuration-page .drawer-edit .provider-editor-advanced>summary{cursor:pointer;padding:10px 0;font-weight:550}
+.configuration-page .drawer-edit .drawer-footer{position:sticky;bottom:0;background:var(--surface);z-index:2;box-shadow:0 -1px 0 var(--border);flex-wrap:wrap;gap:6px}
+.configuration-page .drawer-edit .drawer-footer .note-sm{max-width:100%;overflow-wrap:anywhere}
+.configuration-page .drawer-edit .provider-auth-setup{padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);display:grid;gap:8px}
+.configuration-page .drawer-edit .provider-auth-setup[hidden]{display:none}
+.configuration-page .drawer-edit .provider-auth-setup p{margin:0}
+.configuration-page .drawer-edit .conn-pick-box{max-height:160px;overflow:auto}
+.configuration-page #configurationOfferingList .system-empty{display:grid;justify-items:start;gap:10px}
+.configuration-page #configurationOfferingList .config-offering-detail>td{background:var(--surface2);padding:10px 16px}
+.configuration-page .config-offering-detail dl.config-kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 20px;margin:10px 0}
+.configuration-page .config-kv dt{font-size:11px;color:var(--text2);margin-bottom:3px}
+.configuration-page .config-kv dd{margin:0;font-size:12px;overflow-wrap:anywhere}
+.configuration-page .config-offering-more summary{cursor:pointer;color:var(--text2);font-size:12px}
+.configuration-page .config-offering-table caption{text-align:left}
+.configuration-page .offering-table-wrap{border:0}
+.configuration-page .provider-family-editor-group{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px}
+.configuration-page .model-row-main{min-width:0}
+.configuration-page .model-row-id{overflow-wrap:anywhere}
+.configuration-page .credential-compact-item{min-width:0}
+.configuration-page .credential-compact-item .pc-line2{overflow-wrap:anywhere}
+.configuration-page .config-offering-table{table-layout:fixed;width:100%;min-width:0}
+.configuration-page .config-offering-table th:nth-child(1){width:30px}
+.configuration-page .config-offering-table th:nth-child(2){width:18%}
+.configuration-page .config-offering-table th:nth-child(3){width:12%}
+.configuration-page .config-offering-table th:nth-child(4){width:9%}
+.configuration-page .config-offering-table th:nth-child(5){width:9%}
+.configuration-page .config-offering-table th:nth-child(6){width:8%}
+.configuration-page .config-offering-table th:nth-child(7){width:10%}
+.configuration-page .config-offering-table th:nth-child(8){width:9%}
+.configuration-page .config-offering-table th:nth-child(9){width:19%}
+.configuration-page .config-offering-table td{min-width:0;overflow-wrap:anywhere}
+.configuration-page .config-offering-table td small.mgmt-id{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.configuration-page .config-offering-table td:nth-child(9) .mgmt-actions{gap:3px}
+.configuration-page .config-offering-table td:nth-child(9) .btn{font-size:11.5px;padding:3px 7px}
+.configuration-page .config-offering-table td:nth-child(9) .config-result{max-width:100%}
+.configuration-page .config-offering-cards{display:none;gap:8px}
+.configuration-page .config-offering-card{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);min-width:0}
+.configuration-page .config-offering-card .pc-line1{min-width:0;flex-wrap:wrap}
+.configuration-page .config-offering-card .pc-line1 .mgmt-link{flex:1 1 180px;min-width:0}
+.configuration-page .config-offering-card .pc-line2{min-width:0;flex-wrap:wrap}
+.configuration-page .config-offering-card .pc-actions{flex-wrap:wrap}
+.configuration-page .config-offering-card-detail summary{font-size:12px;color:var(--text2);cursor:pointer}
+.configuration-page .config-offering-card-detail .config-kv{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0 0}
+@media(max-width:760px){
+ .configuration-page .offering-table-wrap{display:none}
+ .configuration-page .config-offering-cards{display:grid}
+}
+@media(max-width:900px){
+ .configuration-page .credential-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .configuration-page .config-offering-detail dl.config-kv{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .configuration-page #providerSetup .connect-provider-grid{grid-template-columns:minmax(0,1fr)}
+ .configuration-page .provider-table th:nth-child(4),.configuration-page .provider-table td:nth-child(4){display:none}
+}
+@media(max-width:640px){
+ .configuration-page .page-header .large-subtitle{font-size:13px;line-height:1.5}
+ .configuration-page .credential-summary{gap:8px}
+ .configuration-page .config-offering-detail dl.config-kv{grid-template-columns:minmax(0,1fr)}
+ .configuration-page .system-toolbar{padding:10px 12px}
+ .configuration-page .subscription,.configuration-page .subtab{white-space:nowrap}
+ .configuration-page .section-title .title-tools{max-width:100%;flex-wrap:wrap}
+ .configuration-page .mgmt-provider-cell .provider-logo-stack{flex:none}
+ .configuration-page .drawer-edit .drawer-footer .btn{flex:1 1 auto}
+ .configuration-page .drawer-edit .drawer-footer .note-sm{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){.configuration-page *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Settings and Updates workspace pages */
+.settings-page .settings-preference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.settings-page .settings-field-label{display:block;margin-bottom:6px;color:var(--text2);font-size:14px;font-weight:500}
+.settings-page .settings-seg{display:inline-flex;min-width:210px;max-width:100%}
+.settings-page .settings-seg button{min-height:36px;padding:6px 18px}
+.settings-page .settings-scope-field{max-width:440px}
+.settings-page .settings-hub{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:0}
+.settings-page .settings-hub-card{min-height:112px}
+.updates-page .updates-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.updates-page .updates-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin:0 0 14px}
+.updates-page .updates-facts>div{min-width:0;padding:10px 12px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface2)}
+.updates-page .updates-facts dt{margin:0 0 4px;color:var(--text3);font-size:12px;font-weight:600}
+.updates-page .updates-facts dd{margin:0;color:var(--text);font-size:13px;overflow-wrap:anywhere}
+.updates-page .updates-facts code{font-family:var(--font-mono);font-size:13px}
+.updates-page .updates-result{padding:10px 12px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text2);font-size:13px;line-height:1.55}
+.updates-page .updates-result.is-positive{border-color:color-mix(in srgb,var(--green) 35%,var(--border));background:var(--green-soft);color:var(--text)}
+.updates-page .updates-result.is-warning{border-color:color-mix(in srgb,var(--yellow) 40%,var(--border));background:var(--yellow-soft);color:var(--text)}
+.updates-page .updates-result.is-negative{border-color:color-mix(in srgb,var(--red) 35%,var(--border));background:var(--red-soft);color:var(--text)}
+.updates-page .updates-release-summary{display:grid;gap:6px;min-height:64px;color:var(--text2);font-size:13px;line-height:1.55}
+.updates-page .updates-release-title{color:var(--text);font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.updates-page .updates-release-meta{color:var(--text3);font-size:12px;overflow-wrap:anywhere}
+.updates-page .updates-release-notes{margin-top:12px;border-top:1px solid var(--border2);padding-top:10px}
+.updates-page .updates-release-notes>summary{cursor:pointer;color:var(--text2);font-size:13px;font-weight:600}
+.updates-page .updates-release-notes>div{margin-top:10px;max-height:280px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text2);font-size:12.5px;line-height:1.6}
+@media(max-width:900px){
+ .settings-page .settings-preference-grid,.updates-page .updates-grid{grid-template-columns:minmax(0,1fr)}
+ .settings-page .settings-hub{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ .settings-page .settings-seg{width:100%;min-width:0}
+ .settings-page .settings-hub{grid-template-columns:minmax(0,1fr)}
+ .updates-page .updates-facts{grid-template-columns:minmax(0,1fr)}
+}

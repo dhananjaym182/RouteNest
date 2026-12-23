@@ -12,7 +12,7 @@ RouteNest is a self-hosted AI gateway written in Go. Point your coding agents an
 [![Go](https://img.shields.io/badge/Go-1.26.11-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](#first-production-release)
-[![Provider definitions](https://img.shields.io/badge/Provider%20definitions-111-brightgreen)](#provider-coverage)
+[![Provider definitions](https://img.shields.io/badge/Provider%20definitions-112-brightgreen)](#provider-coverage)
 
 **Website:** [Product site](https://dhananjaym182.github.io/RouteNest/) · [Downloads](https://dhananjaym182.github.io/RouteNest/download/) · [Documentation index](https://dhananjaym182.github.io/RouteNest/docs/)
 
@@ -72,7 +72,7 @@ AI coding tools want one stable endpoint, while the services behind them rate-li
 ## Highlights
 
 - **One endpoint, several protocols.** OpenAI Chat Completions, a supported subset of the OpenAI Responses API, and Anthropic Messages, all on one port.
-- **A large provider catalog.** 111 built-in definitions (109 selectable presets), custom OpenAI-compatible endpoints, and local runtimes such as Ollama, vLLM, LM Studio and llama.cpp.
+- **A large provider catalog.** 112 built-in definitions (110 selectable presets), custom OpenAI-compatible endpoints, and local runtimes such as Ollama, vLLM, LM Studio and llama.cpp.
 - **Routing you can read.** Account pools, ordered combos, a global fallback chain, aliases, optional session affinity, and a read-only Route check.
 - **Free-first, never a cost promise.** A visible model-scope switch (all / free only / paid only) filters lists and routing, and ineligible models fall back automatically. See [Model discovery](#model-discovery) for what the free classification does and does not guarantee.
 - **Limits you control.** Per-provider daily, per-minute and token limits, with cooldowns visible under **Usage & Quotas**.
@@ -131,7 +131,7 @@ Clients using supported OpenAI or Anthropic request patterns can use RouteNest; 
 
 ## Supported providers
 
-A selection of the presets in the **Connect provider** directory. The full list of 109 is in the admin console, and [Provider coverage](#provider-coverage) explains how to read it.
+A selection of the presets in the **Connect provider** directory. The full list of 110 is in the admin console, and [Provider coverage](#provider-coverage) explains how to read it.
 
 <div align="center">
   <table>
@@ -471,7 +471,7 @@ Add a custom provider with its own base URL, key, model IDs, limits and egress p
 
 ## Provider coverage
 
-The built-in registry holds **111 provider definitions**. Two of them are fixed runtime providers (Cline and OpenCode Zen), so the **Connect provider** directory exposes **109 selectable presets**. Of those, **34** carry a `freeTier` provider-level hint and **9** use a browser or device login.
+The built-in registry holds **112 provider definitions**. Two of them are fixed runtime providers (Cline and OpenCode Zen), so the **Connect provider** directory exposes **110 selectable presets**. Of those, **35** carry a `freeTier` provider-level hint and **9** use a browser or device login. The Malibu preset is pinned first as a featured provider.
 
 `freeTier` and `kind` are display and grouping hints, not per-model access entitlements. Presets include seed model IDs and, where defined, a catalog fetcher. A registry entry does not establish that the service is currently reachable, that an account is entitled to a model, or that provider-specific features work.
 

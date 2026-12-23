@@ -731,6 +731,21 @@
     "logo": "/admin/assets/providers/lm-studio.png"
   },
   {
+    "id": "malibu",
+    "name": "Malibu",
+    "baseURL": "https://api.malibu.tech/v1",
+    "notes": "Uncensored and private AI router with OpenAI- and Anthropic-compatible APIs; 1M free tokens/day on eligible accounts. Key: malibu.tech",
+    "freeTier": true,
+    "modelsFetcher": {
+      "url": "https://api.malibu.tech/v1/models",
+      "type": "openai"
+    },
+    "kind": "freeTier",
+    "provenance": "manual",
+    "featured": true,
+    "logo": "/admin/assets/providers/malibu.png"
+  },
+  {
     "id": "meganova-ai",
     "name": "MegaNova AI",
     "baseURL": "https://api.meganova.ai/v1",

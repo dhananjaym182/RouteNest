@@ -271,23 +271,18 @@ test('"select all" fallback reads account ids from data-account-id, not from the
   assert.ok(box && ids);
 });
 
-test('the Cline account pool has its own tab; OAuth connections no longer carry it', () => {
+test('provider credentials share one destination and Cline operational details live with that inventory', () => {
   const html = ui('html/pages/accounts.html');
-  const subpage = name => {
-    const start = html.indexOf(`data-subpage="${name}"`);
-    const rest = html.slice(start + 1);
-    const next = rest.search(/data-subpage="/);
-    return html.slice(start, next < 0 ? html.length : start + 1 + next);
-  };
-  assert.match(html, /<button[^>]*data-sub="cline"[^>]*>Cline 账号池<\/button>/);
-  const cline = subpage('cline'), conns = subpage('conns');
-  for (const id of ['accountTableBody', 'accountCards', 'accountPager', 'modelUsageSection', 'poolCapBar', 'statTotal']) {
-    assert.ok(cline.includes(`id="${id}"`), id + ' belongs to the Cline tab');
-    assert.ok(!conns.includes(`id="${id}"`), id + ' is not on the OAuth tab');
+  const tabs = [...html.matchAll(/<button[^>]*data-sub="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(tabs, ['conns', 'client-keys'], 'no dedicated Cline, OAuth or API navigation split');
+  const conns = html.slice(html.indexOf('data-subpage="conns"'), html.indexOf('data-subpage="client-keys"'));
+  for (const id of ['accountTableBody', 'accountCards', 'accountPager', 'modelUsageSection', 'poolCapBar', 'statTotal', 'configurationCredentials', 'clineCredentialDiagnostics']) {
+    assert.ok(conns.includes(`id="${id}"`), id + ' belongs to the unified credential view');
   }
-  assert.ok(conns.includes('id="connectionsList"') && conns.includes('data-conn-provider-groups'));
+  assert.ok(conns.includes('id="connectionsList"') && conns.includes('id="configurationCredentials"'));
+  assert.ok(!conns.includes('data-conn-provider-groups'), 'credentials do not duplicate the OAuth integration directory');
   assert.equal((html.match(/data-sub="/g) || []).length, (html.match(/data-subpage="/g) || []).length, 'every tab has a sub-page');
-  assert.match(ui('js/02_nav.js'), /sub === 'pool'\) sub = 'cline'/, 'dashboard "pool" links land on the Cline tab');
+  assert.doesNotMatch(html, /data-sub="cline"|data-sub="inventory"/, 'old split management tabs are not canonical');
   assert.match(html, /onclick="refreshCredentials\(\)">刷新/);
   assert.match(html, /id="credentialAccessNote"[^>]*hidden/);
 });
@@ -307,12 +302,8 @@ test('the page says which credentials RouteNest uses upstream and which keys cli
   assert.match(subtitle, /RouteNest 调用上游服务/, 'subtitle names the upstream direction');
   assert.match(subtitle, /客户端调用 RouteNest/, 'subtitle names the inbound direction');
 
-  const tabs = [...html.matchAll(/<button[^>]*title="([^"]+)"[^>]*class="subtab[^"]*"[^>]*data-sub="([^"]+)"/g)].map(m => [m[2], m[1]]);
-  assert.deepEqual(tabs.map(([sub]) => sub), ['conns', 'cline', 'inventory', 'client-keys']);
-  for (const [sub, title] of tabs) {
-    assert.match(title, sub === 'client-keys' ? /^入站：/ : /^上游：/, sub + ' tooltip states its direction');
-    assert.ok(title in dictionary, sub + ' tooltip has an English entry');
-  }
-  assert.ok(subtitle in dictionary, 'subtitle has an English entry');
+  const tabs = [...html.matchAll(/<button[^>]*class="subtab[^"]*"[^>]*data-sub="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(tabs, ['conns', 'client-keys']);
   assert.match(html, /data-sub="client-keys"[^>]*>客户端 API 密钥</, 'the established "client API key" term is kept');
+  assert.match(html, /data-sub="conns">Provider 凭据</, 'the unified upstream inventory has no Cline-only duplicate');
 });

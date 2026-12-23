@@ -48,7 +48,7 @@ test('every new string has an English entry and the provider-filter note is accu
   const strings = [
     html.match(/class="large-subtitle">([^<]+)</)[1],
     ...[...html.matchAll(/<div class="(?:section-desc|field-hint)">([^<]+)<\/div>/g)].map(m => m[1]),
-    ...[...ui('html/pages/about.html').matchAll(/<strong>全局出口代理<\/strong><span>([^<]+)<\/span>/g)].map(m => m[1]),
+    ...[...ui('html/pages/settings.html').matchAll(/<strong>全局出口代理<\/strong><span>([^<]+)<\/span>/g)].map(m => m[1]),
   ].filter(s => /[\u4e00-\u9fff]/.test(s));
   assert.ok(strings.length >= 6);
   for (const s of strings) {

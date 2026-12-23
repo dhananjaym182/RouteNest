@@ -37,6 +37,7 @@ func clearAccountPool() error {
 }
 
 var adminAccountOps = &adminapi.AccountOps{
+	ProtectNative: true,
 	All:          snapshotAccounts,
 	Get:          accounts.GetAccountByID,
 	DoRefreshAll: refreshAllAccounts,

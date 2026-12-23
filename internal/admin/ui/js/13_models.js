@@ -555,6 +555,7 @@ function renderModelList() {
     '</div>';
   }).join('');
   if (typeof renderProviderFamilyCatalogSection === 'function') renderProviderFamilyCatalogSection();
+  if (typeof configurationEnhanceModels === 'function') configurationEnhanceModels();
 }
 
 // 重绘后把焦点还给原来的控件（开关、测试按钮、列头排序等），键盘与读屏用户不会掉回页首
@@ -908,6 +909,7 @@ async function loadConfig(options = {}) {
     if (c.version) {
       if (_('settingVersion')) _('settingVersion').value = c.version;
       if (_('aboutVersion')) _('aboutVersion').textContent = t('版本 ') + c.version;
+      if (_('updatesCurrentVersion')) _('updatesCurrentVersion').textContent = c.version;
     }
     if (_('aboutApiAddr') && c.address) _('aboutApiAddr').textContent = c.address;
     if (_('aboutBuildRow') && c.build && (c.build.commit || c.build.date || c.build.goVersion)) {

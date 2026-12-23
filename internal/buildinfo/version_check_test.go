@@ -334,6 +334,31 @@ func (f versionCheckRoundTripFunc) RoundTrip(req *http.Request) (*http.Response,
 	return f(req)
 }
 
+func TestVersionCheckReleaseInformationIsExposedAndBounded(t *testing.T) {
+	var hits int32
+	longBody := strings.Repeat("界", maxReleaseNotesRunes+10)
+	body, err := json.Marshal(githubReleaseJSON{
+		TagName: "v0.2.0", Name: "RouteNest v0.2.0", Body: longBody,
+		HTMLURL: "https://github.com/dhananjaym182/RouteNest/releases/tag/v0.2.0",
+		PublishedAt: "2026-11-14T00:00:00Z",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, _ := releaseServer(string(body), http.StatusOK, &hits)
+	defer srv.Close()
+	defer resetVersionState(t, srv.URL)()
+
+	st := CurrentVersionStatus(false)
+	if st.ReleaseName != "RouteNest v0.2.0" || st.ReleaseURL == "" || st.PublishedAt == "" {
+		t.Fatalf("release metadata missing: %+v", st)
+	}
+	runes := []rune(st.ReleaseNotes)
+	if len(runes) != maxReleaseNotesRunes+1 || !strings.HasSuffix(st.ReleaseNotes, "…") {
+		t.Fatalf("release notes length = %d, want bounded notes with ellipsis", len(runes))
+	}
+}
+
 func TestVersionCheckUsesStableLatestEndpoint(t *testing.T) {
 	const endpoint = "https://api.github.com/repos/dhananjaym182/RouteNest/releases/latest"
 	if versionCheckURL != endpoint {

@@ -599,6 +599,57 @@ function toggleProvModelsAdv() {
   if (!open) { try { _('provModels').focus(); } catch (e) {} }
 }
 
+async function testProviderInstance(id, model, btn) {
+  const candidate = _globalData && (_globalData.instances || []).find(p => String(p.id) === String(id));
+  if (!candidate) return;
+  if (candidate.runtimeBuiltin) return setupProviderInstance(id);
+  if (typeof configurationManageable === 'function' ? !configurationManageable('provider.write') : typeof adminHasPermission === 'function' && !adminHasPermission('provider.write')) return;
+  const out = btn && btn.closest ? btn.closest('[data-prov], .drawer-group') : null;
+  const result = out && out.querySelector('.prov-row-test-out');
+  const original = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('Testing…'); }
+  if (result) result.textContent = '';
+  try {
+    let r;
+    if (String(id) === 'cline') {
+      const native = configurationCredentials(_globalData).find(c => c.native && c.status === 'active');
+      if (!native) throw new Error(t('没有可用于测试的活跃 Cline 账号'));
+      const d = await api('POST', '/accounts/test', { accountId: native.id.replace(/^cline:/, '') });
+      r = ((d.data && d.data.results) || [])[0] || { ok: false, error: t('Cline 未返回测试结果') };
+    } else if (String(id) === 'opencode' || candidate.runtimeBuiltin) {
+      if (!model) throw new Error(t('Select and save a model on this provider before testing'));
+      const d = await api('POST', '/models/test', { model: String(model), providerId: String(id) });
+      r = d.data || {};
+    } else {
+      const d = await api('POST', '/providers/test', { id: String(id), model: model || undefined });
+      r = d.data || {};
+    }
+    const label = r.ok ? formatNumber(r.durationMs || 0) + 'ms' : (tx(r.error) || t('Failed'));
+    if (result) result.innerHTML = renderTestResultHTML(!!r.ok, label);
+    else toast((r.ok ? t('Connectivity OK') : t('Connectivity failed')) + ': ' + label, r.ok ? 'success' : 'error');
+  } catch (e) {
+    if (result) result.innerHTML = renderTestResultHTML(false, tx(e.message));
+    else toast(t('Connectivity failed') + ': ' + tx(e.message), 'error');
+  } finally { if (btn) { btn.disabled = false; btn.innerHTML = original; } }
+}
+async function refreshProviderInstance(id, btn) {
+  if (!id && typeof refreshCredentials === 'function') return refreshCredentials();
+  if (typeof adminHasPermission === 'function' && !adminHasPermission('provider.write')) { toast(t('需要 Provider 写入权限'), 'error'); return; }
+  const candidate = _globalData && (_globalData.instances || []).find(p => String(p.id) === String(id));
+  const original = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('刷新中…'); }
+  try {
+    if (candidate && !candidate.runtimeBuiltin) {
+      const d = await api('POST', '/providers/recheck', { id: String(id) });
+      const r = d.data || {};
+      if (r && r.error) throw new Error(r.error);
+      toast(t('Provider 已重新检测') + (r.newQueued ? ' · ' + r.newQueued + ' ' + t('个新模型待审') : ''), 'success');
+    }
+    await refreshCredentials();
+    if (typeof loadProviders === 'function') await loadProviders();
+  } catch (e) { toast(t('刷新失败') + ': ' + tx(e.message), 'error'); }
+  finally { if (btn) { btn.disabled = false; btn.innerHTML = original; } }
+}
 async function saveProvider(btn, previewId) {
   // Token 配额：int64（可达 10^12）超出 parseInt 安全解析习惯，用 Number；空=0，非数值/负数校验拦截
   const tokenRaw = _('provTokenLimit').value.trim();
@@ -612,6 +663,12 @@ async function saveProvider(btn, previewId) {
     toast(t('Confirm joining the selected provider family before saving.'), 'error');
     const confirm = _('provFamilyJoinConfirm');
     if (confirm) confirm.focus();
+    return;
+  }
+  const name = _('provName'), base = _('provBaseURL');
+  if (!name || !name.value.trim() || !base || !base.value.trim()) {
+    toast(t('Enter a provider name and endpoint URL before saving.'), 'error');
+    if (name && !name.value.trim()) name.focus(); else if (base) base.focus();
     return;
   }
   const payload = {
@@ -654,10 +711,12 @@ async function saveProvider(btn, previewId) {
     const d = await api('POST', '/providers/save', payload);
     _provBaseData = payload; // 刚保存的状态即新基线（不重刷表单，避免服务端脱敏字段覆盖输入）
     rebaselineProvForm();
-    toast(t('Provider 已保存'), 'success');
+    const isNewName = isNew ? payload.name : '';
+    const savedId = (d && d.data && d.data.provider && d.data.provider.id) || '';
+    toast(t('Provider saved') + (isNew ? ': ' + isNewName : '') + ' · ' + t('Next: discover models or test connectivity.'), 'success');
     hideProviderEditor();
+    if (typeof refreshCredentials === 'function') await refreshCredentials(); else if (typeof loadGlobal === 'function') await loadGlobal(false);
     void refreshProviderModels();
-    // 保存后池状态已变：先失效预览缓存，再按需重新拉取（不能复用保存前的批次）
     invalidateImportPreviewCache();
     // 从免费/免密钥预设新建后，自动跑一次分级预览，弹出勾选导入（仍受控，不静默写入）
     if (isNew && _previewAfterSave) {
@@ -702,7 +761,8 @@ async function deleteProvider(id) {
     delete _provRowResults['test:' + id];
     delete _provRowResults['recheck:' + id];
     invalidateImportPreviewCache('id:' + id);
-    toast(t('已删除'), 'success');
+    toast(t('Provider 已删除'), 'success');
+    if (typeof refreshCredentials === 'function') await refreshCredentials();
     void refreshProviderModels();
   } catch (e) { toast(t('删除失败: ') + e.message, 'error'); }
 }

@@ -24,27 +24,8 @@
         </div>
       </div>
     </div>
-    <div class="drawer-group provider-family-editor-group">
-      <div class="form-group-label">Provider family</div>
-      <div class="field">
-        <label for="provFamily">Routing family</label>
-        <select id="provFamily" onchange="onProviderFamilyChoiceChange()">
-          <option value="__new__">New provider family</option>
-        </select>
-        <div class="field-hint" id="provFamilyIdentityNote">A new provider gets its own family unless you deliberately join an existing family.</div>
-      </div>
-      <div class="provider-family-editor-meta">
-        <div><span>Family</span><strong id="provFamilyName">New provider family</strong></div>
-        <div><span>Reserved alias</span><code id="provFamilyPrefix">—</code></div>
-      </div>
-      <div class="field-hint" id="provFamilyPreview" aria-live="polite"></div>
-      <label class="provider-family-join-confirm" id="provFamilyJoinConfirmWrap" hidden>
-        <input type="checkbox" id="provFamilyJoinConfirm">
-        <span>I confirm this provider instance belongs to the selected family. Its endpoint, model map and account pool remain instance-specific.</span>
-      </label>
-    </div>
     <div class="drawer-group" id="provCredentialGroup">
-      <div class="form-group-label">连接与凭据</div>
+      <div class="form-group-label">Connection &amp; authentication</div>
       <div class="field">
         <label>认证方式</label>
         <div class="auth-mode-grid" role="radiogroup" aria-label="认证方式">
@@ -72,11 +53,12 @@
         <div class="field-hint">使用勾选的登录账号轮换；限流或待重登账号会自动跳过。不选择账号时该 Provider 不会参与路由。</div>
       </div>
       <div class="field-hint" id="provAuthModeHint"></div>
+      <div id="provQuickTestResult" class="config-result" role="status" aria-live="polite"></div>
     </div>
     <div class="drawer-group" id="provModelsGroup">
-      <div class="form-group-label">模型与请求头 <span id="provModelsCount" class="grp-count"></span></div>
+      <div class="form-group-label">Models &amp; discovery <span id="provModelsCount" class="grp-count"></span></div>
       <div class="form-row row-mid">
-        <button type="button" id="provFetchModelsBtn" class="btn btn-sm btn-primary" onclick="fetchProviderModels(this)">选择模型</button>
+        <button type="button" id="provFetchModelsBtn" class="btn btn-sm btn-primary" onclick="fetchProviderModels(this)">Select models</button>
         <span class="hint-xs ml-8">从上游目录勾选（免费 / 付费分组），确认前不写入</span>
       </div>
       <div id="provModelsChips" class="chip-row mt-10" style="display:none"></div>
@@ -96,11 +78,27 @@
           <input type="text" id="provModels" class="w-full mono-plain" placeholder="z-ai/glm-5.3-flash, deepseek/deepseek-v4-flash" oninput="renderProvModelChips()">
         </div>
       </div>
-      <div class="form-row">
-        <div class="field f1"><label for="provHeaders">自定义请求头（每行 Key: Value，如 HTTP-Referer: https://mysite.com）</label><textarea id="provHeaders" rows="3"></textarea></div>
-      </div>
     </div>
-    <details class="provider-editor-advanced"><summary>高级设置</summary>
+    <details class="provider-editor-advanced"><summary>Advanced settings: routing family, scheduling, limits, headers, network and policy</summary>
+    <div class="drawer-group provider-family-editor-group">
+      <div class="form-group-label">Provider family</div>
+      <div class="field">
+        <label for="provFamily">Routing family</label>
+        <select id="provFamily" onchange="onProviderFamilyChoiceChange()">
+          <option value="__new__">New provider family</option>
+        </select>
+        <div class="field-hint" id="provFamilyIdentityNote">A new provider gets its own family unless you deliberately join an existing family.</div>
+      </div>
+      <div class="provider-family-editor-meta">
+        <div><span>Family</span><strong id="provFamilyName">New provider family</strong></div>
+        <div><span>Reserved alias</span><code id="provFamilyPrefix">—</code></div>
+      </div>
+      <div class="field-hint" id="provFamilyPreview" aria-live="polite"></div>
+      <label class="provider-family-join-confirm" id="provFamilyJoinConfirmWrap" hidden>
+        <input type="checkbox" id="provFamilyJoinConfirm">
+        <span>I confirm this provider instance belongs to the selected family. Its endpoint, model map and account pool remain instance-specific.</span>
+      </label>
+    </div>
     <div class="drawer-group">
       <div class="form-group-label">调度与限额</div>
       <div class="form-row">
@@ -121,7 +119,12 @@
       </div>
       <div class="field-hint">配额提示：<span id="provQuotaWinHint">Token 配额按月度重置（每月 1 日 UTC），0=不限。</span>填入免费层限额后，路由会在派发前自动避开打满额度的上游，改用组内其他 provider，不再拿 429 试错</div>
     </div>
-    </details>
+    <div class="drawer-group">
+      <div class="form-group-label">Headers &amp; network</div>
+      <div class="form-row">
+        <div class="field f1"><label for="provHeaders">Custom request headers (one Key: Value per line, e.g. HTTP-Referer: https://mysite.com)</label><textarea id="provHeaders" rows="3"></textarea></div>
+      </div>
+    </div>
     <div class="drawer-group">
       <div class="form-group-label">行为</div>
       <div class="form-row">
@@ -144,14 +147,15 @@
         <div class="field-hint" id="provAccessPolicyHint"></div>
       </div>
     </div>
+    </details>
   </div>
   <div class="drawer-footer">
-    <button class="btn btn-sm btn-primary" onclick="saveProvider(this)">保存 Provider</button>
-    <button class="btn btn-sm" onclick="hideProviderEditor()">取消</button>
+    <button class="btn btn-sm btn-primary" onclick="saveProvider(this)">Save provider</button>
+    <button class="btn btn-sm" onclick="hideProviderEditor()">Cancel</button>
     <span class="drawer-footer-sep"></span>
-    <button class="btn btn-sm" onclick="testProvider(this)">测试连通性</button>
-    <button class="btn btn-sm" onclick="previewModelImport(this)">导入分级预览</button>
-    <span id="provTestResult" class="note-sm ml-8"></span>
+    <button class="btn btn-sm" onclick="testProvider(this)">Test connectivity</button>
+    <button class="btn btn-sm" onclick="previewModelImport(this)">Discover &amp; review models</button>
+    <span id="provTestResult" role="status" aria-live="polite"></span>
   </div>
 </aside>
       <!-- 预设选择弹窗：按接入成本分组（免密钥 → 免费额度 → 含免费模型 → 本地 → 其他），顶部搜索即时过滤 -->

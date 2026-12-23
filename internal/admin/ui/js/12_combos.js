@@ -84,6 +84,16 @@ function renderCombosList() {
       '</tr>';
     }).join('') +
     '</tbody></table></div>';
+  // Give each cell a localized label for the card projection on narrow screens.
+  // The test shim exposes querySelectorAll() => [], so this stays browser-only.
+  if (typeof box.querySelectorAll === 'function') {
+    const comboLabels = [t('组合 ID'), t('名称'), t('分类'), t('条目'), t('状态'), t('操作')];
+    box.querySelectorAll('.combos-table tbody tr').forEach(tr => {
+      Array.prototype.forEach.call(tr.children || [], (cell, index) => {
+        if (comboLabels[index]) cell.setAttribute('data-label', comboLabels[index]);
+      });
+    });
+  }
 }
 
 // 一键复制组合 ID（列表与编辑器共用）
@@ -875,11 +885,11 @@ function renderComboTestModal() {
     if (!active.length) {
       summary.style.display = 'none';
     } else if (allOk) {
-      summary.textContent = t('✓ 全部通过');
+      summary.innerHTML = uiIcon('check') + '<span>' + esc(t('全部通过')) + '</span>';
       summary.className = 'model-source-badge zen';
       summary.style.display = '';
     } else if (fails) {
-      summary.textContent = fails + ' ✗ ' + t('失败');
+      summary.innerHTML = esc(String(fails)) + ' ' + uiIcon('close') + ' <span>' + esc(t('失败')) + '</span>';
       summary.className = 'model-source-badge remote';
       summary.style.display = '';
     } else {
@@ -902,7 +912,7 @@ function renderComboTestModal() {
       ? '<span class="combo-test-verdict mut">—</span>'
       : (res.ok
         ? '<span class="combo-test-verdict save-result ok">' + esc((res.durationMs || 0) + 'ms') + '</span>'
-        : '<span class="combo-test-verdict save-result err">✗</span>');
+        : '<span class="combo-test-verdict save-result err">' + uiIcon('close') + '</span>');
     const errHtml = res && !res.ok
       ? '<span class="combo-test-error" title="' + escAttr(res.error || '') + '">' + esc(res.error || '') + '</span>'
       : '';

@@ -13,6 +13,7 @@ import (
 // AccountOps serves account-pool maintenance: bulk refresh, bulk delete,
 // reset, connectivity tests, export, and opening external links.
 type AccountOps struct {
+	ProtectNative bool
 	// All returns a snapshot of every account.
 	All func() []*domain.Account
 	// Get returns one account by ID, or nil.
@@ -59,6 +60,10 @@ func (h *AccountOps) RefreshAll(w http.ResponseWriter, r *http.Request) {
 func (h *AccountOps) DeleteAll(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		httpx.WriteAPI(w, http.StatusMethodNotAllowed, httpx.Response{Error: h.msg(r, "method_not_allowed")})
+		return
+	}
+	if h.ProtectNative {
+		httpx.WriteAPI(w, http.StatusForbidden, httpx.Response{Error: "native_connection_protected"})
 		return
 	}
 	if h.ClearAll == nil {

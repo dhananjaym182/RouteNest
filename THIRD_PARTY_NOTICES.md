@@ -61,6 +61,10 @@ truncation were not included.
 The Apache License, Version 2.0 text is available at
 https://www.apache.org/licenses/LICENSE-2.0.
 
+## Malibu provider logo
+
+`internal/admin/ui/assets/providers/malibu.png` is the Malibu brand mark downloaded from https://malibu.tech/logo-mark.png and used only to identify the Malibu provider in the admin console. Malibu and its logo belong to their respective owners; no endorsement is implied.
+
 ## Provider and tool logos
 
 The 38 images in [`docs/assets/providers/`](docs/assets/providers/) were copied unmodified from the `public/providers/` directory of [9Router](https://github.com/decolua/9router) and are used only in the README to illustrate supported providers and clients.

@@ -325,11 +325,11 @@ test('credential issue links select the exact credential kind, not the provider 
   page.context.applyTab = tab => calls.push(['tab', tab]);
   page.context.switchPageSubTab = (tab, sub) => calls.push(['sub', tab, sub]);
   page.load(snapshot({ credentials }));
-  for (const [index, sub] of [[0, 'cline'], [1, 'conns'], [2, 'inventory'], [3, 'conns']]) {
+  for (const [index] of [[0], [1], [2], [3]]) {
     calls.length = 0;
     page.context.credentialID = credentials[index].id;
     page.run('openGlobalHealthCredential(credentialID, "a")');
-    assert.deepEqual(calls, [['tab', 'credentials'], ['sub', 'credentials', sub]]);
+    assert.deepEqual(calls, [['tab', 'credentials'], ['sub', 'credentials', 'conns']], 'all upstream credentials use the unified inventory view');
   }
   assert.match(page.html('globalHealthCredentials'), /openGlobalHealthCredential\(&quot;api-key:one&quot;/);
   const denied = createUI({ permission: false });
@@ -416,7 +416,7 @@ test('every new health label has English text and the route calls the independen
     const text = match[1].trim();
     if (/[\u4e00-\u9fff]/.test(text)) assert.ok(dictionary[text], 'missing English label: ' + text);
   }
-  assert.match(ui('js/02_nav.js'), /name === 'health'\).*loadGlobalHealth\(\)/);
+  assert.match(ui('js/02_nav.js'), /tab === 'health'\)\s*\{\s*loadGlobalHealth\(\)/);
   assert.match(markup, /id="globalHealthRefresh"[^>]*onclick="loadGlobalHealth\(\)"/);
   assert.match(markup, /aria-labelledby="globalHealthObservationTitle"/);
   assert.match(ui('css/43_pages_provider_health.css'), /#tab-health \.health-summary-grid\{[^}]*repeat\(4,minmax\(0,1fr\)\)/);

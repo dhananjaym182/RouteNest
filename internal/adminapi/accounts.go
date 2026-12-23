@@ -31,6 +31,9 @@ type RefreshedAccount struct {
 
 // Accounts serves Cline account pool administration.
 type Accounts struct {
+	// Native accounts are maintained by their provider owner, not removable
+	// through the generic credential-management surface.
+	ProtectNative bool
 	Store     AccountStore
 	Refresh   func(refreshToken string) (RefreshedAccount, error)
 	Now       func() time.Time
@@ -175,6 +178,10 @@ func (h *Accounts) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.AccountID == "" {
 		httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: h.msg(r, "account_id_required")})
+		return
+	}
+	if h.ProtectNative {
+		httpx.WriteAPI(w, http.StatusForbidden, httpx.Response{Error: "native_connection_protected"})
 		return
 	}
 

@@ -76,6 +76,11 @@
 
       var badges = el('div', 'provider-badges');
       badges.appendChild(el('span', 'tag ' + (provider.runtime ? 'accent' : ''), provider.runtime ? 'Runtime integration' : 'Preset template'));
+      if (provider.featured) {
+        var featured = el('span', 'tag accent', 'Featured');
+        featured.title = 'Pinned provider.';
+        badges.appendChild(featured);
+      }
       if (provider.freeTier) {
         var free = el('span', 'tag warning', 'Free-tier hint');
         free.title = 'Provider-level display hint, not a cost guarantee.';

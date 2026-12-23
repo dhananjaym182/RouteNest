@@ -104,7 +104,7 @@ async function loadStats() {
     set('statOcInputTokens', formatTokenCount(oc.inputTokens || 0));
     set('statOcOutputTokens', formatTokenCount(oc.outputTokens || 0));
     set('statOcTotalTokens', formatTokenCount(oc.totalTokens || 0));
-    if (s.version) _('settingVersion').value = s.version;
+    if (s.version) { _('settingVersion').value = s.version; if (_('aboutVersion')) _('aboutVersion').textContent = t('版本 ') + s.version; if (_('updatesCurrentVersion')) _('updatesCurrentVersion').textContent = s.version; }
     // 运行时长（/stats startedAt/uptimeSeconds）：判断重启是否真正生效的直观信号
     if (s.uptimeSeconds != null) {
       const row = _('aboutUptimeRow');
@@ -294,7 +294,7 @@ function renderDashChart(buckets, bucketSecs) {
     const x = pad + i * gap;
     const okH = (b.ok / max) * (H - 16);
     const errH = (b.err / max) * (H - 16);
-    const tip = fmtT(b.t) + ' · ✓' + b.ok + (b.err ? ' ✗' + b.err : '');
+    const tip = fmtT(b.t) + ' · ' + t('成功') + ' ' + b.ok + (b.err ? ' · ' + t('错误') + ' ' + b.err : '');
     if (b.ok) rects += '<rect class="bar-ok" x="' + x.toFixed(1) + '" y="' + (H - 14 - okH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + okH.toFixed(1) + '" rx="1.5"><title>' + tip + '</title></rect>';
     if (b.err) rects += '<rect class="bar-err" x="' + x.toFixed(1) + '" y="' + (H - 14 - okH - errH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + errH.toFixed(1) + '" rx="1.5"><title>' + tip + '</title></rect>';
     if (!b.ok && !b.err) rects += '<rect class="bar-empty" x="' + x.toFixed(1) + '" y="' + (H - 15) + '" width="' + bw.toFixed(1) + '" height="2" rx="1"></rect>';

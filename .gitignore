@@ -33,6 +33,9 @@ cline-proxy
 cline-go-proxy
 routenest-debug
 
+# Local build/package output
+releases-local/
+
 # local secrets & runtime logs
 .env
 .env.*

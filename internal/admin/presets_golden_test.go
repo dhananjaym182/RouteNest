@@ -62,7 +62,10 @@ func TestPresetsCatalogueCounts(t *testing.T) {
 		Data struct {
 			Presets []struct {
 				Key       string `json:"key"`
+				BaseURL   string `json:"baseURL"`
+				Logo      string `json:"logo"`
 				FreeTier  bool   `json:"freeTier"`
+				Featured  bool   `json:"featured"`
 				LoginFlow bool   `json:"loginFlow"`
 			} `json:"presets"`
 		} `json:"data"`
@@ -85,14 +88,22 @@ func TestPresetsCatalogueCounts(t *testing.T) {
 			login++
 		}
 	}
-	if total != 109 {
-		t.Errorf("preset total = %d, want 109", total)
+	if total != 110 {
+		t.Errorf("preset total = %d, want 110", total)
 	}
-	if freeTier != 34 {
-		t.Errorf("freeTier presets = %d, want 34", freeTier)
+	if freeTier != 35 {
+		t.Errorf("freeTier presets = %d, want 35", freeTier)
 	}
 	if login != 9 {
 		t.Errorf("loginFlow presets = %d, want 9", login)
+	}
+	if total == 0 {
+		t.Fatal("preset list is empty")
+	}
+	first := env.Data.Presets[0]
+	if first.Key != "malibu" || !first.Featured || first.BaseURL != "https://api.malibu.tech/v1" ||
+		first.Logo != "/admin/assets/providers/malibu.png" || !first.FreeTier {
+		t.Errorf("first preset = %+v, want featured Malibu preset", first)
 	}
 }
 

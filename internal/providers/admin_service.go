@@ -441,6 +441,7 @@ type PresetEntry struct {
 	Kind          string
 	LoginFlow     bool
 	AuthFlow      string
+	Featured      bool
 	Logo          string
 }
 
@@ -448,7 +449,7 @@ type PresetEntry struct {
 func PresetEntries() []PresetEntry {
 	reg := providerreg.Builtin()
 	out := make([]PresetEntry, 0, reg.Len())
-	for _, k := range reg.IDs() {
+	for _, k := range reg.OrderedIDs() {
 		p, _ := reg.Get(k)
 		// Built-in runtime providers participate in the global provider system,
 		// not the legacy "add a custom provider" preset picker. The additive
@@ -464,7 +465,7 @@ func PresetEntries() []PresetEntry {
 				kind = "other"
 			}
 		}
-		out = append(out, PresetEntry{Key: k, Name: p.Name, BaseURL: p.BaseURL, Headers: p.Headers, Notes: p.Notes, FreeTier: p.FreeTier, ModelIDs: p.ModelIDs, ModelsFetcher: p.ModelsFetcher, Kind: kind, LoginFlow: p.LoginFlow, AuthFlow: p.AuthFlow, Logo: p.Logo})
+		out = append(out, PresetEntry{Key: k, Name: p.Name, BaseURL: p.BaseURL, Headers: p.Headers, Notes: p.Notes, FreeTier: p.FreeTier, ModelIDs: p.ModelIDs, ModelsFetcher: p.ModelsFetcher, Kind: kind, LoginFlow: p.LoginFlow, AuthFlow: p.AuthFlow, Featured: p.Featured, Logo: p.Logo})
 	}
 	return out
 }
