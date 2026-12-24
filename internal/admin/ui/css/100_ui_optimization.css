@@ -1,8 +1,10 @@
 /* ============================================================================
    RouteNest UI optimization layer (2026-11)
 
-   This is the final cascade layer for the admin console. It does not introduce
-   a parallel design system: every value below is either an existing token from
+   This is the third-to-last cascade layer for the admin console: the
+   configuration surface (101_configuration.css) and the responsive console
+   polish (102_console_polish.css) load after it. It does not introduce a
+   parallel design system: every value below is either an existing token from
    00_base.css or a refinement of one, applied back to the existing component
    classes. The goals come from docs/ui/reference-design-comparison.md:
 
@@ -14,9 +16,10 @@
      6. notifications that never cover the page header;
      7. mobile top bar that keeps only the menu button and the page identity.
 
-   Load order matters: this file is last in adminUICSSLayers, so equal-specificity
-   rules here win over every earlier layer. It therefore repeats the selector
-   shapes it overrides instead of escalating specificity.
+   Load order matters: this file loads after the component and page layers
+   (00–99), so equal-specificity rules here win over them. It therefore repeats
+   the selector shapes it overrides instead of escalating specificity. Later
+   layers (101, 102) deliberately refine what is set here.
    ============================================================================ */
 
 /* ---------- 1. Scale tokens ---------- */

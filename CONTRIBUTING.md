@@ -139,11 +139,13 @@ The admin page is assembled at startup from explicit manifests in
 The tests fail if a listed file is missing, a file is listed twice, or an embedded
 file is not listed. They also fail if a duplicate top-level function exists, or if an
 inline handler (`onclick="fn(...)"`) calls a function that no script declares.
-The existing `tools/ui_inventory.js` script does not bootstrap or log in and therefore
-is historical until it gains the authenticated harness contract below. Do not cite its
-current output as protected-route coverage or feed it production diagnostic URLs. Once
-repaired, run it with `PLAYWRIGHT_CORE` and `CHROME_PATH` before and after a UI change,
-then compare controls, IDs, owner calls and diagnostics.
+The `tools/ui_inventory.js` script now authenticates against a disposable fresh
+instance when `ADMIN_TEST_BOOTSTRAP_SECRET` and `ADMIN_TEST_PASSWORD` are set
+(and records `harness.authenticated` in its output). Run it with `PLAYWRIGHT_CORE`
+and `CHROME_PATH` before and after a UI change, then compare controls, IDs, owner
+calls and diagnostics. Set `VIEWPORTS=1440,1280,1024,768,390,360 THEMES=light,dark`
+to add the per-viewport layout audit (document overflow, element overflow, clipped
+text, dialogs outside the viewport). Do not feed it production diagnostic URLs.
 
 ## UI behavior and browser verification
 
