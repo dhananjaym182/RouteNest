@@ -2027,7 +2027,7 @@ const I18N = {
   '运行诊断': 'Run diagnostics',
   '运行中…': 'Running…',
   '逻辑模型（可选）': 'Logical model (optional)',
-  '模型、别名或组合 ID；留空检查整个网关': 'Model, alias or combo ID; leave empty to check the whole gateway',
+  '模型、别名或组合 ID；留空检查整个网关': 'Model, alias or combo ID (blank = whole gateway)',
   '留空时检查网关、客户端认证、Provider、模型、可用性证据和最近请求；填写模型后额外复用实时路由预览检查候选与排除原因。': 'Leave empty to check gateway, client authentication, providers, models, availability evidence and recent requests. Enter a model to reuse the live routing preview for candidates and exclusions.',
   '按严重级别筛选诊断': 'Filter diagnostics by severity',
   '诊断相关页面': 'Related diagnostic pages',

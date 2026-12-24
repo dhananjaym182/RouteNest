@@ -248,7 +248,7 @@ html[data-nav="collapsed"] .nav-edge-toggle{left:calc(var(--nav-w,64px) - 10px)}
 #globalInstances .provider-table th:nth-child(6){width:10%}
 #globalInstances .provider-table th:last-child{width:26%}
 #globalInstances .provider-table .mgmt-stack>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#globalInstances .provider-table .mgmt-stack>small{overflow:visible;line-height:1.3;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+#globalInstances .provider-table .mgmt-stack>small{overflow:visible;line-height:1.3;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
 
 /* A CSS caret avoids depending on geometric-shape glyphs in embedded fonts. */
 .prov-models-chevron{
