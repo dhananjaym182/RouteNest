@@ -1,10 +1,10 @@
-# RouteNest — admin console overhaul, provider setup and Malibu
+# RouteNest — visual polish fixes and admin UI review tooling
 
-**Stable release.** This release restructures the admin console around 15
-primary destinations, adds dedicated Settings, Updates and About pages, unifies
-provider and credential configuration, improves responsive layouts, and adds the
-featured Malibu provider pinned first in the provider directory. Back up your
-data before upgrading. Desktop builds remain unsigned.
+**Stable release.** A small maintenance release on top of v0.5.15: targeted
+visual fixes found by inspecting real screenshots across desktop, tablet and
+mobile in light/dark themes and English/Chinese, plus an authenticated
+multi-viewport UI audit harness. Back up your data before upgrading. Desktop
+builds remain unsigned.
 
 ## Documentation
 
@@ -18,36 +18,30 @@ data before upgrading. Desktop builds remain unsigned.
 
 ## Highlights
 
-- **Malibu provider.** Connect `https://api.malibu.tech/v1` with an API key and
-  OpenAI-compatible model discovery. Its brand mark is embedded from
-  malibu.tech, and the preset is pinned first as a featured provider in the
-  Connect Provider directory, preset picker and public provider catalog.
-- **Admin navigation and settings.** Fifteen primary destinations, dedicated
-  Settings, Updates and About pages, persisted theme/language/model-scope
-  preferences, safe external links and functional release checks.
-- **Provider configuration.** Unified provider and credential inventories,
-  clearer API-key/OAuth separation, provider-scoped model testing independent of
-  routing defaults, independent model-offering connectivity tests, and native
-  Cline deletion protection.
-- **Responsive console polish.** Compact sidebar and mobile drawer, card
-  projections for providers, credentials, model offerings and routing combos,
-  improved light/dark contrast, and inline SVG/CSS feedback glyphs that avoid
-  missing-symbol font boxes.
-- **Provider catalog.** 112 built-in definitions (110 selectable presets),
-  including the featured Malibu preset and updated validation fixtures.
+- **Visual review fixes.** Chinese labels no longer split mid-word in the
+  Providers auth cell (`公共身份` now breaks at the separator, not mid-word);
+  every onboarding checklist step shows the same Complete/Pending text label
+  instead of colour-only state; and the Health diagnostics model input
+  placeholder no longer clips in English.
+- **UI audit harness.** `tools/ui_inventory.js` can authenticate against a
+  disposable instance and, with `VIEWPORTS`/`THEMES` set, checks every admin page
+  for horizontal overflow, clipped text, and dialogs outside the viewport.
+- **Docs.** Cascade-layer comments in `100_ui_optimization.css` and the
+  manifest now match the real load order (101/102 load after 100); README lists
+  Malibu among supported providers.
 
 ## Downloads
 
 The release tag determines the version in every filename. The examples below use
-`0.5.15`; substitute the actual tag without its leading `v`.
+`0.5.16`; substitute the actual tag without its leading `v`.
 
 ### Desktop
 
 | Platform | Artifact | Runtime requirements |
 | --- | --- | --- |
-| Windows x64 | `routenest_0.5.15_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
-| macOS Apple Silicon | `routenest_0.5.15_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
-| Linux x64 desktop | `routenest_0.5.15_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
+| Windows x64 | `routenest_0.5.16_windows_amd64.zip` | Microsoft Edge WebView2 Runtime |
+| macOS Apple Silicon | `routenest_0.5.16_darwin_arm64.tar.gz` | macOS with system WKWebView; built on macOS 15 |
+| Linux x64 desktop | `routenest_0.5.16_linux_amd64.tar.gz` | glibc desktop with GTK 3 and WebKitGTK **4.0** |
 
 Desktop archives contain `routenest-desktop.exe` (Windows) or
 `routenest-desktop` (macOS/Linux), plus `LICENSE` and
@@ -57,11 +51,11 @@ Desktop archives contain `routenest-desktop.exe` (Windows) or
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
-| Linux amd64 | `routenest_0.5.15_headless_linux_amd64` | Raw static executable; no extraction |
-| Linux arm64 | `routenest_0.5.15_headless_linux_arm64` | Raw static executable; no extraction |
-| Debian/Ubuntu amd64 | `routenest_0.5.15_headless_linux_amd64.deb` | Installs binary, unit and docs |
-| Debian/Ubuntu arm64 | `routenest_0.5.15_headless_linux_arm64.deb` | Same layout |
-| Fedora/RHEL x86_64 | `routenest_0.5.15_headless_linux_amd64.rpm` | Installs binary, unit and docs |
+| Linux amd64 | `routenest_0.5.16_headless_linux_amd64` | Raw static executable; no extraction |
+| Linux arm64 | `routenest_0.5.16_headless_linux_arm64` | Raw static executable; no extraction |
+| Debian/Ubuntu amd64 | `routenest_0.5.16_headless_linux_amd64.deb` | Installs binary, unit and docs |
+| Debian/Ubuntu arm64 | `routenest_0.5.16_headless_linux_arm64.deb` | Same layout |
+| Fedora/RHEL x86_64 | `routenest_0.5.16_headless_linux_amd64.rpm` | Installs binary, unit and docs |
 
 The RPM is published for x86_64 only; arm64 users can use the raw binary or `.deb`. Each headless executable has a matching `.spdx.json` SBOM. `SHA256SUMS` covers
 every archive, executable, package and SBOM. GitHub build attestations cover the
@@ -76,7 +70,7 @@ missing attestation.
 ### Headless binary
 
 ```bash
-version=0.5.15
+version=0.5.16
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -102,7 +96,7 @@ shown once.
 ### Debian/Ubuntu package
 
 ```bash
-version=0.5.15
+version=0.5.16
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \
@@ -118,7 +112,7 @@ sudo systemctl restart routenest
 ### Fedora/RHEL package
 
 ```bash
-version=0.5.15
+version=0.5.16
 arch=amd64
 base=routenest_${version}_headless_linux_${arch}
 gh release download "v${version}" --repo dhananjaym182/RouteNest \

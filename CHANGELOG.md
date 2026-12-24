@@ -2,6 +2,18 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.16] - 2026-12-25
+
+### Fixed
+
+- The Providers auth cell no longer splits Chinese labels mid-word (`公共身份` renders on one line, breaking at the separator instead).
+- Every onboarding checklist step now shows the same Complete/Pending text label, so completed state is not communicated by colour alone.
+- The Health diagnostics model input placeholder no longer clips in English.
+
+### Tooling
+
+- `tools/ui_inventory.js` now authenticates against a disposable instance and adds a multi-viewport, light/dark layout audit (`VIEWPORTS`, `THEMES`) covering document overflow, element overflow, clipped text and off-viewport dialogs.
+
 ## [0.5.8] - 2026-12-22
 
 ### Fixed
