@@ -63,7 +63,7 @@ https://www.apache.org/licenses/LICENSE-2.0.
 
 ## Malibu provider logo
 
-`internal/admin/ui/assets/providers/malibu.png` is the Malibu brand mark downloaded from https://malibu.tech/logo-mark.png and used only to identify the Malibu provider in the admin console. Malibu and its logo belong to their respective owners; no endorsement is implied.
+`docs/assets/providers/malibu.png` and `internal/admin/ui/assets/providers/malibu.png` are the Malibu brand mark downloaded from https://malibu.tech/logo-mark.png and used only to identify the Malibu provider in the README and admin console. Malibu and its logo belong to their respective owners; no endorsement is implied.
 
 ## Provider and tool logos
 

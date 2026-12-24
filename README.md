@@ -136,46 +136,47 @@ A selection of the presets in the **Connect provider** directory. The full list 
 <div align="center">
   <table>
     <tr>
+      <td align="center" width="104"><img src="docs/assets/providers/malibu.png" width="44" height="44" alt="Malibu"><br><sub>Malibu</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/agentrouter.png" width="44" height="44" alt="AgentRouter"><br><sub>AgentRouter</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/bazaarlink.png" width="44" height="44" alt="BazaarLink"><br><sub>BazaarLink</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/bluesminds.png" width="44" height="44" alt="Bluesminds"><br><sub>Bluesminds</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/byteplus.png" width="44" height="44" alt="BytePlus"><br><sub>BytePlus</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/cerebras.png" width="44" height="44" alt="Cerebras"><br><sub>Cerebras</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/cloudflare-ai.png" width="44" height="44" alt="Cloudflare AI"><br><sub>Cloudflare AI</sub></td>
-      <td align="center" width="104"><img src="docs/assets/providers/codebuddy-intl.png" width="44" height="44" alt="CodeBuddy"><br><sub>CodeBuddy</sub></td>
-      <td align="center" width="104"><img src="docs/assets/providers/codebuddy-cn.png" width="44" height="44" alt="CodeBuddy CN"><br><sub>CodeBuddy CN</sub></td>
     </tr>
     <tr>
+      <td align="center" width="104"><img src="docs/assets/providers/codebuddy-intl.png" width="44" height="44" alt="CodeBuddy"><br><sub>CodeBuddy</sub></td>
+      <td align="center" width="104"><img src="docs/assets/providers/codebuddy-cn.png" width="44" height="44" alt="CodeBuddy CN"><br><sub>CodeBuddy CN</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/dahl.png" width="44" height="44" alt="Dahl"><br><sub>Dahl</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/deepseek.png" width="44" height="44" alt="DeepSeek"><br><sub>DeepSeek</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/gemini.png" width="44" height="44" alt="Gemini"><br><sub>Gemini</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/github.png" width="44" height="44" alt="GitHub Copilot"><br><sub>GitHub Copilot</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/groq.png" width="44" height="44" alt="Groq"><br><sub>Groq</sub></td>
+    </tr>
+    <tr>
       <td align="center" width="104"><img src="docs/assets/providers/kilocode.png" width="44" height="44" alt="Kilo Code"><br><sub>Kilo Code</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/kimi.png" width="44" height="44" alt="Kimi for Coding"><br><sub>Kimi for Coding</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/llm7.png" width="44" height="44" alt="LLM7"><br><sub>LLM7</sub></td>
-    </tr>
-    <tr>
       <td align="center" width="104"><img src="docs/assets/providers/mimo-free.png" width="44" height="44" alt="MiMo"><br><sub>MiMo</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/mistral.png" width="44" height="44" alt="Mistral"><br><sub>Mistral</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/morph.png" width="44" height="44" alt="Morph"><br><sub>Morph</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/nanobanana.png" width="44" height="44" alt="Nano Banana"><br><sub>Nano Banana</sub></td>
+    </tr>
+    <tr>
       <td align="center" width="104"><img src="docs/assets/providers/nous.png" width="44" height="44" alt="Nous Research"><br><sub>Nous Research</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/novita.png" width="44" height="44" alt="Novita"><br><sub>Novita</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/nvidia.png" width="44" height="44" alt="NVIDIA"><br><sub>NVIDIA</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/ollama.png" width="44" height="44" alt="Ollama"><br><sub>Ollama</sub></td>
-    </tr>
-    <tr>
       <td align="center" width="104"><img src="docs/assets/providers/openai.png" width="44" height="44" alt="OpenAI"><br><sub>OpenAI</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/openrouter.png" width="44" height="44" alt="OpenRouter"><br><sub>OpenRouter</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/poolside.png" width="44" height="44" alt="Poolside"><br><sub>Poolside</sub></td>
+    </tr>
+    <tr>
       <td align="center" width="104"><img src="docs/assets/providers/qoder.png" width="44" height="44" alt="Qoder"><br><sub>Qoder</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/qoder-cn.png" width="44" height="44" alt="Qoder CN"><br><sub>Qoder CN</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/qwen.png" width="44" height="44" alt="Qwen Chat"><br><sub>Qwen Chat</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/reka.jpg" width="44" height="44" alt="Reka"><br><sub>Reka</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/sambanova.png" width="44" height="44" alt="SambaNova"><br><sub>SambaNova</sub></td>
-    </tr>
-    <tr>
       <td align="center" width="104"><img src="docs/assets/providers/together.png" width="44" height="44" alt="Together AI"><br><sub>Together AI</sub></td>
       <td align="center" width="104"><img src="docs/assets/providers/workbuddy.png" width="44" height="44" alt="WorkBuddy"><br><sub>WorkBuddy</sub></td>
     </tr>
