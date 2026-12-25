@@ -26,6 +26,12 @@ type Request struct {
 	Params         map[string]any
 	Stream         bool
 	SessionID      string
+	// Combo is true when the requested model is an operator-defined combo. A
+	// combo entry is one candidate among independently configured alternatives,
+	// so a deterministic error from one entry (for example a 400 or 422 from a
+	// provider that rejects the payload) must not abort the remaining entries.
+	// Operator stop rules still halt the whole request.
+	Combo bool
 }
 
 // CandidateAttempt is one flattened provider/credential attempt produced from
@@ -127,6 +133,10 @@ type Failure struct {
 	Body         []byte
 	Err          error
 	Observations []domain.AvailabilityObservation
+	// Combo is true when the failure came from one entry of an operator-defined
+	// combo rather than a single-model request. Policies may use it to keep a
+	// deterministic entry error from aborting the remaining independent entries.
+	Combo bool
 }
 
 type FailurePolicy func(Failure) FailureClass

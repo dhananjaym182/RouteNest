@@ -280,7 +280,7 @@ func (x *Execution) attempt(ctx context.Context, attempt CandidateAttempt) (Resu
 	resolved, err := x.executor.Resolver.Resolve(ctx, x.request, attempt)
 	if err != nil {
 		outcome := AttemptOutcome{Attempt: attempt, StartedAt: x.executor.now(), Err: err}
-		class := x.executor.classify(Failure{Attempt: attempt, Err: err})
+		class := x.executor.classify(Failure{Attempt: attempt, Err: err, Combo: x.request.Combo})
 		if ctx.Err() != nil {
 			class = FailureCancelled
 		}
@@ -302,7 +302,7 @@ func (x *Execution) attempt(ctx context.Context, attempt CandidateAttempt) (Resu
 					if resolved.Observe != nil {
 						resolved.Observe(outcome)
 					}
-					class := x.executor.classify(Failure{Attempt: attempt, Err: transformErr})
+					class := x.executor.classify(Failure{Attempt: attempt, Err: transformErr, Combo: x.request.Combo})
 					x.appendTrace(attempt, outcome, "response_transform_error", class == FailureRetryable)
 					return Result{}, class, transformErr
 				}
@@ -323,7 +323,7 @@ func (x *Execution) attempt(ctx context.Context, attempt CandidateAttempt) (Resu
 			}, "", nil
 		}
 		if outcome.Err != nil {
-			class := x.executor.classify(Failure{Attempt: attempt, Err: outcome.Err})
+			class := x.executor.classify(Failure{Attempt: attempt, Err: outcome.Err, Combo: x.request.Combo})
 			if ctx.Err() != nil {
 				class = FailureCancelled
 			}
@@ -361,7 +361,7 @@ func (x *Execution) attempt(ctx context.Context, attempt CandidateAttempt) (Resu
 		if resolved.Observe != nil {
 			resolved.Observe(outcome)
 		}
-		failure := Failure{Attempt: attempt, StatusCode: outcome.StatusCode, Body: body, Err: outcome.Err, Observations: observations}
+		failure := Failure{Attempt: attempt, StatusCode: outcome.StatusCode, Body: body, Err: outcome.Err, Observations: observations, Combo: x.request.Combo}
 		class := x.executor.classify(failure)
 		if class == FailureRetryable && resolved.Retry != nil {
 			if delay, retry := resolved.Retry(outcome, replay); retry {

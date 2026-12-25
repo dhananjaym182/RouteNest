@@ -301,7 +301,7 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 	}
 	request := dispatch.Request{
 		RequestID: requestID, RequestedModel: model, Params: params, Stream: stream,
-		SessionID: sessionID,
+		SessionID: sessionID, Combo: isCombo,
 	}
 	call := &unifiedDispatchCall{
 		runtime: runtime, request: request, mode: mode,

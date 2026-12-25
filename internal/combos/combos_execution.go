@@ -51,6 +51,14 @@ func Retryable(err error) bool {
 	if isAccountUnavailable(err) {
 		return true // 账号不可用：可能换号/换条目即可恢复
 	}
+	// A provider-family entry that failed must not abort the combo: the next
+	// entry is a different family/provider and may serve the request. This is
+	// checked before the APIError status rules below, which would otherwise
+	// classify the wrapped 400/401/403 as permanent.
+	var familyErr *familyEntryFailure
+	if errors.As(err, &familyErr) {
+		return true
+	}
 	var apiErr *egress.APIError
 	if errors.As(err, &apiErr) {
 		switch apiErr.StatusCode {
@@ -337,7 +345,7 @@ func callFamilyEntry(params, ep map[string]any, entry domain.ComboEntry, stream 
 			acc := accounts.PickAccountForModelStrict(model)
 			if acc == nil || tried[acc.AccountID] {
 				if lastErr != nil {
-					return nil, nil, zen.UpstreamCline, "", lastErr
+					return nil, nil, zen.UpstreamCline, "", familyEntryError(entry.ProviderFamilyID, model, lastErr)
 				}
 				return nil, nil, zen.UpstreamCline, "", newUnavailableError(fmt.Sprintf("no active Cline account is available for model %q", model))
 			}
@@ -366,7 +374,7 @@ func callFamilyEntry(params, ep map[string]any, entry domain.ComboEntry, stream 
 				lastErr = err
 				continue
 			}
-			return nil, used, zen.UpstreamCline, "", err
+			return nil, used, zen.UpstreamCline, "", familyEntryError(entry.ProviderFamilyID, model, err)
 		}
 	case "opencode":
 		if !zen.GetConfig().Enabled {
@@ -376,7 +384,10 @@ func callFamilyEntry(params, ep map[string]any, entry domain.ComboEntry, stream 
 			return nil, nil, zen.UpstreamOpenCode, "", newUnavailableError(fmt.Sprintf("model %q is not an available OpenCode model", model))
 		}
 		resp, err := zen.Call(ep, stream)
-		return resp, nil, zen.UpstreamOpenCode, "", err
+		if err != nil {
+			return nil, nil, zen.UpstreamOpenCode, "", familyEntryError(entry.ProviderFamilyID, model, err)
+		}
+		return resp, nil, zen.UpstreamOpenCode, "", nil
 	}
 	state, err := providers.SnapshotProviderFamilies()
 	if err != nil {
@@ -396,7 +407,40 @@ func callFamilyEntry(params, ep map[string]any, entry domain.ComboEntry, stream 
 	if lastErr == nil {
 		return resp, nil, zen.UpstreamProvider, providerName, nil
 	}
-	return nil, nil, zen.UpstreamProvider, providerName, lastErr
+	return nil, nil, zen.UpstreamProvider, providerName, familyEntryError(entry.ProviderFamilyID, model, lastErr)
+}
+
+// familyEntryFailure marks a provider-family entry failure as retryable so the
+// combo moves on to its next entry. It keeps the underlying cause for
+// diagnostics (status code, message) while Retryable treats it as skippable.
+type familyEntryFailure struct {
+	familyID domain.ProviderFamilyID
+	model    string
+	err      error
+}
+
+func (e *familyEntryFailure) Error() string {
+	return fmt.Sprintf("provider family %q failed for %q: %s", e.familyID, e.model, platform.Truncate(e.err.Error(), 200))
+}
+
+func (e *familyEntryFailure) Unwrap() error { return e.err }
+
+// familyEntryError turns a provider-family entry failure into a retryable
+// failure so the combo moves on to its next entry instead of aborting.
+// Stop-rule markers and context-length errors are returned unchanged so
+// terminal rules still halt the combo and the truncate-and-retry path keeps
+// working.
+func familyEntryError(familyID domain.ProviderFamilyID, model string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if _, stopped := egress.StopCause(err); stopped {
+		return err
+	}
+	if routing.IsContextLengthError(err) {
+		return err
+	}
+	return &familyEntryFailure{familyID: familyID, model: model, err: err}
 }
 
 // CompactionModel 取候选条目中最小的有效上下文窗口作为组合压缩预算：
@@ -581,7 +625,14 @@ func runCombo(params map[string]any, combo domain.ModelCombo, stream bool, sessi
 	if lastErr == nil {
 		lastErr = newUnavailableError(fmt.Sprintf("combo %q has no eligible entries", combo.ID))
 	} else if failed > 0 {
-		lastErr = fmt.Errorf("%w: %w", dispatch.ErrExhausted, lastErr)
+		if routing.IsContextLengthError(lastErr) {
+			lastErr = fmt.Errorf("%w: %w", dispatch.ErrExhausted, lastErr)
+		} else {
+			// Report the failure by the combo the client asked for. Internal
+			// entry model IDs and provider-family IDs belong in the attempt
+			// trace, not in the client-facing error.
+			lastErr = fmt.Errorf("%w: combo %q has no available entry (%d tried)", dispatch.ErrExhausted, combo.ID, failed)
+		}
 	}
 	return Run{Trace: trace, Err: lastErr}
 }

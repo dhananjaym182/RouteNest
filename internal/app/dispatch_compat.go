@@ -402,6 +402,14 @@ func dispatchFailurePolicy(failure dispatch.Failure) dispatch.FailureClass {
 	}
 	action, matched := config.Live().MatchRequestError(failure.StatusCode, strings.TrimSpace(string(failure.Body)))
 	if !matched {
+		// A combo entry is one candidate among independently configured
+		// alternatives. A deterministic upstream rejection from one entry (400
+		// or 422 from a provider that dislikes the payload) must not abort the
+		// remaining entries; the next entry is a different provider/model and
+		// may accept it. Operator stop rules are matched above and still halt.
+		if failure.Combo && baseline == dispatch.FailureDeterministic {
+			return dispatch.FailureRetryable
+		}
 		return baseline
 	}
 	switch action {
