@@ -2,6 +2,17 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.17] - 2026-12-25
+
+### Fixed
+
+- A combo entry pinned to a provider family no longer aborts the combo when its provider answers with 400/401/403/422; the next configured entry is tried instead, in both the legacy and enforce dispatch paths.
+- When every combo entry fails, the error names the requested combo (`combo "<id>" has no available entry (N tried)`) instead of leaking internal provider-family and model IDs.
+
+### Tooling
+
+- `RELEASE_NOTES.md` now uses `{{VERSION}}` for filenames and download commands, substituted from the release tag by the release workflow; a leftover placeholder fails the release.
+
 ## [0.5.16] - 2026-12-25
 
 ### Fixed

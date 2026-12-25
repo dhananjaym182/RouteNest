@@ -619,7 +619,11 @@ jobs:
             assets+=("release-assets/$name")
           done
           notes_file="$RUNNER_TEMP/release-notes.md"
-          sed -e "s#blob/main/#blob/${tag}/#g" -e "s#0\.3\.0#${tag#v}#g" RELEASE_NOTES.md > "$notes_file"
+          sed -e "s#blob/main/#blob/${tag}/#g" -e "s#{{VERSION}}#${tag#v}#g" -e "s#0\.3\.0#${tag#v}#g" RELEASE_NOTES.md > "$notes_file"
+          if grep -Fq '{{VERSION}}' "$notes_file"; then
+            echo "RELEASE_NOTES.md has an unresolved {{VERSION}} placeholder" >&2
+            exit 1
+          fi
           args=(
             "$tag"
             --repo "$GITHUB_REPOSITORY"
