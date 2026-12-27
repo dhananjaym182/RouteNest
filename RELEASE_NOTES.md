@@ -1,10 +1,10 @@
-# RouteNest — combo routing compatibility and failover
+# RouteNest — transient rate-limit retry and cooldown fixes
 
-**Stable release.** Legacy combo entries keep model-level routing across
-enabled provider families, family-pinned entries stay isolated, streaming
-combos can advance through every configured entry, and removing a model prunes
-stale family-pinned combo entries once that family no longer offers it. Back up
-your data before upgrading. Desktop builds remain unsigned.
+**Stable release.** Generic `"Too many requests"` responses retry the same
+provider briefly before moving on, quota/free-usage limits still skip the
+provider, successful calls clear stale transient cooldowns, and family errors
+explain when a model is cooling down instead of claiming it has no enabled
+route. Back up your data before upgrading. Desktop builds remain unsigned.
 
 ## Documentation
 
@@ -18,23 +18,21 @@ your data before upgrading. Desktop builds remain unsigned.
 
 ## Highlights
 
-- **Legacy combo compatibility.** Unpinned combo entries created before
-  provider-family routing remain model-level alternatives and may use any
-  enabled provider family that serves that model. Explicit `providerFamilyId`
-  entries remain isolated to their family. If one entry has no route, both
-  legacy and enforce modes skip it and try the next configured entry; stale
-  entries no longer abort the whole combo in enforce mode.
-- **Streaming combo failover.** Chat and Responses streaming can advance past
-  empty pre-content attempts through every configured combo entry instead of
-  stopping at the single-model bootstrap retry budget. Legacy retries resume at
-  the next entry rather than restarting from entry 1.
-- **Stale family cleanup.** Removing a model from a provider now prunes
-  family-pinned combo entries only when no instance in that family still offers
-  the model, in both server cleanup and the console draft reconciliation.
-- **Terminal error and policy handling.** Exhausted combo errors name the
-  requested combo instead of leaking internal provider-family/model IDs on both
-  dispatch paths. Operator stop rules still halt requests, and context-length
-  400 errors still use the truncate-and-retry path.
+- **Same-provider retry for transient 429s.** For example, TokenRouter's
+  `"Too many requests. Please try again later."` now replays the same provider
+  and model up to two times with 1s/2s backoff instead of immediately disabling
+  the route. After exhaustion, only a short 5-second cooldown applies, and long
+  `Retry-After` values are capped rather than disabling for 30 minutes.
+- **Quota responses are not retried.** `FreeUsageLimitError` and quota/usage/time
+  limit responses still skip the provider and move to the next combo entry,
+  while honoring quota reset or retry-after evidence.
+- **Successful calls clear stale cooldowns.** A successful retry or provider
+  Test clears transient cooldown state for that provider/model, so a working
+  route is not left blocked.
+- **Clearer family errors.** Provider-family failures now report the real
+  blocker, such as `cooling down until ...`, instead of the misleading `has no
+  enabled route` message. Both legacy and enforce dispatch paths share the
+  same retry and cooldown policy.
 
 ## Downloads
 

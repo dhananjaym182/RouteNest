@@ -2,6 +2,16 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.19] - 2026-12-27
+
+### Fixed
+
+- Generic throughput `429` responses (for example `"Too many requests. Please try again later."`) now retry the same provider up to two times with 1s/2s backoff instead of immediately disabling the route for minutes. If retries are exhausted, only a short 5-second cooldown is applied; long `Retry-After` values are capped.
+- Quota/free-usage `429` responses still skip the provider immediately without replaying the same provider, and honor quota reset/retry windows.
+- A successful retry or provider/model Test now clears stale transient cooldown state.
+- Provider-family resolution errors now report the real blocker (such as `cooling down until ...`) instead of claiming a model has no enabled route.
+- Same-provider retry behavior applies in both legacy and enforce dispatch paths.
+
 ## [0.5.18] - 2026-12-27
 
 ### Fixed
