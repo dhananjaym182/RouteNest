@@ -2,6 +2,16 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.18] - 2026-12-27
+
+### Fixed
+
+- Legacy unpinned combo entries keep model-level routing across enabled provider families instead of being re-pinned to a stale default family; explicit `providerFamilyId` entries remain isolated to their family.
+- Enforce mode skips invalid or unavailable combo entries and continues to later configured entries, matching legacy mode. Remaining family-pinned entries fall through after 400/401/403/422 rejections.
+- Chat and Responses streaming combos can retry through every configured entry, and legacy retries advance to the next entry instead of restarting from entry 1.
+- Exhausted combo errors name the requested combo instead of leaking internal provider/model IDs in both dispatch paths. Context-length errors keep their truncate-and-retry behavior and operator stop rules still halt.
+- Removing a model prunes family-pinned combo entries only when no instance in that family still offers the model, both in server cleanup and the console's draft reconciliation.
+
 ## [0.5.17] - 2026-12-25
 
 ### Fixed

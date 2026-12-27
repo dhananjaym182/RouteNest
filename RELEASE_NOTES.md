@@ -1,9 +1,9 @@
-# RouteNest — combo failover across provider families
+# RouteNest — combo routing compatibility and failover
 
-**Stable release.** A combo whose entries are pinned to different provider
-families now falls through to the next entry when one provider rejects the
-request, in both the legacy and enforce dispatch paths; the exhausted-error
-message names the combo instead of leaking internal family/model IDs. Back up
+**Stable release.** Legacy combo entries keep model-level routing across
+enabled provider families, family-pinned entries stay isolated, streaming
+combos can advance through every configured entry, and removing a model prunes
+stale family-pinned combo entries once that family no longer offers it. Back up
 your data before upgrading. Desktop builds remain unsigned.
 
 ## Documentation
@@ -18,17 +18,23 @@ your data before upgrading. Desktop builds remain unsigned.
 
 ## Highlights
 
-- **Combo failover across provider families.** A combo entry pinned to a
-  provider family no longer aborts the combo when its provider answers with a
-  400/401/403/422. The next configured entry is tried instead, in both the
-  legacy and enforce dispatch paths. Provider-pinned entries already behaved
-  this way; family-pinned entries now match.
-- **Combo error text.** When every entry fails, the client-facing error names
-  the combo (`combo "<id>" has no available entry (N tried)`) instead of
-  leaking internal provider-family and model IDs. Internal identities remain in
-  the request trace for observability.
-- **Preserved rules.** Operator error stop rules still halt the request, and
-  context-length errors still trigger the truncate-and-retry path.
+- **Legacy combo compatibility.** Unpinned combo entries created before
+  provider-family routing remain model-level alternatives and may use any
+  enabled provider family that serves that model. Explicit `providerFamilyId`
+  entries remain isolated to their family. If one entry has no route, both
+  legacy and enforce modes skip it and try the next configured entry; stale
+  entries no longer abort the whole combo in enforce mode.
+- **Streaming combo failover.** Chat and Responses streaming can advance past
+  empty pre-content attempts through every configured combo entry instead of
+  stopping at the single-model bootstrap retry budget. Legacy retries resume at
+  the next entry rather than restarting from entry 1.
+- **Stale family cleanup.** Removing a model from a provider now prunes
+  family-pinned combo entries only when no instance in that family still offers
+  the model, in both server cleanup and the console draft reconciliation.
+- **Terminal error and policy handling.** Exhausted combo errors name the
+  requested combo instead of leaking internal provider-family/model IDs on both
+  dispatch paths. Operator stop rules still halt requests, and context-length
+  400 errors still use the truncate-and-retry path.
 
 ## Downloads
 
