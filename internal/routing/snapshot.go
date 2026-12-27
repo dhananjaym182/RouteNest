@@ -535,10 +535,16 @@ func planComboFromInputDepth(input CandidatePlanInput, combo domain.ModelCombo, 
 	combined := CandidatePlan{}
 	seen := make(map[string]bool)
 	for index, entry := range combo.Entries {
-		entry, err := ResolveComboEntry(entry)
+		resolved, err := ResolveComboEntry(entry)
 		if err != nil {
-			return CandidatePlan{}, err
+			// One broken legacy entry must not abort the whole combo: keep the
+			// diagnostics and let later configured entries remain candidates.
+			combined.Excluded = append(combined.Excluded, CandidateExclusion{
+				ModelID: strings.TrimSpace(entry.Model), Reason: ExclusionInvalidEntry,
+			})
+			continue
 		}
+		entry = resolved
 		modelID := strings.TrimSpace(entry.Model)
 		if modelID == "" || entry.Disabled {
 			continue
@@ -550,7 +556,10 @@ func planComboFromInputDepth(input CandidatePlanInput, combo domain.ModelCombo, 
 		seen[key] = true
 		pin, err := comboPin(input.Instances, entry)
 		if err != nil {
-			return CandidatePlan{}, err
+			combined.Excluded = append(combined.Excluded, CandidateExclusion{
+				ModelID: modelID, Reason: ExclusionInvalidEntry,
+			})
+			continue
 		}
 		entryInput := input
 		entryInput.ModelID = modelID

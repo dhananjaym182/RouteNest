@@ -586,23 +586,28 @@ func handleStreamResponse(ctx context.Context, w http.ResponseWriter, upstream *
 // serveResponsesStream runs a Responses stream attempt with the same bootstrap
 // retry semantics as serveChatStream.
 func serveResponsesStream(ctx context.Context, w http.ResponseWriter, resp *http.Response, reqLog *domain.RequestLog, acc *domain.Account, retry func() (*http.Response, *domain.Account, error), onCommit ...func()) {
+	serveResponsesStreamWithLimit(ctx, w, resp, reqLog, acc, retry, effectiveBootstrapRetries(), onCommit...)
+}
+
+// serveResponsesStreamWithLimit is serveResponsesStream with an explicit
+// bootstrap retry budget for ordered combos.
+func serveResponsesStreamWithLimit(ctx context.Context, w http.ResponseWriter, resp *http.Response, reqLog *domain.RequestLog, acc *domain.Account, retry func() (*http.Response, *domain.Account, error), limit int, onCommit ...func()) {
 	copyPassthroughHeaders(w, resp.Header)
 	newSSESink(w).commitSSEHeaders()
 	run := func(ctx context.Context, bw *bootstrapBuffer, current *http.Response, currentAcc *domain.Account) streamResult {
 		return chatStreamToResponses(ctx, bw, current, reqLog, currentAcc)
 	}
-	serveWithBootstrap(ctx, w, resp, acc, reqLog, retry, "responses stream",
+	serveWithBootstrapLimit(ctx, w, resp, acc, reqLog, retry, "responses stream",
 		"upstream returned an empty stream",
 		func(w http.ResponseWriter, msg string) { emitResponsesStreamError(w, "upstream_stream_empty", msg) },
-		run, firstCallback(onCommit))
+		run, limit, firstCallback(onCommit))
 }
 
-// serveWithBootstrap is the shared retry loop for the chat and Responses
-// streaming paths. Each attempt writes into a fresh bootstrap buffer, so an
-// abandoned attempt leaves no upstream frames downstream (headers and
-// heartbeat comments aside). exhaustedAttempts produce a single in-band error
-// on the committed response.
-func serveWithBootstrap(
+// serveWithBootstrapLimit is the shared retry loop for chat/Responses streaming.
+// Each attempt writes into a fresh bootstrap buffer, so an abandoned attempt
+// leaves no upstream frames downstream (headers and heartbeat comments aside).
+// Exhausted attempts produce a single in-band error on the committed response.
+func serveWithBootstrapLimit(
 	ctx context.Context,
 	w http.ResponseWriter,
 	resp *http.Response,
@@ -612,9 +617,12 @@ func serveWithBootstrap(
 	label, emptyMsg string,
 	emitError func(http.ResponseWriter, string),
 	run func(context.Context, *bootstrapBuffer, *http.Response, *domain.Account) streamResult,
+	maxBoot int,
 	onCommit func(),
 ) {
-	maxBoot := effectiveBootstrapRetries()
+	if maxBoot < 0 {
+		maxBoot = 0
+	}
 	current, currentAcc := resp, acc
 	for attempt := 0; ; attempt++ {
 		bw := newBootstrapBuffer(w, onCommit)

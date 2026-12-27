@@ -32,6 +32,10 @@ type Request struct {
 	// provider that rejects the payload) must not abort the remaining entries.
 	// Operator stop rules still halt the whole request.
 	Combo bool
+	// ComboEntryOffset skips already-attempted ordered entries on a legacy
+	// pre-content stream retry. Enforce mode tracks its candidate position in
+	// Execution instead.
+	ComboEntryOffset int
 }
 
 // CandidateAttempt is one flattened provider/credential attempt produced from

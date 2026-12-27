@@ -341,11 +341,28 @@ func (legacyDispatchExecutor) ExecuteLegacy(_ context.Context, request dispatch.
 		if !combo.Enabled {
 			return dispatch.Result{}, fmt.Errorf("model combo %q is disabled", model)
 		}
-		run := combos.RunCombo(params, combo, request.Stream, request.SessionID)
-		if run.Err != nil {
-			return legacyResult(request.RequestID, params, run.Resp, run.Acc, comboTrace(run.Trace)), run.Err
+		offset := request.ComboEntryOffset
+		if offset > 0 {
+			combo.Entries = append([]domain.ComboEntry(nil), combo.Entries...)
+			if offset >= len(combo.Entries) {
+				combo.Entries = nil
+			} else {
+				combo.Entries = combo.Entries[offset:]
+			}
 		}
-		return legacyResult(request.RequestID, params, run.Resp, run.Acc, comboTrace(run.Trace)), nil
+		run := combos.RunCombo(params, combo, request.Stream, request.SessionID)
+		trace := comboTrace(run.Trace)
+		if offset > 0 {
+			for i := range trace {
+				if trace[i].Order > 0 {
+					trace[i].Order += offset
+				}
+			}
+		}
+		if run.Err != nil {
+			return legacyResult(request.RequestID, params, run.Resp, run.Acc, trace), run.Err
+		}
+		return legacyResult(request.RequestID, params, run.Resp, run.Acc, trace), nil
 	}
 	_, pin, err := routing.ResolveModelReference(model)
 	if err != nil {
@@ -407,7 +424,8 @@ func dispatchFailurePolicy(failure dispatch.Failure) dispatch.FailureClass {
 		// or 422 from a provider that dislikes the payload) must not abort the
 		// remaining entries; the next entry is a different provider/model and
 		// may accept it. Operator stop rules are matched above and still halt.
-		if failure.Combo && baseline == dispatch.FailureDeterministic {
+		if failure.Combo && baseline == dispatch.FailureDeterministic &&
+			!dispatch.IsContextLengthFailure(failure.StatusCode, string(failure.Body)) {
 			return dispatch.FailureRetryable
 		}
 		return baseline

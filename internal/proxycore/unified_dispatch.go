@@ -347,6 +347,26 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 	}
 }
 
+// streamRetryLimit bounds pre-content stream retries. A combo must be allowed
+// to reach every configured entry (or every planned candidate in enforce mode)
+// instead of stopping at the single-model bootstrap retry default.
+func (call *unifiedDispatchCall) streamRetryLimit() int {
+	if call != nil && call.request.Combo {
+		if call.mode == config.DispatchModeEnforce && call.plan.Candidates != nil {
+			if attempts := len(routing.DispatchAttempts(call.plan)); attempts > 1 {
+				return attempts - 1
+			}
+		}
+		if combo, ok := combos.FindCombo(call.request.RequestedModel); ok {
+			if entries := len(combo.Entries); entries > 1 {
+				return entries - 1
+			}
+		}
+		return 0
+	}
+	return effectiveBootstrapRetries()
+}
+
 func (call *unifiedDispatchCall) Retry(ctx context.Context, reason string) (*http.Response, *domain.Account, error) {
 	var (
 		result dispatch.Result
@@ -355,6 +375,17 @@ func (call *unifiedDispatchCall) Retry(ctx context.Context, reason string) (*htt
 	if call.mode == config.DispatchModeEnforce && call.execution != nil {
 		result, err = call.execution.Next(ctx, reason)
 	} else {
+		comboOffset := 0
+		if call.request.Combo && reason == "empty_stream" {
+			// The legacy combo path re-enters the ordered list. Skip the entry
+			// that produced the empty pre-content stream so the retry advances
+			// to the next configured entry, regardless of provider type.
+			for _, record := range call.result.Trace {
+				if record.Order > comboOffset {
+					comboOffset = record.Order
+				}
+			}
+		}
 		retryRequest := call.request
 		// apply() stores the serving raw model in params. Re-enter the original
 		// reference so a retry cannot lose its family/instance pin or combo order.
@@ -364,6 +395,7 @@ func (call *unifiedDispatchCall) Retry(ctx context.Context, reason string) (*htt
 		}
 		params["model"] = call.request.RequestedModel
 		retryRequest.Params = params
+		retryRequest.ComboEntryOffset = comboOffset
 		result, err = call.runtime.Legacy.ExecuteLegacy(ctx, retryRequest)
 	}
 	if err != nil {

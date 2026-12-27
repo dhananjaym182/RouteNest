@@ -184,7 +184,11 @@ This project supports **Combo (named model groups)** on the client side: an admi
 "providerFamilyId": "<immutable-family-id>" }`. It rotates only eligible
 instances/accounts inside that family. A different family with the same raw ID
 requires another explicit combo entry. Older `source`/`provider` pins remain exact
-instance/source pins rather than becoming family-wide pins.
+instance/source pins rather than becoming family-wide pins. A legacy combo entry
+with no pin remains model-level: it may use any enabled provider/family that
+serves that raw model, and if none can serve it the next ordered combo entry is
+tried. Removing a model from a provider also prunes family-pinned combo entries
+once no instance in that family offers it.
 
 Outside a combo, a family-qualified model ID stays inside that family. A bare ID
 uses one persisted default family; missing or stale defaults reject the request.

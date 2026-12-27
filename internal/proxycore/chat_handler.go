@@ -163,9 +163,9 @@ func newChatCompletionsHandler() http.HandlerFunc {
 		}
 		defer resp.Body.Close()
 		if isStream {
-			serveChatStream(r.Context(), w, resp, acc, &reqLog, func() (*http.Response, *domain.Account, error) {
+			serveChatStreamWithLimit(r.Context(), w, resp, acc, &reqLog, func() (*http.Response, *domain.Account, error) {
 				return call.Retry(r.Context(), "empty_stream")
-			}, call.MarkCommitted)
+			}, call.streamRetryLimit(), call.MarkCommitted)
 			return
 		}
 		handleNonStreamResponse(w, resp, acc, &reqLog)

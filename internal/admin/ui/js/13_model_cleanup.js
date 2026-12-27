@@ -19,15 +19,25 @@ function reconcileRemovedModelDrafts(completedRefs, confirmedRemovedRefs) {
   const global = typeof _globalData !== 'undefined' && _globalData ? _globalData : {};
   const offerings = Array.isArray(global.offerings) ? global.offerings : [];
   const providers = new Map();
+  const familyByProvider = new Map();
+  const rememberFamily = (id, family) => {
+    id = text(id);
+    family = text(family);
+    if (id && family) familyByProvider.set(id, family);
+  };
   if (typeof _provCache !== 'undefined') {
     Object.keys(_provCache).forEach(id => {
       const provider = _provCache[id];
-      if (provider) providers.set(text(provider.id || id), provider);
+      if (provider) {
+        providers.set(text(provider.id || id), provider);
+        rememberFamily(provider.id || id, provider.familyId);
+      }
     });
   }
   (global.instances || []).forEach(provider => {
     const id = text(provider.id);
     if (id && !providers.has(id)) providers.set(id, provider);
+    rememberFamily(id, provider.familyId);
   });
   const customProvider = id => id !== 'cline' && id !== 'opencode';
   const providerNames = new Map();
@@ -175,7 +185,26 @@ function reconcileRemovedModelDrafts(completedRefs, confirmedRemovedRefs) {
     return rules.some(ref => target.id === ref.id && (ref.removeGlobal || ref.removeSource &&
       (explicitPin === ref.providerId || ref.removeName && ref.provider && nameKey(explicitPin) === nameKey(ref.provider))));
   };
+  const removedFamilyIDs = new Set();
+  rules.forEach(ref => {
+    const family = familyByProvider.get(text(ref.providerId));
+    if (family) removedFamilyIDs.add(family);
+  });
+  const familyStillLive = (model, family) => {
+    let live = false;
+    liveProviders(model).forEach((provider, providerId) => {
+      if ((familyByProvider.get(providerId) || text(provider.familyId)) === family) live = true;
+    });
+    return live;
+  };
   const entryMatches = entry => {
+    const family = text(entry.providerFamilyId || entry.familyId);
+    if (family) {
+      const target = bareModel(entry.model || entry.id || entry.ID, '');
+      if (target.pin) return false;
+      if (familyStillLive(target.id, family)) return false;
+      return rules.some(ref => target.id === ref.id && (removedFamilyIDs.has(family) || ref.removeGlobal));
+    }
     const source = sourceKey(entry.source);
     const pin = source === 'remote' ? 'cline' : source === 'zen' ? 'opencode' : entry.providerId || entry.provider;
     return matches(entry.model || entry.id || entry.ID, pin);

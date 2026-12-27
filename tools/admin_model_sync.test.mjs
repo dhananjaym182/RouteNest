@@ -838,6 +838,59 @@ test('combo cleanup preserves live shared IDs and same-name provider pins', asyn
   assert.equal(ui.evaluate('_comboTestCopy.name'), 'Unsaved combo name');
 });
 
+test('combo cleanup prunes family pins only when that family no longer offers the model', async () => {
+  const providers = [
+    { id: 'p1', name: 'Family A', familyId: 'family_a', modelIds: [], enabled: true },
+    { id: 'p2', name: 'Family A Two', familyId: 'family_a', modelIds: [], enabled: true },
+    { id: 'p3', name: 'Family B', familyId: 'family_b', modelIds: ['shared-model'], enabled: true },
+  ];
+  const ui = createUI({
+    providers,
+    instances: providers,
+    models: [{ id: 'shared-model', source: 'provider', provider: 'Family B' }],
+    offerings: [{ modelId: 'shared-model', providerId: 'p3', delisted: false, providerEnabled: true }],
+  });
+  await ui.run('loadProviders(); loadModels(); loadGlobal(false); closeModelSyncModal()');
+  await ui.run(`
+    _comboEntries = [
+      { model: 'shared-model', providerFamilyId: 'family_a' },
+      { model: 'shared-model', providerFamilyId: 'family_b' },
+      { model: 'shared-model', providerFamilyId: 'family_a' }
+    ];
+    reconcileRemovedModelDrafts(
+      [{ id: 'shared-model', source: 'provider', providerId: 'p1' }],
+      [{ id: 'shared-model', source: 'provider', providerId: 'p1' }]
+    );
+  `);
+  assert.deepEqual(JSON.parse(ui.evaluate('JSON.stringify(_comboEntries)')), [
+    { model: 'shared-model', providerFamilyId: 'family_b' },
+  ]);
+});
+
+test('combo cleanup preserves a family pin while a sibling instance in that family still offers the model', async () => {
+  const providers = [
+    { id: 'p1', name: 'Family A', familyId: 'family_a', modelIds: [], enabled: true },
+    { id: 'p2', name: 'Family A Two', familyId: 'family_a', modelIds: ['shared-model'], enabled: true },
+  ];
+  const ui = createUI({
+    providers,
+    instances: providers,
+    models: [{ id: 'shared-model', source: 'provider', provider: 'Family A Two' }],
+    offerings: [{ modelId: 'shared-model', providerId: 'p2', delisted: false, providerEnabled: true }],
+  });
+  await ui.run('loadProviders(); loadModels(); loadGlobal(false); closeModelSyncModal()');
+  await ui.run(`
+    _comboEntries = [{ model: 'shared-model', providerFamilyId: 'family_a' }];
+    reconcileRemovedModelDrafts(
+      [{ id: 'shared-model', source: 'provider', providerId: 'p1' }],
+      [{ id: 'shared-model', source: 'provider', providerId: 'p1' }]
+    );
+  `);
+  assert.deepEqual(JSON.parse(ui.evaluate('JSON.stringify(_comboEntries)')), [
+    { model: 'shared-model', providerFamilyId: 'family_a' },
+  ]);
+});
+
 test('alias and dirty chain cleanup remove stale pins without resetting unrelated tuning edits', async () => {
   const config = { retry: { maxRounds: 2 }, modelChain: ['shared-model'], modelAliases: [
     { alias: 'live-alias', target: 'shared-model', provider: 'p2' },

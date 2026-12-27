@@ -8,8 +8,8 @@ import (
 	"routenest/internal/admin"
 	"routenest/internal/config"
 	"routenest/internal/domain"
-	"routenest/internal/providerstate"
 	"routenest/internal/providers"
+	"routenest/internal/providerstate"
 )
 
 // setupFamilyPair installs two providers in different families, each serving
@@ -87,22 +87,26 @@ func TestComboFamilyEntryFailureFallsThroughToNextEntry(t *testing.T) {
 // client asked for. Internal entry model IDs and provider-family IDs belong in
 // the attempt trace, not in the error.
 func TestComboExhaustedErrorNamesComboNotInternalEntry(t *testing.T) {
-	setupFamilyPair(t, config.DispatchModeLegacy)
-	installTransport(t, func(req *http.Request) *http.Response {
-		return stubResp(req, http.StatusServiceUnavailable, `{"error":"down"}`)
-	})
-	baseURL := protocolTestServer(t)
-	code, body := comboPost(t, baseURL+"/v1/chat/completions",
-		`{"model":"mycombo","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`)
-	if code == http.StatusOK {
-		t.Fatalf("expected failure, got 200: %s", body)
-	}
-	if !strings.Contains(body, "mycombo") {
-		t.Fatalf("error should name the requested combo: %s", body)
-	}
-	for _, leak := range []string{"family_aaaa", "family_bbbb", "deepseek-v4.1-flash"} {
-		if strings.Contains(body, leak) {
-			t.Fatalf("error leaked internal entry identity %q: %s", leak, body)
-		}
+	for _, mode := range []config.DispatchMode{config.DispatchModeLegacy, config.DispatchModeEnforce} {
+		t.Run(string(mode), func(t *testing.T) {
+			setupFamilyPair(t, mode)
+			installTransport(t, func(req *http.Request) *http.Response {
+				return stubResp(req, http.StatusServiceUnavailable, `{"error":"down"}`)
+			})
+			baseURL := protocolTestServer(t)
+			code, body := comboPost(t, baseURL+"/v1/chat/completions",
+				`{"model":"mycombo","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`)
+			if code == http.StatusOK {
+				t.Fatalf("expected failure, got 200: %s", body)
+			}
+			if !strings.Contains(body, "mycombo") {
+				t.Fatalf("error should name the requested combo: %s", body)
+			}
+			for _, leak := range []string{"family_aaaa", "family_bbbb", "deepseek-v4.1-flash"} {
+				if strings.Contains(body, leak) {
+					t.Fatalf("error leaked internal entry identity %q: %s", leak, body)
+				}
+			}
+		})
 	}
 }

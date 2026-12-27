@@ -169,8 +169,31 @@ func ResolveComboEntry(entry domain.ComboEntry) (domain.ComboEntry, error) {
 	} else if entry.Source == "" {
 		var err error
 		modelID, pin, err = ResolveModelReference(entry.Model)
-		if err != nil {
-			return entry, err
+		if err == nil && pin.Defaulted {
+			// Legacy combo entries were written before provider-family routing
+			// existed. A bare model entry is a model-level alternative, not an
+			// explicit pin to the current default family: if that family stops
+			// serving the model, another enabled family (or the next combo
+			// entry) must still be able to serve the request. Newer entries
+			// selected from the family catalog carry ProviderFamilyID
+			// explicitly and stay isolated to that family.
+			pin = CandidatePin{}
+		} else if err != nil {
+			// A bare model offered by multiple families has no default family,
+			// and an obsolete default may no longer offer it. Preserve the
+			// legacy auto-routing semantics for that raw model instead of
+			// rejecting the whole combo entry.
+			if offerings, offerErr := ModelOfferings(); offerErr == nil {
+				for _, offering := range offerings {
+					if offering.ModelID == entry.Model {
+						modelID, pin, err = entry.Model, CandidatePin{}, nil
+						break
+					}
+				}
+			}
+			if err != nil {
+				return entry, err
+			}
 		}
 	} else {
 		return entry, nil

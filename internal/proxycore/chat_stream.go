@@ -58,11 +58,17 @@ func emitChatStreamError(w http.ResponseWriter, message string) {
 // the historic behavior). A nil retry means the caller has no failover path;
 // the failure is then reported in-band.
 func serveChatStream(ctx context.Context, w http.ResponseWriter, resp *http.Response, acc *domain.Account, reqLog *domain.RequestLog, retry func() (*http.Response, *domain.Account, error), onCommit ...func()) {
+	serveChatStreamWithLimit(ctx, w, resp, acc, reqLog, retry, effectiveBootstrapRetries(), onCommit...)
+}
+
+// serveChatStreamWithLimit is serveChatStream with an explicit bootstrap retry
+// budget, used by combos so every configured entry can be attempted.
+func serveChatStreamWithLimit(ctx context.Context, w http.ResponseWriter, resp *http.Response, acc *domain.Account, reqLog *domain.RequestLog, retry func() (*http.Response, *domain.Account, error), limit int, onCommit ...func()) {
 	copyPassthroughHeaders(w, resp.Header)
 	newSSESink(w).commitSSEHeaders()
 	run := func(ctx context.Context, bw *bootstrapBuffer, current *http.Response, currentAcc *domain.Account) streamResult {
 		return handleStreamResponse(ctx, bw, current, currentAcc, reqLog)
 	}
-	serveWithBootstrap(ctx, w, resp, acc, reqLog, retry, "chat stream",
-		"upstream returned an empty stream", emitChatStreamError, run, firstCallback(onCommit))
+	serveWithBootstrapLimit(ctx, w, resp, acc, reqLog, retry, "chat stream",
+		"upstream returned an empty stream", emitChatStreamError, run, limit, firstCallback(onCommit))
 }

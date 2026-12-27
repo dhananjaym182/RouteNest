@@ -34,6 +34,7 @@ const (
 	ExclusionModelGone          CandidateExclusionReason = "model_gone"
 	ExclusionBudgetExhausted    CandidateExclusionReason = "budget_exhausted"
 	ExclusionNegativeWeight     CandidateExclusionReason = "negative_weight"
+	ExclusionInvalidEntry       CandidateExclusionReason = "invalid_entry"
 )
 
 // CandidatePin narrows the plan to one provider, matching either the stable ID

@@ -14,6 +14,11 @@ type ModelRemovalRef struct {
 	Source     string `json:"source"`
 	ProviderID string `json:"providerId,omitempty"`
 	Provider   string `json:"provider,omitempty"`
+	// ProviderFamilyID and FamilyModelRemoved are internal cleanup hints set by
+	// the provider owner after a model is removed. They are never accepted from
+	// or serialized to clients.
+	ProviderFamilyID   ProviderFamilyID `json:"-"`
+	FamilyModelRemoved bool             `json:"-"`
 }
 
 type ModelRemovalError struct {

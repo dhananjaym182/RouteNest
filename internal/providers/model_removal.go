@@ -156,6 +156,30 @@ func removeModel(input domain.ModelRemovalRef, explicit bool) (bool, error) {
 			return false, fmt.Errorf("model offerings unavailable after removal: %w", err)
 		}
 	}
+	familyID := domain.ProviderFamilyID("")
+	switch ref.Source {
+	case models.SourceRemote:
+		familyID = "cline"
+	case models.SourceZen:
+		familyID = "opencode"
+	case models.SourceProvider:
+		if target != nil {
+			if state, stateErr := SnapshotProviderFamilies(); stateErr == nil {
+				familyID = state.InstanceFamilies[domain.ProviderInstanceID(target.ID)]
+			}
+			if familyID == "" {
+				familyID = target.FamilyID
+			}
+		}
+	}
+	if familyID != "" {
+		familyLive, familyErr := remainingFamilyOffering(familyID, ref.ID)
+		if familyErr != nil {
+			return false, fmt.Errorf("provider family offerings unavailable after removal: %w", familyErr)
+		}
+		configRef.ProviderFamilyID = familyID
+		configRef.FamilyModelRemoved = !familyLive
+	}
 	if err := pruneModelReferences(configRef, !globalLive, !sourceLive, !nameLive && (target != nil || ref.Source != models.SourceProvider)); err != nil {
 		return false, fmt.Errorf("persist routing references: %w", err)
 	}
@@ -264,6 +288,26 @@ func remainingExplicitRemovalOfferings(ref domain.ModelRemovalRef) (global, sour
 		name = name || ref.Provider != "" && strings.EqualFold(strings.TrimSpace(names[providerID]), ref.Provider)
 	}
 	return
+}
+
+func remainingFamilyOffering(familyID domain.ProviderFamilyID, modelID string) (bool, error) {
+	if familyID == "" {
+		return false, nil
+	}
+	state, err := SnapshotProviderFamilies()
+	if err != nil {
+		return false, err
+	}
+	offerings, err := ModelRemovalOfferingsProvider()
+	if err != nil {
+		return false, err
+	}
+	for _, offering := range offerings {
+		if offering.ModelID == modelID && state.InstanceFamilies[offering.ProviderID] == familyID {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func removeProviderOfferingStrict(providerID, modelID string) (bool, error) {

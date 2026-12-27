@@ -298,9 +298,9 @@ func HandleResponses(w http.ResponseWriter, r *http.Request) {
 	}
 	defer upResp.Body.Close()
 	if isStream {
-		serveResponsesStream(r.Context(), w, upResp, &reqLog, acc, func() (*http.Response, *domain.Account, error) {
+		serveResponsesStreamWithLimit(r.Context(), w, upResp, &reqLog, acc, func() (*http.Response, *domain.Account, error) {
 			return call.Retry(r.Context(), "empty_stream")
-		}, call.MarkCommitted)
+		}, call.streamRetryLimit(), call.MarkCommitted)
 		return
 	}
 

@@ -142,6 +142,22 @@ func RunQuickModelTest(model string, forcedProvider *CustomProvider, pinSource s
 		setResult("", err.Error())
 		return result
 	}
+	// A model probe keeps single-model family semantics: an unpinned bare raw ID
+	// uses its configured default provider family and fails closed when that
+	// family is unavailable. Legacy combo entries deliberately stay model-level,
+	// so restore the default family here for the quick-test path.
+	if resolved.ProviderFamilyID == "" && resolved.Source == "" && resolved.Provider == "" &&
+		strings.TrimSpace(entry.Source) == "" && forcedProvider == nil {
+		modelID, pin, refErr := routing.ResolveModelReference(resolved.Model)
+		if refErr != nil {
+			setResult("", refErr.Error())
+			return result
+		}
+		resolved.Model = modelID
+		if pin.FamilyID != "" {
+			resolved.ProviderFamilyID = pin.FamilyID
+		}
+	}
 	model, pinSource = resolved.Model, resolved.Source
 	if resolved.ProviderFamilyID == "cline" {
 		pinSource = "cline"

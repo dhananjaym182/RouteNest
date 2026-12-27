@@ -78,6 +78,13 @@ func PruneModelReferences(ref domain.ModelRemovalRef, removeGlobal, removeSource
 		combo := &next.Combos[index]
 		entries := make([]domain.ComboEntry, 0, len(combo.Entries))
 		for _, entry := range combo.Entries {
+			if entry.ProviderFamilyID != "" && ref.ProviderFamilyID != "" {
+				if entry.ProviderFamilyID == ref.ProviderFamilyID && ref.FamilyModelRemoved && strings.TrimSpace(entry.Model) == ref.ID {
+					continue
+				}
+				entries = append(entries, entry)
+				continue
+			}
 			pin := entry.Provider
 			switch strings.TrimSpace(entry.Source) {
 			case "cline", "remote":

@@ -407,6 +407,8 @@ func (x *Execution) Next(ctx context.Context, priorOutcome string) (Result, erro
 	}
 	if lastErr == nil {
 		lastErr = ErrExhausted
+	} else if x.request.Combo && x.request.RequestedModel != "" {
+		lastErr = fmt.Errorf("%w: combo %q has no available entry (%d tried)", ErrExhausted, x.request.RequestedModel, x.next)
 	} else {
 		lastErr = fmt.Errorf("%w: %v", ErrExhausted, lastErr)
 	}

@@ -93,9 +93,12 @@ healthy family is not an implicit fallback. Existing exact-instance namespaces
 and saved instance pins keep targeting that instance.
 
 Cross-family fallback is explicit: add each family/model as its own ordered combo
-entry. The `free` compatibility ID also uses a visible, editable **Managed free
-route** combo. It is disabled until an operator reviews its ordered family entries;
-it no longer expands a hidden global free-model chain.
+entry. Legacy unpinned combo entries stay model-level and may use any enabled
+family that serves that raw model; an explicit `providerFamilyId` pin stays
+isolated to that family. The `free` compatibility ID also uses a visible,
+editable **Managed free route** combo. It is disabled until an operator reviews
+its ordered family entries; it no longer expands a hidden global free-model
+chain.
 
 For an existing installation, open **Providers → Provider family migration**.
 Review ambiguous bare defaults and legacy combo entries, choose the free-route
