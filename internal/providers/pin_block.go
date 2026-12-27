@@ -8,6 +8,7 @@ import (
 
 	"routenest/internal/budget"
 	"routenest/internal/config"
+	"routenest/internal/domain"
 )
 
 // A pinned provider (a combo entry with source "provider", or a model@Provider
@@ -100,6 +101,43 @@ func groupThousands(n int64) string {
 		s = "-" + s
 	}
 	return s
+}
+
+// FamilyUnavailableReason explains why a provider family cannot currently
+// serve model. It distinguishes disabled/missing offerings, cooldowns and
+// configured budget limits instead of reporting every exclusion as "no enabled
+// route".
+func FamilyUnavailableReason(model string, familyID domain.ProviderFamilyID) string {
+	state, err := SnapshotProviderFamilies()
+	if err != nil {
+		return fmt.Sprintf("provider family %q is unavailable: %v", familyID, err)
+	}
+	family, ok := state.Families[familyID]
+	if !ok || family.Tombstoned {
+		return fmt.Sprintf("provider family %q is unavailable", familyID)
+	}
+	Load()
+	Mu.Lock()
+	defer Mu.Unlock()
+	now := time.Now()
+	legacyOwners := providerLegacyOwnerCountsLocked()
+	matched := 0
+	var reasons []string
+	for _, provider := range CustomProviders {
+		if provider == nil || state.InstanceFamilies[domain.ProviderInstanceID(provider.ID)] != familyID {
+			continue
+		}
+		matched++
+		reason := pinBlockLocked(provider, model, now, legacyOwners)
+		if reason == "" {
+			return fmt.Sprintf("provider family %q became available for model %q; retry the request", familyID, model)
+		}
+		reasons = append(reasons, reason)
+	}
+	if matched == 0 {
+		return fmt.Sprintf("provider family %q has no enabled route for model %q", familyID, model)
+	}
+	return strings.Join(reasons, "; ")
 }
 
 // PinUnavailableReason explains, in one sentence, why the provider selected by

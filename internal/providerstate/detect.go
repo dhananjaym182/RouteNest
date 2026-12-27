@@ -69,12 +69,64 @@ func containsAny(value string, terms ...string) bool {
 	return false
 }
 
+// Rate-limit cooldown policy. Generic throughput limits ("too many requests,
+// please try again later") recover quickly and should not disable a working
+// provider for minutes; quota/free-usage limits are long-lived and still skip
+// the provider until their reset evidence expires.
+const (
+	TransientRateLimitCooldown    = 5 * time.Second
+	MaxTransientRateLimitCooldown = 30 * time.Second
+	DefaultQuotaCooldown          = 2 * time.Minute
+	MaxQuotaCooldown              = 30 * time.Minute
+)
+
+// QuotaBody reports explicit quota or exhausted-allowance evidence. These
+// responses are not safe to retry within the same request on the same provider.
+func QuotaBody(body string) bool { return quotaBody(body) }
+
+// RateLimitBody reports either a quota response or a throughput/rate-limit
+// response. Status codes still decide whether the response is rate related.
+func RateLimitBody(body string) bool { return rateLimitBody(body) }
+
 func quotaBody(body string) bool {
-	return containsAny(body, "quota", "insufficient", "billing", "payment", "resourceexhausted", "free usage limit")
+	return containsAny(body, "quota", "insufficient", "billing", "payment", "resourceexhausted",
+		"free usage limit", "usage limit", "time limit", "daily limit", "limit exceeded", "exhausted")
 }
 
 func rateLimitBody(body string) bool {
 	return quotaBody(body) || containsAny(body, "rate limit", "too many requests", "limit reached", "overloaded", "busy")
+}
+
+// RateLimitCooldown returns the default cooldown for a rate-limit response
+// without an explicit Retry-After/reset header. Quota responses retain the
+// longer window; generic throughput limits use a short cooldown.
+func RateLimitCooldown(status int, body string) time.Duration {
+	if quotaBody(body) {
+		if status == http.StatusForbidden {
+			return 30 * time.Minute
+		}
+		return DefaultQuotaCooldown
+	}
+	if status == http.StatusTooManyRequests || status == http.StatusForbidden {
+		return TransientRateLimitCooldown
+	}
+	return 30 * time.Second
+}
+
+// CapRateLimitWait bounds explicit Retry-After/reset evidence. A quota may
+// block for up to 30 minutes; a generic throughput limit is capped to seconds
+// so a provider-is-busy response cannot silently disable a working route.
+func CapRateLimitWait(quota bool, delay time.Duration) time.Duration {
+	if quota {
+		if delay > MaxQuotaCooldown {
+			return MaxQuotaCooldown
+		}
+		return delay
+	}
+	if delay > MaxTransientRateLimitCooldown {
+		return MaxTransientRateLimitCooldown
+	}
+	return delay
 }
 
 var modelGonePattern = regexp.MustCompile(`(?i)model[\s_-]*(not[\s_-]*found|does\s+not\s+exist|no\s+such|unknown|invalid)|(invalid|unknown|no\s+such)[\s_-]*model`)
@@ -98,8 +150,9 @@ func DetectStandardFailureAt(failure HTTPFailure, now time.Time) []domain.Availa
 	limited := failure.StatusCode == http.StatusTooManyRequests ||
 		((failure.StatusCode == http.StatusServiceUnavailable || failure.StatusCode == http.StatusBadGateway || failure.StatusCode == http.StatusForbidden || failure.StatusCode == http.StatusMisdirectedRequest) && rateLimitBody(failure.Body))
 	if limited {
+		quota := quotaBody(failure.Body)
 		kind := domain.ObservationRateLimited
-		if quotaBody(failure.Body) {
+		if quota {
 			kind = domain.ObservationQuotaExhausted
 		}
 		until := time.Time{}
@@ -108,26 +161,22 @@ func DetectStandardFailureAt(failure HTTPFailure, now time.Time) []domain.Availa
 		confidence := domain.ConfidenceFallback
 		if reset, ok := parseResetHeaderAt(failure.Header, now); ok {
 			until, source, confidence = reset, "reset-header", domain.ConfidenceExplicit
+			if !quota {
+				if capped := now.Add(CapRateLimitWait(false, reset.Sub(now))); until.After(capped) {
+					until = capped
+				}
+			}
 			if kind == domain.ObservationQuotaExhausted {
 				resetAt = reset
 			}
 		} else if retry := ParseRetryAfterAt(failure.Header.Get("Retry-After"), now); retry > 0 {
-			if retry > 30*time.Minute {
-				retry = 30 * time.Minute
-			}
+			retry = CapRateLimitWait(quota, retry)
 			until, source, confidence = now.Add(retry), "retry-after", domain.ConfidenceExplicit
 			if kind == domain.ObservationQuotaExhausted {
 				resetAt = until
 			}
 		} else {
-			duration := 30 * time.Second
-			switch failure.StatusCode {
-			case http.StatusTooManyRequests:
-				duration = 2 * time.Minute
-			case http.StatusForbidden:
-				duration = 30 * time.Minute
-			}
-			until = now.Add(duration)
+			until = now.Add(RateLimitCooldown(failure.StatusCode, failure.Body))
 		}
 		return []domain.AvailabilityObservation{observation(kind, failure, until, resetAt, source, confidence)}
 	}

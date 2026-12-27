@@ -62,7 +62,7 @@ func CallClineAPI(params map[string]any, stream bool) (*http.Response, *domain.A
 				return resp, nil, nil
 			}
 			if !attempted {
-				return nil, nil, &FreeModelUnavailableError{Message: fmt.Sprintf("provider family %q has no eligible route for model %q", pin.FamilyID, bare)}
+				return nil, nil, &FreeModelUnavailableError{Message: providers.FamilyUnavailableReason(bare, pin.FamilyID)}
 			}
 			if cause, stopped := egress.StopCause(perr); stopped {
 				return nil, nil, cause

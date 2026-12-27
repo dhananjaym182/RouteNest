@@ -138,12 +138,34 @@ func resolveCustomAttempt(request dispatch.Request, attempt dispatch.CandidateAt
 				connections.AdvanceConnCursor(provider, connection.ID)
 			}
 		},
+		Retry: func(outcome dispatch.AttemptOutcome, failureIndex int) (time.Duration, bool) {
+			if delay, retry := dispatch.TransientRateLimitRetryDelay(outcome.StatusCode, outcome.Header, string(outcome.Body), failureIndex); retry {
+				return delay, true
+			}
+			// Retries are exhausted, or the upstream asked for a wait longer
+			// than the inline budget. Record only the short transient cooldown
+			// here; Observe skipped it so an intermediate 429 never poisons the
+			// route before the replay.
+			if dispatch.IsTransientRateLimit(outcome.StatusCode, string(outcome.Body)) && provider.ID != "" {
+				if until := egress.CooldownUntil(outcome.StatusCode, outcome.Header.Get("Retry-After"), string(outcome.Body)); !until.IsZero() {
+					providers.SetCooldown(provider.ID, attempt.LogicalModelID, until)
+				}
+			}
+			return 0, false
+		},
 		Observe: func(outcome dispatch.AttemptOutcome) {
 			if !attempt.Pinned {
 				providers.ObserveSessionProvider(affinityKey, attempt.ProviderID, attempt.LogicalModelID, outcome.Success)
 			}
 			providers.RecordDispatchOutcome(provider.ID, attempt.LogicalModelID, outcome.Success, outcome.Duration.Milliseconds())
-			if outcome.Success || outcome.StatusCode == 0 {
+			if outcome.Success {
+				providers.MarkProviderSuccess(provider.ID, attempt.LogicalModelID, attempt.CredentialID)
+				return
+			}
+			if outcome.StatusCode == 0 {
+				return
+			}
+			if dispatch.IsTransientRateLimit(outcome.StatusCode, string(outcome.Body)) {
 				return
 			}
 			if connection != nil {

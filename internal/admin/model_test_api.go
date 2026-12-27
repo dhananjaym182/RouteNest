@@ -218,7 +218,7 @@ func RunQuickModelTest(model string, forcedProvider *CustomProvider, pinSource s
 			lastErr = callErr
 		}
 		if lastErr == nil {
-			lastErr = fmt.Errorf("provider family %q has no enabled route for model %q", resolved.ProviderFamilyID, model)
+			lastErr = fmt.Errorf("%s", providers.FamilyUnavailableReason(model, resolved.ProviderFamilyID))
 		}
 		setResult(zen.UpstreamProvider, lastErr.Error())
 		return result

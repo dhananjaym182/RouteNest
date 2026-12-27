@@ -402,7 +402,7 @@ func callFamilyEntry(params, ep map[string]any, entry domain.ComboEntry, stream 
 		params[providers.ProviderIDParam] = id
 	}
 	if !attempted {
-		return nil, nil, zen.UpstreamProvider, "", newUnavailableError(fmt.Sprintf("provider family %q has no enabled route for model %q", entry.ProviderFamilyID, model))
+		return nil, nil, zen.UpstreamProvider, "", newUnavailableError(providers.FamilyUnavailableReason(model, entry.ProviderFamilyID))
 	}
 	if lastErr == nil {
 		return resp, nil, zen.UpstreamProvider, providerName, nil

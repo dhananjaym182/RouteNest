@@ -88,6 +88,48 @@ func legacyCooldownScope(key string) (domain.AvailabilityScope, bool) {
 	return scope, scope.Valid()
 }
 
+// MarkProviderSuccess clears transient cooldown evidence after a real success
+// from this provider/model/credential. Permanent auth/model-gone evidence and
+// configured-budget windows are preserved.
+func MarkProviderSuccess(providerID, model string, credentialID domain.CredentialID) {
+	if providerID == "" {
+		return
+	}
+	Mu.Lock()
+	key := providerID + ":" + model
+	cleared := false
+	if _, ok := Cooldowns[key]; ok {
+		delete(Cooldowns, key)
+		saveProviderCooldownsLocked()
+		cleared = true
+	}
+	Mu.Unlock()
+	if !cleared {
+		return
+	}
+	stickyClearForProvider(providerID)
+	if !providerstate.HasDefault() {
+		return
+	}
+	_, _ = providerstate.Default().ClearMatching(domain.ProviderInstanceID(providerID), func(observation domain.AvailabilityObservation) bool {
+		switch observation.Kind {
+		case domain.ObservationRateLimited, domain.ObservationQuotaExhausted, domain.ObservationTransientFailure:
+		default:
+			return false
+		}
+		if observation.Source == "configured_window" {
+			return false
+		}
+		if observation.Scope.ModelID != "" && observation.Scope.ModelID != model {
+			return false
+		}
+		if credentialID != "" && observation.Scope.CredentialID != "" && observation.Scope.CredentialID != credentialID {
+			return false
+		}
+		return true
+	})
+}
+
 func recoverLegacyCooldownScopes(scopes []domain.AvailabilityScope) {
 	if !providerstate.HasDefault() {
 		return

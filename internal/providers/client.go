@@ -107,6 +107,7 @@ func call(p *CustomProvider, params map[string]any, stream bool, options callOpt
 	if len(conns) == 0 {
 		conns = []*Connection{nil}
 	}
+connLoop:
 	for i, conn := range conns {
 		token := ""
 		extra := map[string]string{}
@@ -137,77 +138,90 @@ func call(p *CustomProvider, params map[string]any, stream bool, options callOpt
 		} else if p.APIKey != "" {
 			credential.ID = domain.CredentialID("api-key:" + p.ID)
 		}
-		invocationID, err := dispatch.GenerateID()
-		if err != nil {
-			return nil, fmt.Errorf("provider %s: invocation identity: %w", p.Name, err)
-		}
-		started := time.Now()
-		attemptID := invocationID
-		if p.ID != "" && !options.probe {
-			attemptID, err = AdmitDispatch(context.Background(), *p, modelKey, invocationID, started)
+		for retry := 0; ; retry++ {
+			invocationID, err := dispatch.GenerateID()
 			if err != nil {
-				return nil, fmt.Errorf("provider %s budget admission: %w", p.Name, err)
+				return nil, fmt.Errorf("provider %s: invocation identity: %w", p.Name, err)
 			}
-		}
-		var resp *http.Response
-		resp, err = bundle.Invoker.Invoke(context.Background(), provideradapters.Invocation{
-			ProviderID: domain.ProviderInstanceID(p.ID), HTTP: httpCli,
-			BaseURL: p.BaseURL, APIKey: p.APIKey, Headers: p.Headers,
-			Credential: credential, Params: params, Stream: stream,
-			Protocol: Protocol(p), ModelID: upstreamModel,
-		})
-		latency := time.Since(started).Milliseconds()
-		if err != nil {
+			started := time.Now()
+			attemptID := invocationID
+			if p.ID != "" && !options.probe {
+				attemptID, err = AdmitDispatch(context.Background(), *p, modelKey, invocationID, started)
+				if err != nil {
+					return nil, fmt.Errorf("provider %s budget admission: %w", p.Name, err)
+				}
+			}
+			var resp *http.Response
+			resp, err = bundle.Invoker.Invoke(context.Background(), provideradapters.Invocation{
+				ProviderID: domain.ProviderInstanceID(p.ID), HTTP: httpCli,
+				BaseURL: p.BaseURL, APIKey: p.APIKey, Headers: p.Headers,
+				Credential: credential, Params: maps.Clone(params), Stream: stream,
+				Protocol: Protocol(p), ModelID: upstreamModel,
+			})
+			latency := time.Since(started).Milliseconds()
+			if err != nil {
+				if p.ID != "" {
+					recordProviderOutcome(p.ID, modelKey, false, latency)
+				}
+				return nil, fmt.Errorf("provider request: %w", err)
+			}
+			if resp.StatusCode == http.StatusOK {
+				if p.ID != "" {
+					recordProviderOutcome(p.ID, modelKey, true, latency)
+					MarkProviderSuccess(p.ID, modelKey, credential.ID)
+					if !options.probe {
+						TagResponseBudgetAttempt(resp, attemptID)
+					}
+				}
+				if conn != nil {
+					// Preserve the established rotation behavior for calls and probes.
+					connections.AdvanceConnCursor(p, conn.ID)
+				}
+				connections.TagResponseConn(resp, conn)
+				return resp, nil
+			}
 			if p.ID != "" {
 				recordProviderOutcome(p.ID, modelKey, false, latency)
 			}
-			return nil, fmt.Errorf("provider request: %w", err)
-		}
-		if resp.StatusCode == http.StatusOK {
-			if p.ID != "" {
-				recordProviderOutcome(p.ID, modelKey, true, latency)
-				if !options.probe {
-					TagResponseBudgetAttempt(resp, attemptID)
+			bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
+			resp.Body.Close()
+			bodyStr := string(bodyBytes)
+			// Connection-specific failure with siblings left in the pool:
+			// park this connection (401/403 -> reauth, 429 -> timed cooldown)
+			// and retry with the next connection now instead of failing the provider.
+			connRetryable := conn != nil && (resp.StatusCode == http.StatusUnauthorized ||
+				resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests)
+			if connRetryable && i < len(conns)-1 {
+				if p.ID != "" {
+					observeProviderFailure(bundle, p, credential.ID, modelKey, resp, bodyBytes)
 				}
+				if resp.StatusCode == http.StatusTooManyRequests {
+					connections.SetConnectionCooldown(conn.ID, time.Now().Add(connections.ConnectionRateLimitCooldown))
+				} else {
+					connections.MarkConnectionReauth(conn.ID)
+				}
+				log.Printf("  provider conn failover: name=%s conn=%s status=%d -> next connection", p.Name, conn.ID, resp.StatusCode)
+				continue connLoop
 			}
-			if conn != nil {
-				// Preserve the established rotation behavior for calls and probes.
-				connections.AdvanceConnCursor(p, conn.ID)
+			// A generic throughput limit can recover in seconds. Replay the
+			// same provider before falling through to cooldown/failover; quota
+			// responses return false here and remain terminal for this attempt.
+			if delay, retryOK := dispatch.TransientRateLimitRetryDelay(resp.StatusCode, resp.Header, bodyStr, retry); retryOK {
+				log.Printf("  provider retry: name=%s model=%q status=%d after %v (retry %d/%d)", p.Name, modelKey, resp.StatusCode, delay, retry+1, dispatch.DefaultTransientRateLimitRetries)
+				time.Sleep(delay)
+				continue
 			}
-			connections.TagResponseConn(resp, conn)
-			return resp, nil
-		}
-		if p.ID != "" {
-			recordProviderOutcome(p.ID, modelKey, false, latency)
-		}
-		bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
-		resp.Body.Close()
-		bodyStr := string(bodyBytes)
-		if p.ID != "" {
-			observeProviderFailure(bundle, p, credential.ID, modelKey, resp, bodyBytes)
-		}
-		// Connection-specific failure with siblings left in the pool:
-		// park this connection (401/403 -> reauth, 429 -> timed cooldown)
-		// and retry with the next connection now instead of failing the provider.
-		connRetryable := conn != nil && (resp.StatusCode == http.StatusUnauthorized ||
-			resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests)
-		if connRetryable && i < len(conns)-1 {
-			if resp.StatusCode == http.StatusTooManyRequests {
-				connections.SetConnectionCooldown(conn.ID, time.Now().Add(connections.ConnectionRateLimitCooldown))
-			} else {
+			if p.ID != "" {
+				observeProviderFailure(bundle, p, credential.ID, modelKey, resp, bodyBytes)
+			}
+			if conn != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
 				connections.MarkConnectionReauth(conn.ID)
 			}
-			log.Printf("  provider conn failover: name=%s conn=%s status=%d -> next connection", p.Name, conn.ID, resp.StatusCode)
-			continue
+			if until := egress.CooldownUntil(resp.StatusCode, resp.Header.Get("Retry-After"), bodyStr); p.ID != "" && !until.IsZero() {
+				SetCooldown(p.ID, modelKey, until)
+			}
+			return nil, egress.NewAPIError(resp.StatusCode, platform.Truncate(bodyStr, 500))
 		}
-		// Final failure: original marking semantics.
-		if conn != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
-			connections.MarkConnectionReauth(conn.ID)
-		}
-		if until := egress.CooldownUntil(resp.StatusCode, resp.Header.Get("Retry-After"), bodyStr); p.ID != "" && !until.IsZero() {
-			SetCooldown(p.ID, modelKey, until)
-		}
-		return nil, egress.NewAPIError(resp.StatusCode, platform.Truncate(bodyStr, 500))
 	}
 	return nil, fmt.Errorf("provider %s: no connection attempts made", p.Name)
 }

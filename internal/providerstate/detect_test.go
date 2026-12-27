@@ -39,10 +39,22 @@ func TestDetectStandardFailureAt(t *testing.T) {
 		wantSource string
 	}{
 		{
-			name: "rate limit retry after",
+			name: "generic rate limit retry after is capped",
 			failure: HTTPFailure{Scope: testScope(), StatusCode: http.StatusTooManyRequests,
-				Header: http.Header{"Retry-After": []string{"90"}}, Body: "rate limit"},
-			wantKind: domain.ObservationRateLimited, wantUntil: now.Add(90 * time.Second), wantSource: "retry-after",
+				Header: http.Header{"Retry-After": []string{"90"}}, Body: "too many requests, try again later"},
+			wantKind: domain.ObservationRateLimited, wantUntil: now.Add(30 * time.Second), wantSource: "retry-after",
+		},
+		{
+			name: "generic rate limit defaults short",
+			failure: HTTPFailure{Scope: testScope(), StatusCode: http.StatusTooManyRequests,
+				Header: http.Header{}, Body: `{"message":"Too many requests. Please try again later."}`},
+			wantKind: domain.ObservationRateLimited, wantUntil: now.Add(5 * time.Second), wantSource: "fallback",
+		},
+		{
+			name: "quota retry after keeps quota window",
+			failure: HTTPFailure{Scope: testScope(), StatusCode: http.StatusTooManyRequests,
+				Header: http.Header{"Retry-After": []string{"90"}}, Body: "quota exceeded"},
+			wantKind: domain.ObservationQuotaExhausted, wantUntil: now.Add(90 * time.Second), wantReset: now.Add(90 * time.Second), wantSource: "retry-after",
 		},
 		{
 			name: "quota with explicit reset header",

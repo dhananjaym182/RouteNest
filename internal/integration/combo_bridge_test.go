@@ -9,6 +9,7 @@ import (
 	"routenest/internal/config"
 	"routenest/internal/domain"
 	"routenest/internal/providers"
+	"routenest/internal/providerstate"
 )
 
 // A legacy unpinned combo entry is a model-level alternative, not an explicit
@@ -152,6 +153,123 @@ func TestComboStaleEntryDoesNotAbortInEnforceMode(t *testing.T) {
 	}
 	if len(hosts) != 1 || hosts[0] != "stale-next.test" {
 		t.Fatalf("hosts = %v, want [stale-next.test]", hosts)
+	}
+}
+
+// A transient "too many requests" 429 is retried on the same provider before
+// the combo moves to its next entry; a quota/free-usage 429 is not.
+func TestComboTransient429RetriesSameProviderBeforeNextEntry(t *testing.T) {
+	for _, mode := range []config.DispatchMode{config.DispatchModeLegacy, config.DispatchModeEnforce} {
+		t.Run(string(mode)+"/transient", func(t *testing.T) {
+			const raw = "retry/provider-model"
+			installPool(t, []Model{{ID: raw, Provider: "A", Source: "provider", Status: "active"}})
+			cfg := admin.DefaultProxyConfig()
+			cfg.DispatchMode = mode
+			installConfig(t, cfg)
+			installProviders(t,
+				&CustomProvider{ID: "retry_a", Name: "A", FamilyID: "family_retry_a", BaseURL: "http://retry-a.test/v1", APIKey: "sk", ModelIDs: []string{raw}, Enabled: true},
+				&CustomProvider{ID: "retry_b", Name: "B", FamilyID: "family_retry_b", BaseURL: "http://retry-b.test/v1", APIKey: "sk", ModelIDs: []string{raw}, Enabled: true},
+			)
+			if err := providers.EnsureProviderFamilies(); err != nil {
+				t.Fatal(err)
+			}
+			providers.ResetCooldowns("retry_a", "")
+			providers.ResetCooldowns("retry_b", "")
+			if providerstate.HasDefault() {
+				for _, id := range []domain.ProviderInstanceID{"retry_a", "retry_b"} {
+					_, _ = providerstate.Default().ClearMatching(id, func(domain.AvailabilityObservation) bool { return true })
+				}
+			}
+			providers.ResetRoutingState()
+			cfg = admin.SnapshotProxyConfig()
+			cfg.DispatchMode = mode
+			cfg.Combos = []domain.ModelCombo{{
+				ID: "retry-bridge", Name: "Retry bridge", Enabled: true,
+				Entries: []domain.ComboEntry{
+					{Model: raw, ProviderFamilyID: "family_retry_a"},
+					{Model: raw, ProviderFamilyID: "family_retry_b"},
+				},
+			}}
+			admin.SetProxyConfig(cfg)
+
+			var hosts []string
+			aCalls := 0
+			installTransport(t, func(req *http.Request) *http.Response {
+				hosts = append(hosts, req.URL.Host)
+				if req.URL.Host == "retry-a.test" {
+					aCalls++
+					if aCalls == 1 {
+						return stubResp(req, http.StatusTooManyRequests, `{"error":{"message":"Too many requests. Please try again later.","type":"bad_response_status_code","code":"bad_response_status_code"}}`)
+					}
+					return stubResp(req, http.StatusOK, comboOkResponseFor(raw))
+				}
+				return stubResp(req, http.StatusInternalServerError, `{"error":"unexpected fallback"}`)
+			})
+			baseURL := protocolTestServer(t)
+			code, body := comboPost(t, baseURL+"/v1/chat/completions",
+				`{"model":"retry-bridge","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`)
+			if code != http.StatusOK {
+				t.Fatalf("status = %d, want 200: %s (hosts=%v)", code, body, hosts)
+			}
+			if len(hosts) != 2 || hosts[0] != "retry-a.test" || hosts[1] != "retry-a.test" {
+				t.Fatalf("hosts = %v, want two same-provider attempts", hosts)
+			}
+		})
+	}
+}
+
+func TestComboQuota429SkipsProviderWithoutReplay(t *testing.T) {
+	for _, mode := range []config.DispatchMode{config.DispatchModeLegacy, config.DispatchModeEnforce} {
+		t.Run(string(mode), func(t *testing.T) {
+			const raw = "quota/entry-model"
+			installPool(t, []Model{{ID: raw, Provider: "B", Source: "provider", Status: "active"}})
+			cfg := admin.DefaultProxyConfig()
+			cfg.DispatchMode = mode
+			installConfig(t, cfg)
+			installProviders(t,
+				&CustomProvider{ID: "quota_a", Name: "A", FamilyID: "family_quota_a", BaseURL: "http://quota-a.test/v1", APIKey: "sk", ModelIDs: []string{raw}, Enabled: true},
+				&CustomProvider{ID: "quota_b", Name: "B", FamilyID: "family_quota_b", BaseURL: "http://quota-b.test/v1", APIKey: "sk", ModelIDs: []string{raw}, Enabled: true},
+			)
+			if err := providers.EnsureProviderFamilies(); err != nil {
+				t.Fatal(err)
+			}
+			providers.ResetCooldowns("quota_a", "")
+			providers.ResetCooldowns("quota_b", "")
+			if providerstate.HasDefault() {
+				for _, id := range []domain.ProviderInstanceID{"quota_a", "quota_b"} {
+					_, _ = providerstate.Default().ClearMatching(id, func(domain.AvailabilityObservation) bool { return true })
+				}
+			}
+			providers.ResetRoutingState()
+			cfg = admin.SnapshotProxyConfig()
+			cfg.DispatchMode = mode
+			cfg.Combos = []domain.ModelCombo{{
+				ID: "quota-bridge", Name: "Quota bridge", Enabled: true,
+				Entries: []domain.ComboEntry{
+					{Model: raw, ProviderFamilyID: "family_quota_a"},
+					{Model: raw, ProviderFamilyID: "family_quota_b"},
+				},
+			}}
+			admin.SetProxyConfig(cfg)
+
+			var hosts []string
+			installTransport(t, func(req *http.Request) *http.Response {
+				hosts = append(hosts, req.URL.Host)
+				if req.URL.Host == "quota-a.test" {
+					return stubResp(req, http.StatusTooManyRequests, `{"type":"error","error":{"type":"FreeUsageLimitError","message":"Free usage limit reached"}}`)
+				}
+				return stubResp(req, http.StatusOK, comboOkResponseFor(raw))
+			})
+			baseURL := protocolTestServer(t)
+			code, body := comboPost(t, baseURL+"/v1/chat/completions",
+				`{"model":"quota-bridge","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`)
+			if code != http.StatusOK {
+				t.Fatalf("status = %d, want 200: %s (hosts=%v)", code, body, hosts)
+			}
+			if len(hosts) != 2 || hosts[0] != "quota-a.test" || hosts[1] != "quota-b.test" {
+				t.Fatalf("hosts = %v, want quota provider skipped then next entry", hosts)
+			}
+		})
 	}
 }
 

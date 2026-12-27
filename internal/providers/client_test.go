@@ -109,6 +109,61 @@ func TestCallInvokesProviderAdapterWithCompatibilityInputs(t *testing.T) {
 	}
 }
 
+func TestCallRetriesTransient429SameProviderAndClearsCooldown(t *testing.T) {
+	invoker := &recordingInvoker{responses: []*http.Response{
+		adapterResponse(http.StatusTooManyRequests, `{"error":{"message":"Too many requests. Please try again later.","type":"bad_response_status_code","code":"bad_response_status_code"}}`),
+		adapterResponse(http.StatusOK, `{"choices":[{"message":{"content":"ok"}}]}`),
+	}}
+	publishAdapterRegistry(t,
+		provideradapters.Bundle{ID: "openaicompat", Invoker: invoker},
+		provideradapters.Bundle{ID: "qoder", Invoker: &recordingInvoker{}},
+	)
+	providers := &CustomProvider{ID: "tokenrouter", Name: "TokenRouter", BaseURL: "https://tokenrouter.test/v1", APIKey: "secret", ModelIDs: []string{"m"}}
+	installProviders(t, providers)
+	SetCooldown(providers.ID, "m", time.Now().Add(time.Minute))
+
+	resp, err := Call(providers, map[string]any{"model": "m", "messages": []any{}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if len(invoker.inputs) != 2 {
+		t.Fatalf("invocations = %d, want same-provider retry after generic 429", len(invoker.inputs))
+	}
+	Mu.Lock()
+	_, cooling := Cooldowns[providers.ID+":m"]
+	Mu.Unlock()
+	if cooling {
+		t.Fatal("successful replay left the provider/model in cooldown")
+	}
+}
+
+func TestCallDoesNotRetryQuota429(t *testing.T) {
+	invoker := &recordingInvoker{responses: []*http.Response{
+		adapterResponse(http.StatusTooManyRequests, `{"type":"error","error":{"type":"FreeUsageLimitError","message":"Free usage limit reached"}}`),
+		adapterResponse(http.StatusTooManyRequests, `{"type":"error","error":{"type":"FreeUsageLimitError","message":"Free usage limit reached"}}`),
+	}}
+	publishAdapterRegistry(t,
+		provideradapters.Bundle{ID: "openaicompat", Invoker: invoker},
+		provideradapters.Bundle{ID: "qoder", Invoker: &recordingInvoker{}},
+	)
+	provider := &CustomProvider{ID: "quota-provider", Name: "Quota", BaseURL: "https://quota.test/v1", APIKey: "secret", ModelIDs: []string{"m"}}
+	installProviders(t, provider)
+
+	if _, err := Call(provider, map[string]any{"model": "m", "messages": []any{}}, false); err == nil {
+		t.Fatal("quota 429 must surface as an error")
+	}
+	if len(invoker.inputs) != 1 {
+		t.Fatalf("invocations = %d, quota 429 must not replay the same provider", len(invoker.inputs))
+	}
+	Mu.Lock()
+	until, cooling := Cooldowns[provider.ID+":m"]
+	Mu.Unlock()
+	if !cooling || time.Until(until) < time.Minute {
+		t.Fatalf("quota cooldown = %v/%v, want a quota window", until, cooling)
+	}
+}
+
 func TestCallSelectsQoderAdapterFromProviderDefinition(t *testing.T) {
 	openAI := &recordingInvoker{}
 	qoder := &recordingInvoker{responses: []*http.Response{adapterResponse(http.StatusOK, `{}`)}}

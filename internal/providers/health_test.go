@@ -2,6 +2,7 @@ package providers
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -109,6 +110,22 @@ func TestAccountRecentOutcomes(t *testing.T) {
 	}
 	if _, ok := got[""]; ok {
 		t.Fatal("anonymous account should be skipped")
+	}
+}
+
+func TestFamilyUnavailableReasonReportsCooldownNotMissingRoute(t *testing.T) {
+	installProviders(t, &CustomProvider{
+		ID: "workbuddy", Name: "WorkBuddy", FamilyID: "family_workbuddy",
+		BaseURL: "https://workbuddy.test/v2", Enabled: true, ModelIDs: []string{"deepseek-v4.1-flash"},
+	})
+	SetCooldown("workbuddy", "deepseek-v4.1-flash", time.Now().Add(time.Minute))
+	reason := FamilyUnavailableReason("deepseek-v4.1-flash", "family_workbuddy")
+	if !strings.Contains(reason, "cooling down") || strings.Contains(reason, "no enabled route") {
+		t.Fatalf("cooldown reason = %q, want explicit cooldown explanation", reason)
+	}
+	SetCooldown("workbuddy", "deepseek-v4.1-flash", time.Time{})
+	if reason := FamilyUnavailableReason("deepseek-v4.1-flash", "family_workbuddy"); !strings.Contains(reason, "became available") {
+		t.Fatalf("available reason = %q, want retry guidance", reason)
 	}
 }
 
