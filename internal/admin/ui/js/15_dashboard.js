@@ -154,10 +154,79 @@ function stopDashPolling() {
   if (_dashTimer) { clearInterval(_dashTimer); _dashTimer = 0; }
 }
 
+// ========== 模型用量（概览页底部）：聚合账号池 / 登录连接 / Provider 请求 ==========
+const _modelUsageSourceLabel = src => {
+  if (src === 'cline') return t('Cline 账号池');
+  if (src === 'connection') return t('登录连接');
+  if (src === 'request-log') return t('Provider 请求日志');
+  return src || '';
+};
+
+const _modelUsageProviderLabel = row => {
+  if (row.source === 'cline') return t('Cline 账号池');
+  return row.provider || t('未命名');
+};
+
+function openDashboardModelUsage() {
+  if (typeof switchTab === 'function') switchTab('dashboard');
+  if (typeof toggleModelUsage === 'function') toggleModelUsage(true);
+  const sec = _('modelUsageSection');
+  if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function loadModelUsage() {
+  const box = _('modelUsageList');
+  if (!box) return;
+  try {
+    const d = await api('GET', '/model-usage');
+    renderModelUsage((d.data && d.data.items) || []);
+  } catch (e) {
+    box.innerHTML = '<div class="empty">' + esc(t('模型用量暂时不可用')) + '</div>';
+  }
+}
+
+function renderModelUsage(rows) {
+  const box = _('modelUsageList');
+  if (!box) return;
+  if (!Array.isArray(rows) || !rows.length) {
+    box.innerHTML = '<div class="empty">' + esc(t('暂无用量数据')) + '</div>';
+    return;
+  }
+  const groups = new Map();
+  rows.forEach(r => {
+    const label = _modelUsageProviderLabel(r) + ' · ' + _modelUsageSourceLabel(r.source);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(r);
+  });
+  let html = '<table class="usage-table"><thead><tr>' +
+    '<th>' + t('模型') + '</th><th>' + t('请求') + '</th><th>' + t('输入') + '</th><th>' + t('输出') + '</th><th>' + t('总 Token') + '</th><th>' + t('缓存') + '</th><th>' + t('状态') + '</th>' +
+    '</tr></thead><tbody>';
+  [...groups.keys()].sort().forEach(label => {
+    const items = groups.get(label).sort((x, y) => (Number(y.totalTokens) || 0) - (Number(x.totalTokens) || 0));
+    html += '<tr class="usage-group-row"><td colspan="7">' + esc(label) + ' · ' + items.length + '</td></tr>';
+    items.forEach(r => {
+      const cool = Number(r.coolingAccounts) || 0;
+      html += '<tr>' +
+        '<td class="usage-name mono" title="' + escAttr(r.model) + '">' + esc(r.model) +
+          (r.cost === 'free' ? ' <span class="model-tag free">' + t('免费') + '</span>' : '') + '</td>' +
+        '<td class="num-col">' + formatNumber(r.requests) + '</td>' +
+        '<td class="num-col">' + formatTokenCount(r.promptTokens) + '</td>' +
+        '<td class="num-col">' + formatTokenCount(r.completionTokens) + '</td>' +
+        '<td class="num-col">' + formatTokenCount(r.totalTokens) + '</td>' +
+        '<td class="num-col">' + formatTokenCount(r.cachedTokens) + '</td>' +
+        '<td>' + (cool ? '<span class="status cooldown status-cooldown"><span class="cd-icon">⏳</span><span class="cd-time">' + cool + t(' 个账号冷却中') + '</span></span>' : '') + '</td>' +
+      '</tr>';
+    });
+  });
+  html += '</tbody></table>';
+  box.innerHTML = html;
+}
+
 async function loadDashboardOverview() {
   try {
     const d = await api('GET', '/dashboard/overview?hours=' + _dashHours);
     renderDashboardOverview(d.data);
+    loadModelUsage();
   } catch (e) {
     const hero = _('dashHero');
     if (hero) hero.dataset.tone = 'offline';

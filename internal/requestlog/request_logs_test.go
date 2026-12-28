@@ -3,6 +3,8 @@ package requestlog
 import (
 	"testing"
 	"time"
+
+	"routenest/internal/protocol/openaichat"
 )
 
 func TestPruneRequestLogsBoundsAgeAndCount(t *testing.T) {
@@ -67,5 +69,30 @@ func TestListRequestLogsCursorPagination(t *testing.T) {
 func TestListRequestLogsRejectsInvalidCursor(t *testing.T) {
 	if _, err := List(50, "not-a-valid-cursor"); err == nil {
 		t.Fatal("expected error for invalid cursor")
+	}
+}
+
+// TestFinalizeRecordsTTFTForStreamingAndNonStreaming pins that the dashboard's
+// TTFT average is fed by every model, not only streamed responses that also
+// reported usage.
+func TestFinalizeRecordsTTFTForStreamingAndNonStreaming(t *testing.T) {
+	started := time.Now().Add(-2 * time.Second)
+
+	streamed := &requestLog{ID: "s", StartedAt: started, Stream: true}
+	Finalize(streamed, openaichat.Usage{}, started.Add(400*time.Millisecond), started, true, "", "")
+	if streamed.TTFTMs != 400 {
+		t.Fatalf("streamed ttft = %d, want 400 (usage-independent)", streamed.TTFTMs)
+	}
+
+	buffered := &requestLog{ID: "b", StartedAt: started, Stream: false}
+	Finalize(buffered, openaichat.Usage{}, time.Time{}, started, true, "", "")
+	if buffered.TTFTMs == 0 || buffered.TTFTMs != buffered.DurationMs {
+		t.Fatalf("non-stream ttft = %d, duration = %d; want equal and non-zero", buffered.TTFTMs, buffered.DurationMs)
+	}
+
+	failed := &requestLog{ID: "f", StartedAt: started, Stream: false}
+	Finalize(failed, openaichat.Usage{}, time.Time{}, started, false, "boom", "")
+	if failed.TTFTMs != 0 {
+		t.Fatalf("failed non-stream ttft = %d, want 0", failed.TTFTMs)
 	}
 }

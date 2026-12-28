@@ -120,3 +120,45 @@ func TestDashboardOverviewBucketSizing(t *testing.T) {
 		t.Fatalf("windowHours clamp = %v", got["windowHours"])
 	}
 }
+
+// TestDashboardOverviewLatencyExcludesFailures pins that the hero KPIs average
+// response times from successful requests, drop impossible TTFT samples, and
+// still fall back to all samples when nothing succeeded.
+func TestDashboardOverviewLatencyExcludesFailures(t *testing.T) {
+	old := requestlog.Logs
+	requestlog.Mu.Lock()
+	defer func() {
+		requestlog.Mu.Lock()
+		requestlog.Logs = old
+		requestlog.Mu.Unlock()
+	}()
+
+	now := time.Now()
+	requestlog.Logs = []RequestLog{
+		{ID: "ok1", StartedAt: now.Add(-time.Minute), Completed: true, Model: "m", DurationMs: 900, TTFTMs: 200, TotalTokens: 10},
+		{ID: "ok2", StartedAt: now.Add(-time.Minute), Completed: true, Model: "m", DurationMs: 600, TTFTMs: 1200, TotalTokens: 10},
+		{ID: "fail", StartedAt: now.Add(-time.Minute), Completed: false, Error: "boom", Model: "m", DurationMs: 50},
+	}
+	requestlog.Mu.Unlock()
+
+	totals := dashboardOverview(24)["totals"].(map[string]any)
+	if got := totals["avgLatencyMs"].(float64); got != 750 {
+		t.Fatalf("avgLatencyMs = %v, want 750 (successful requests only)", got)
+	}
+	if got := totals["avgTtftMs"].(float64); got != 200 {
+		t.Fatalf("avgTtftMs = %v, want 200 (TTFT after response end dropped)", got)
+	}
+	if got := totals["tokens"].(int64); got != 20 {
+		t.Fatalf("tokens = %v, want 20", got)
+	}
+
+	// Nothing succeeded: fall back to all samples so an all-failing window
+	// still reports a number instead of looking like no traffic.
+	requestlog.Mu.Lock()
+	requestlog.Logs = []RequestLog{{ID: "fail", StartedAt: now.Add(-time.Minute), Completed: false, Error: "boom", Model: "m", DurationMs: 300}}
+	requestlog.Mu.Unlock()
+	totals = dashboardOverview(24)["totals"].(map[string]any)
+	if got := totals["avgLatencyMs"].(float64); got != 300 {
+		t.Fatalf("fallback avgLatencyMs = %v, want 300", got)
+	}
+}

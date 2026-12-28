@@ -252,6 +252,7 @@ function runHandlers(html, id) {
     alert: () => seen.push('INJECTED'),
     ...Object.fromEntries(['onSelAccount', 'testAccount', 'resetAccount', 'deleteAccount', 'testConnection', 'deleteConnection', 'toggleConnStats'].map(name => [name, (...args) => seen.push([name, args[0]])])),
     toggleModelUsage() {}, // handlers that take no id are irrelevant here
+    openDashboardModelUsage() {},
   });
   const handlers = [...html.matchAll(/ on(?:click|change)="([^"]*)"/g)].map(m => decodeAttr(m[1]));
   for (const code of handlers) vm.runInContext(`(function(){ ${code} }).call({ checked: true })`, sandbox);
@@ -293,7 +294,7 @@ test('provider credentials and Cline diagnostics are two tabs on the credentials
   assert.match(html, /data-subpage="conns"[^>]*id="credentialUnifiedView"/);
   assert.match(html, /data-subpage="cline"[^>]*id="clineCredentialDiagnostics"/);
   assert.doesNotMatch(html, /<details[^>]*clineCredentialDiagnostics|<summary>Cline/, 'Cline diagnostics are a tab, not a collapsed details block');
-  for (const id of ['accountTableBody', 'accountCards', 'accountPager', 'modelUsageSection', 'poolCapBar', 'statTotal', 'configurationCredentials', 'clineCredentialDiagnostics']) {
+  for (const id of ['accountTableBody', 'accountCards', 'accountPager', 'poolCapBar', 'statTotal', 'configurationCredentials', 'clineCredentialDiagnostics']) {
     assert.ok(html.includes(`id="${id}"`), id + ' belongs to the credentials views');
   }
   assert.ok(html.includes('id="connectionsList"') && html.includes('id="configurationCredentials"'));
@@ -301,6 +302,18 @@ test('provider credentials and Cline diagnostics are two tabs on the credentials
   assert.doesNotMatch(html, /id="keysList"|id="credentialClientKeys"|data-sub="client-keys"/, 'client API keys moved to their own page');
   assert.match(html, /onclick="refreshCredentials\(\)">刷新/);
   assert.match(html, /id="credentialAccessNote"[^>]*hidden/);
+});
+
+test('Model Usage lives on the dashboard and is fed by every provider source', () => {
+  const dash = ui('html/pages/dashboard.html');
+  const accounts = ui('html/pages/accounts.html');
+  const js = ui('js/15_dashboard.js');
+  assert.match(dash, /id="modelUsageSection"/, 'Model Usage section belongs to the overview page');
+  assert.doesNotMatch(accounts, /id="modelUsageSection"/, 'Model Usage is no longer on the credentials page');
+  assert.match(js, /api\('GET', '\/model-usage'\)/, 'dashboard reads the merged model-usage endpoint');
+  assert.match(js, /'Cline 账号池'/, 'pool rows are grouped');
+  assert.match(js, /'登录连接'/, 'connection rows are grouped');
+  assert.match(js, /'Provider 请求日志'/, 'provider API-key rows are grouped');
 });
 
 test('client API keys are a standalone page and their note describes what Copy actually does', () => {

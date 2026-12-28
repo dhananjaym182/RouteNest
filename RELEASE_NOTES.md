@@ -1,12 +1,12 @@
-# RouteNest — admin console cleanup and clearer credentials
+# RouteNest — dashboard model usage and routing fallback
 
-**Stable release.** The admin console now gives Client API Keys its own page,
-splits Accounts & Credentials into tabs for other providers and for Cline
-diagnostics and the account pool, opens Logical Model by default on Models &
-Access, and removes the legacy provider-family migration review from Providers.
-Client key creation is the main body panel, key names are required, and the page
-shows the OpenAI and Anthropic API addresses. Back up your data before upgrading.
-Desktop builds remain unsigned.
+**Stable release.** Model Usage moves to the bottom of the admin dashboard and
+merges Cline account pool, login connection and Provider API-key request-log
+totals per model. Dashboard response-time and time-to-first-token KPIs average
+successful requests and fall back to all samples when nothing succeeded. An
+unknown or unresolvable model now falls back to the configured default model
+and then the free alias instead of blocking the request. Back up your data
+before upgrading. Desktop builds remain unsigned.
 
 ## Documentation
 

@@ -95,4 +95,6 @@
       <button class="btn" onclick="switchTab('routing')">调整路由策略</button>
     </div>
   </div>
+
+  <div class="section" id="modelUsageSection"><h2 class="section-title"><button class="btn btn-sm btn-icon" id="modelUsageToggle" onclick="toggleModelUsage()" title="展开" aria-label="收起" aria-expanded="true" aria-controls="modelUsageBody"><svg class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button><span>模型用量</span></h2><div id="modelUsageBody"><div class="section-desc">按 Provider 汇总每个模型的请求与 Token：Cline 账号池、登录连接（全部模型）与 Provider API Key 请求（取自已记录的请求日志）。</div><div class="section-body flush"><div id="modelUsageList"><div class="sk-stack"><span class="skeleton"></span><span class="skeleton w70"></span><span class="skeleton w45"></span></div></div></div></div></div>
 </div>

@@ -198,12 +198,21 @@ func Finalize(entry *requestLog, usage openaichat.Usage, firstOutputAt time.Time
 		entry.TotalTokens = usage.Total
 	}
 
-	if !firstOutputAt.IsZero() && usage.Valid && usage.Completion > 0 {
+	switch {
+	case !firstOutputAt.IsZero():
+		// Streaming: first token is when the first output chunk arrived. It is
+		// a valid measurement even when the upstream never reported usage, so
+		// it no longer depends on usage.Completion > 0.
 		entry.TTFTMs = firstOutputAt.Sub(startedAt).Milliseconds()
 		generationMs := entry.FinishedAt.Sub(firstOutputAt).Seconds()
-		if generationMs > 0 {
+		if generationMs > 0 && usage.Valid && usage.Completion > 0 {
 			entry.OutputTPS = float64(usage.Completion) / generationMs
 		}
+	case !entry.Stream && completed && entry.Error == "" && entry.DurationMs > 0:
+		// Non-streaming: the whole payload is the first output, so time to
+		// first token equals the response time. Without this, every non-stream
+		// model was missing from the dashboard's TTFT average.
+		entry.TTFTMs = entry.DurationMs
 	}
 
 	// Provider token accounting uses the durable admission identity and its

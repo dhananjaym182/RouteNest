@@ -167,7 +167,6 @@ async function loadAccounts() {
         : (t('还没有账号') + ' — <a href="#" onclick="showAccountLogin();return false" class="lnk-a">' + t('添加账号') + '</a> · ' + t('支持 OAuth 登录 / 手动 Token / 批量导入'));
       tbody.innerHTML = '<tr><td colspan="12" class="empty">' + emptyMsg + '</td></tr>';
       cards.innerHTML = listEmptyState(ICON_ACCOUNTS, emptyMsg);
-      renderModelUsage();
       renderCredentialSummary();
       return;
     }
@@ -180,7 +179,6 @@ async function loadAccounts() {
     updateSelCount();
     renderAccountPager(view.length);
     const sn = { active: t('活跃'), cooldown: t('冷却'), expired: t('已过期') };
-    renderModelUsage();
     renderCredentialSummary();
     tbody.innerHTML = pageList.map((a, i) => {
       const seq = start + i + 1;
@@ -206,9 +204,9 @@ async function loadAccounts() {
     cards.innerHTML = pageList.map(a => {
       const lu = formatDateTime(a.lastUsed);
       const cardStatus = acctStatusBadge(a, sn);
-      // Per-model stats live in the pool-wide 模型用量 section now; the card only points there.
+      // Per-model stats live in the dashboard's 模型用量 section now; the card only points there.
       const coolingCount = Object.keys(a.modelCooldowns || {}).filter(m => a.modelCooldowns[m]).length;
-      const modelHtml = '<div class="account-card-usage-hint" onclick="toggleModelUsage(true)" title="' + escAttr(t('展开模型用量')) + '">' + t('免费模型用量见「模型用量」汇总') +
+      const modelHtml = '<div class="account-card-usage-hint" onclick="openDashboardModelUsage()" title="' + escAttr(t('展开模型用量')) + '">' + t('免费模型用量见「模型用量」汇总') +
         (coolingCount ? ' · <span class="warn-txt">⏳ ' + coolingCount + '</span>' : '') + '</div>';
       return '<article class="account-card">' +
         '<div class="account-card-header"><span class="account-email">' + esc(a.email) + '</span>' +
@@ -443,71 +441,6 @@ function logTimestampHtml(v) {
   '</span>';
 }
 
-// 展开/收起账号的模型统计子行（表格视图）
-// Pool-wide per-model usage (free models only, as reported per account), aggregated
-// across every account so provider-served models no longer nest under one account row.
-function renderModelUsage() {
-  const box = _('modelUsageList');
-  if (!box) return;
-  const cat = {};
-  (_cachedModels || []).forEach(m => { if (!cat[m.id]) cat[m.id] = m; });
-  const groupInfo = id => {
-    const m = cat[id];
-    if (!m) return { key: '4|other', label: t('其他') };
-    if (m.source === 'remote') return { key: '0|remote', label: t('Cline 官方') };
-    if (m.source === 'zen') return { key: '1|zen', label: 'Zen' };
-    if (m.source === 'provider') return { key: '2|' + (m.provider || ''), label: 'Provider · ' + (m.provider || t('未命名')) };
-    return { key: '3|custom', label: t('自定义/内置') };
-  };
-  const agg = {};
-  const coolCount = {};
-  (_lastAccountList || []).forEach(a => {
-    Object.values(a.modelStats || {}).forEach(st => {
-      const e = agg[st.modelId] || (agg[st.modelId] = { usageCount: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 });
-      e.usageCount += st.usageCount || 0;
-      e.promptTokens += st.promptTokens || 0;
-      e.completionTokens += st.completionTokens || 0;
-      e.totalTokens += st.totalTokens || 0;
-      e.cachedTokens += st.cachedTokens || 0;
-    });
-    const cools = a.modelCooldowns || {};
-    Object.keys(cools).forEach(m => { if (cools[m]) coolCount[m] = (coolCount[m] || 0) + 1; });
-  });
-  const entries = [];
-  Object.keys(agg).forEach(id => entries.push({ id: id, stat: agg[id] }));
-  Object.keys(coolCount).forEach(m => { if (!agg[m]) entries.push({ id: m, coolOnly: true }); });
-  if (!entries.length) { box.innerHTML = '<div class="empty">' + t('暂无用量数据') + '</div>'; return; }
-  const groupMap = new Map();
-  entries.forEach(e => {
-    const g = groupInfo(e.id);
-    if (!groupMap.has(g.key)) groupMap.set(g.key, { label: g.label, items: [] });
-    groupMap.get(g.key).items.push(e);
-  });
-  let html = '<table class="usage-table"><thead><tr>' +
-    '<th>' + t('模型') + '</th><th>' + t('请求') + '</th><th>' + t('输入') + '</th><th>' + t('输出') + '</th><th>' + t('总 Token') + '</th><th>' + t('缓存') + '</th><th>' + t('状态') + '</th>' +
-    '</tr></thead><tbody>';
-  [...groupMap.keys()].sort().forEach(k => {
-    const grp = groupMap.get(k);
-    grp.items.sort((x, y) => ((y.stat && y.stat.totalTokens) || 0) - ((x.stat && x.stat.totalTokens) || 0));
-    html += '<tr class="usage-group-row"><td colspan="7">' + esc(grp.label) + ' · ' + grp.items.length + '</td></tr>';
-    grp.items.forEach(e => {
-      const st = e.stat;
-      const cooling = coolCount[e.id];
-      html += '<tr>' +
-        '<td class="usage-name mono" title="' + esc(e.id) + '">' + esc(e.id) +
-          (st ? ' <span class="model-tag free">' + t('免费') + '</span>' : '') + '</td>' +
-        '<td class="num-col">' + (st ? formatNumber(st.usageCount) : '-') + '</td>' +
-        '<td class="num-col">' + (st ? formatTokenCount(st.promptTokens) : '-') + '</td>' +
-        '<td class="num-col">' + (st ? formatTokenCount(st.completionTokens) : '-') + '</td>' +
-        '<td class="num-col">' + (st ? formatTokenCount(st.totalTokens) : '-') + '</td>' +
-        '<td class="num-col">' + (st ? formatTokenCount(st.cachedTokens) : '-') + '</td>' +
-        '<td>' + (cooling ? '<span class="status cooldown status-cooldown"><span class="cd-icon">⏳</span><span class="cd-time">' + cooling + t(' 个账号冷却中') + '</span></span>' : '') + '</td>' +
-      '</tr>';
-    });
-  });
-  html += '</tbody></table>';
-  box.innerHTML = html;
-}
 
 async function testAccount(id, btn) {
   const orig = btn ? btn.innerHTML : '';

@@ -312,6 +312,7 @@ func registerCombosRoutes(registry *adminRouteRegistry) {
 func registerObservabilityRoutes(registry *adminRouteRegistry) {
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/stats", csrfSafe, handleAdminStats, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/dashboard/overview", csrfSafe, handleDashboardOverview, adminauth.PermissionView)
+	registerProtectedRoute(registry, http.MethodGet, "/admin/api/model-usage", csrfSafe, handleModelUsage, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/onboarding/status", csrfSafe, handleOnboardingStatus, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/diagnostics", csrfSafe, handleGatewayDiagnostics, adminauth.PermissionView)
 	registerProtectedRoute(registry, http.MethodGet, "/admin/api/request-logs", csrfSafe, handleAdminRequestLogs, adminauth.PermissionView)

@@ -111,3 +111,45 @@ func TestDispatchTargetNeverRewritesPinnedReference(t *testing.T) {
 		t.Fatalf("pinned reference must pass through, got model=%q replaced=%v err=%v", model, replaced, err)
 	}
 }
+
+func TestDefaultedFamilyPinIsNotExplicit(t *testing.T) {
+	if explicitPin(CandidatePin{}) {
+		t.Fatal("no pin is not an explicit pin")
+	}
+	if explicitPin(CandidatePin{FamilyID: "opencode", Defaulted: true}) {
+		t.Fatal("a defaulted family selection must stay rewritable")
+	}
+	if !explicitPin(CandidatePin{FamilyID: "opencode"}) {
+		t.Fatal("an explicit family pin must not be rewritten")
+	}
+	if !explicitPin(CandidatePin{ProviderID: "prov_x"}) {
+		t.Fatal("an explicit provider pin must not be rewritten")
+	}
+}
+
+// A bare model whose provider was chosen by the family default must degrade to
+// the fallback chain when that family can no longer serve it (delisted or now
+// priced). Without the defaulted-pin rule the request failed at ingress with a
+// provider-specific "not an available free OpenCode model" error.
+func TestDefaultedOpenCodePinBlocksUnservableModel(t *testing.T) {
+	oldPool := accounts.Pool
+	t.Cleanup(func() { accounts.Pool = oldPool })
+	accounts.Pool = &AccountPool{Models: []Model{
+		{ID: "vendor/free-a", Cost: "free", Status: "active", Source: "remote"},
+		{ID: "deepseek-v4-flash-free", Cost: "free", Status: "active", Source: "zen"},
+	}}
+
+	defaulted := CandidatePin{FamilyID: "opencode", Defaulted: true}
+	if reason := defaultedPinBlockReason(defaulted, "gpt-6.3-astra"); reason != "zen-paid" {
+		t.Fatalf("unknown opencode model must be blocked, got %q", reason)
+	}
+	if reason := defaultedPinBlockReason(defaulted, "deepseek-v4-flash-free"); reason != "" {
+		t.Fatalf("a free opencode model must stay dispatchable, got %q", reason)
+	}
+	if reason := defaultedPinBlockReason(CandidatePin{FamilyID: "opencode"}, "gpt-6.3-astra"); reason != "" {
+		t.Fatalf("an explicit pin owns its own errors, got %q", reason)
+	}
+	if reason := defaultedPinBlockReason(CandidatePin{FamilyID: "family_a", Defaulted: true}, "anything"); reason != "" {
+		t.Fatalf("non-opencode families are not judged by the free catalogue, got %q", reason)
+	}
+}

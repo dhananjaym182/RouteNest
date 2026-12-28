@@ -97,7 +97,7 @@ function toggleLoginImport(forceOpen) {
 function toggleModelUsage(forceOpen) {
   const body = _('modelUsageBody'), btn = _('modelUsageToggle');
   if (!body || !btn) return;
-  const open = (forceOpen === undefined) ? body.style.display === 'none' : !!forceOpen;
+  const open = (forceOpen === undefined) ? btn.getAttribute('aria-expanded') !== 'true' : !!forceOpen;
   const diagnostics = body.closest('details');
   if (open && diagnostics) diagnostics.open = true;
   body.style.display = open ? '' : 'none';

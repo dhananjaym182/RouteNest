@@ -66,6 +66,7 @@
 /admin/api/login	POST	routes.go	wrap=security[public,csrf=local_entry]	handler=registry
 /admin/api/logout	POST	routes.go	wrap=security[admin.view,csrf=session]	handler=registry
 /admin/api/model-offerings	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
+/admin/api/model-usage	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
 /admin/api/models	GET	routes.go	wrap=security[admin.view,csrf=safe]	handler=registry
 /admin/api/models/add	POST	routes.go	wrap=security[provider.write,csrf=session]	handler=registry
 /admin/api/models/capabilities	POST	routes.go	wrap=security[provider.write,csrf=session]	handler=registry

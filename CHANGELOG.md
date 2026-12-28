@@ -2,6 +2,18 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.22] - 2026-12-29
+
+### Changed
+
+- Model Usage moves to the bottom of the admin dashboard and merges Cline account pool, login connection and Provider API-key request-log totals per model.
+- Dashboard overview averages response time and time to first token from successful requests, drops impossible TTFT samples, and falls back to all samples when nothing succeeded.
+
+### Fixed
+
+- An unknown or unresolvable model now falls back to the configured default model and then the free alias instead of blocking the request.
+- Time to first token is recorded for non-streaming responses and for streaming responses without reported usage.
+
 ## [0.5.21] - 2026-12-28
 
 ### Changed

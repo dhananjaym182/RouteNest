@@ -114,3 +114,6 @@ routenest.log
 # so they override the `data/` runtime-state rule above.
 !website/assets/data/
 !website/assets/data/*.json
+
+# local tool state
+.freepi/

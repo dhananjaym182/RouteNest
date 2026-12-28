@@ -78,8 +78,13 @@ func dashboardOverview(hours int) map[string]any {
 
 	var (
 		totalReqs, totalOK, totalErr, totalTokens int64
-		sumLatency, sumTTFT, nLatency, nTTFT      int64
-		fallbacks                                 int64
+		// Latency and TTFT are averaged over successful requests first: a
+		// failed attempt (fast 429/500 or a hanging timeout) is not a
+		// response time and would drag the average either way. The all-request
+		// sums are kept only as a fallback when nothing succeeded in the window.
+		sumLatency, sumTTFT, nLatency, nTTFT          int64
+		sumLatencyAll, sumTTFTAll, nLatencyAll, nTTFTAll int64
+		fallbacks                                     int64
 	)
 	type fleetAgg struct {
 		label    string
@@ -119,12 +124,22 @@ func dashboardOverview(hours int) map[string]any {
 		}
 		totalTokens += e.TotalTokens
 		if e.DurationMs > 0 {
-			sumLatency += e.DurationMs
-			nLatency++
+			sumLatencyAll += e.DurationMs
+			nLatencyAll++
+			if ok {
+				sumLatency += e.DurationMs
+				nLatency++
+			}
 		}
-		if e.TTFTMs > 0 {
-			sumTTFT += e.TTFTMs
-			nTTFT++
+		// A first-token timestamp after the response finished is clock noise,
+		// not a measurement; drop those samples instead of skewing the average.
+		if e.TTFTMs > 0 && (e.DurationMs <= 0 || e.TTFTMs <= e.DurationMs) {
+			sumTTFTAll += e.TTFTMs
+			nTTFTAll++
+			if ok {
+				sumTTFT += e.TTFTMs
+				nTTFT++
+			}
 		}
 		fallbacks += int64(e.FallbackCount)
 
@@ -212,11 +227,17 @@ func dashboardOverview(hours int) map[string]any {
 	}
 
 	var avgLatency, avgTTFT float64
-	if nLatency > 0 {
+	switch {
+	case nLatency > 0:
 		avgLatency = float64(sumLatency) / float64(nLatency)
+	case nLatencyAll > 0:
+		avgLatency = float64(sumLatencyAll) / float64(nLatencyAll)
 	}
-	if nTTFT > 0 {
+	switch {
+	case nTTFT > 0:
 		avgTTFT = float64(sumTTFT) / float64(nTTFT)
+	case nTTFTAll > 0:
+		avgTTFT = float64(sumTTFTAll) / float64(nTTFTAll)
 	}
 	successRate := 0.0
 	if totalReqs > 0 {
