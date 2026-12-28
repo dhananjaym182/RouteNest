@@ -395,6 +395,7 @@ function applyAdminPermissionVisibility() {
     element.hidden = !required.every(adminHasPermission);
   });
   if (typeof applyCredentialAccess === 'function') applyCredentialAccess();
+  if (typeof applyClientKeyAccess === 'function') applyClientKeyAccess();
   if (typeof applyRoutingAccess === 'function') applyRoutingAccess();
   document.querySelectorAll('.page-subtabs').forEach(nav => {
     const active = nav.querySelector('.subtab.active');

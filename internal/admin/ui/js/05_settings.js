@@ -1,4 +1,10 @@
 // ========== API 密钥管理 ==========
+function applyClientKeyAccess() {
+  const allowed = typeof adminHasPermission !== 'function' || adminHasPermission('credential.write');
+  const note = _('apiKeyAccessNote');
+  if (note) note.hidden = allowed;
+}
+
 function keyErrorMessage(code) {
   const messages = {
     key_required: '必须提供 API 密钥',
@@ -12,14 +18,17 @@ function keyErrorMessage(code) {
 }
 
 async function loadKeys() {
-  if (typeof adminHasPermission === 'function' && !adminHasPermission('credential.write')) return;
+  if (typeof adminHasPermission === 'function' && !adminHasPermission('credential.write')) {
+    if (typeof applyClientKeyAccess === 'function') applyClientKeyAccess();
+    return;
+  }
   try {
     const d = await api('GET', '/keys');
     const keys = d.data.keys;
     const keyNames = d.data.keyNames || {};
     const el = _('keysList');
     if (!keys || keys.length === 0) {
-      el.innerHTML = '<div class="empty-state"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div>' + t('暂无 API 密钥') + '<div class="empty-action"><button type="button" class="btn btn-sm btn-primary" onclick="generateKey(this)">' + t('生成新密钥') + '</button></div></div>';
+      el.innerHTML = '<div class="empty-state"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div>' + t('暂无 API 密钥') + '<div class="empty-action"><button type="button" class="btn btn-sm btn-primary" onclick="focusClientKeyName()">' + t('生成新密钥') + '</button></div></div>';
       return;
     }
     el.textContent = '';
@@ -37,6 +46,18 @@ async function loadKeys() {
   }
 }
 
+// Client API base URLs follow the current origin (or the desktop gateway URL).
+function applyClientKeyEndpoints() {
+  const base = typeof quickStartGatewayBase === 'function' ? quickStartGatewayBase() : (() => { try { return location.origin.replace(/\/$/, ''); } catch (e) { return 'http://127.0.0.1:3457'; } })();
+  const openai = _('clientKeyOpenAIUrl'); if (openai) openai.textContent = base + '/v1';
+  const anthropic = _('clientKeyAnthropicUrl'); if (anthropic) anthropic.textContent = base;
+}
+
+function copyClientEndpoint(id) {
+  const el = _(id);
+  if (el) copyText(el.textContent || '');
+}
+
 function maskAPIKey(key) {
   const value = String(key || '');
   if (value.length <= 8) return '••••' + value.slice(-2);
@@ -46,9 +67,21 @@ function maskAPIKey(key) {
 // The generated-key banner clears itself; a newer key must not be wiped by the previous key's timer.
 let _keyGenTimer = null;
 
+function focusClientKeyName() {
+  const input = _('keyNameInput');
+  if (!input) return;
+  if (typeof input.focus === 'function') input.focus();
+  if (typeof input.scrollIntoView === 'function') input.scrollIntoView({ block: 'nearest' });
+}
+
 async function generateKey(btn) {
   const orig = btn ? btn.innerHTML : '';
   const nameInput = _('keyNameInput'); const name = nameInput ? nameInput.value.trim() : '';
+  if (!name) {
+    toast(t('请输入密钥名称'), 'error');
+    if (nameInput) { if (typeof nameInput.focus === 'function') nameInput.focus(); if (typeof nameInput.reportValidity === 'function') nameInput.reportValidity(); }
+    return;
+  }
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('生成中...'); }
   try {
     const d = await api('POST', '/keys/generate', name ? { name } : {});

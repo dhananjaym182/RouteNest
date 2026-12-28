@@ -1,9 +1,9 @@
 // Shared I18N dictionary reader for the admin UI gates.
 //
 // The dictionary lives in one flat asset (internal/admin/ui/js/01_i18n.js) so the
-// gates can parse it the same way the runtime object is written: single-quoted
-// keys and values. Every gate reports findings and exits non-zero; there is no
-// silent success.
+// gates can parse it the same way the runtime object is written. Legacy entries
+// may use double quotes; new entries use single quotes. Every gate reports
+// findings and exits non-zero; there is no silent success.
 
 const fs = require("fs");
 const path = require("path");
@@ -36,13 +36,14 @@ function parseDict() {
   if (!m) throw new Error("I18N object literal is malformed in " + file);
 
   const entries = [];
-  const kre = /^\s*'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'/gm;
+  const kre = /^\s*(['"])((?:\\.|(?!\1).)+)\1\s*:\s*(['"])((?:\\.|(?!\3).)+)\3/gm;
+  const unescape = s => s.replace(/\\(['"\\])/g, '$1').replace(/\\\\/g, '\\');
   let k;
   while ((k = kre.exec(m[1]))) {
     entries.push({
-      key: k[1].replace(/\\'/g, "'").replace(/\\\\/g, "\\"),
-      rawKey: k[1],
-      value: k[2].replace(/\\'/g, "'").replace(/\\\\/g, "\\"),
+      key: unescape(k[2]),
+      rawKey: k[2],
+      value: unescape(k[4]),
     });
   }
 

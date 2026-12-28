@@ -65,7 +65,8 @@ test('offering connectivity posts exact provider ID and raw model, with independ
   ]);
   assert.equal(ui.run('Object.keys(_configurationModelTests).length'),2);
 });
-test('the provider, credentials and model surfaces have no dedicated Cline management tab',()=>{
+test('credentials exposes Cline diagnostics and the account pool as a tab',()=>{
   const html=readFileSync(new URL('../internal/admin/ui/html/pages/accounts.html',import.meta.url),'utf8');
-  assert.doesNotMatch(html, /class="subtab[^\"]*"[^>]*data-sub="cline"/);
+  assert.match(html, /class="subtab[^\"]*"[^>]*data-sub="cline"[^>]*>Cline 诊断与账号池<\/button>/);
+  assert.match(html, /data-subpage="cline"[^>]*id="clineCredentialDiagnostics"/);
 });

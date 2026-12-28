@@ -19,7 +19,7 @@ if (!chromium) throw new Error('Set PLAYWRIGHT_MODULE to an existing Playwright 
 const base = new URL(process.env.BASE_URL || 'http://127.0.0.1:3467/admin/');
 const bootstrapSecret = process.env.ADMIN_TEST_BOOTSTRAP_SECRET || '';
 const testPassword = process.env.ADMIN_TEST_PASSWORD || '';
-const tabs = ['dashboard', 'providers', 'credentials', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'];
+const tabs = ['dashboard', 'providers', 'credentials', 'client-keys', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'];
 const aliases = { global: 'providers', accounts: 'credentials', import: 'credentials', upstreams: 'network' };
 const widths = (process.env.VERIFY_WIDTHS || '1440,1280,1024,768,390,360').split(',').map(Number).filter(Number.isFinite);
 const themes = (process.env.VERIFY_THEMES || 'light,dark').split(',').map(value => value.trim()).filter(Boolean);
@@ -282,23 +282,23 @@ try {
             check(await page.locator('#tab-security .page-subpage[data-subpage="identity"]').isVisible(), true, label + ': identity subpage shown by default');
           }
           if (tab === 'credentials') {
-            check(await page.locator('#tab-credentials [data-subpage="conns"]').isVisible(), true, label + ': credentials opens Provider Credentials');
-            check(await page.locator('#tab-credentials [data-subpage="client-keys"]').isVisible(), false, label + ': credentials does not open Client API Keys');
-            check(await page.locator('#tab-credentials .subtab[data-sub="conns"]').getAttribute('aria-selected'), 'true', label + ': Provider Credentials tab selected');
-            // A previous visit to Client API Keys must never override #credentials.
-            await page.evaluate(() => localStorage.setItem('cline_admin_subtab_credentials', 'client-keys'));
-            await clickSidebarItem(page, '.nav-item[data-tab="credentials"]', label + ': credentials with saved subtab');
-            await page.waitForFunction(() => location.hash === '#credentials' && document.querySelector('#tab-credentials [data-subpage="conns"]')?.getClientRects().length > 0);
-            check(await page.locator('#tab-credentials [data-subpage="conns"]').isVisible(), true, label + ': saved client-keys subtab does not override #credentials');
-            await clickSidebarItem(page, '.nav-item[data-subtab="client-keys"]', label + ': API keys destination');
-            await page.waitForFunction(() => location.hash === '#client-keys' && document.querySelector('#tab-credentials [data-subpage="client-keys"]')?.getClientRects().length > 0);
-            check(await page.locator('#tab-credentials [data-subpage="client-keys"]').isVisible(), true, label + ': API Keys sidebar destination opens Client API Keys');
-            check(await page.locator('#tab-credentials .subtab[data-sub="client-keys"]').getAttribute('aria-selected'), 'true', label + ': Client API Keys tab selected');
-            check(await page.locator('.nav-item[data-subtab="client-keys"]').getAttribute('aria-current'), 'page', label + ': API Keys sidebar item is active');
+            check(await page.locator('#tab-credentials [data-subpage="conns"]').isVisible(), true, label + ': credentials opens the other-providers tab');
+            check(await page.locator('#tab-credentials [data-subpage="client-keys"]').count(), 0, label + ': credentials no longer nests Client API Keys');
+            const credSubIDs = await page.locator('#tab-credentials .subtab').evaluateAll(els => els.map(e => e.dataset.sub));
+            check(credSubIDs, ['conns', 'cline'], label + ': credentials has other-providers and Cline-diagnostics tabs');
+            await page.locator('#tab-credentials .subtab[data-sub="cline"]').click();
+            check(await page.locator('#tab-credentials [data-subpage="cline"]').isVisible(), true, label + ': Cline diagnostics tab shows the Cline account pool');
             await page.locator('#tab-credentials .subtab[data-sub="conns"]').click();
+          }
+          if (tab === 'client-keys') {
+            check(await page.locator('#tab-client-keys #keysList').count(), 1, label + ': Client API Keys owns the key list');
+            check(await page.locator('.nav-item[data-tab="client-keys"]').getAttribute('aria-current'), 'page', label + ': Client API Keys sidebar item is active');
+            await clickSidebarItem(page, '.nav-item[data-tab="credentials"]', label + ': Provider Credentials destination');
             await page.waitForFunction(() => location.hash === '#credentials' && document.querySelector('#tab-credentials [data-subpage="conns"]')?.getClientRects().length > 0);
-            check(await page.locator('#tab-credentials [data-subpage="conns"]').isVisible(), true, label + ': returning to Provider Credentials updates the route');
+            check(await page.locator('#tab-credentials [data-subpage="conns"]').isVisible(), true, label + ': switching back to Provider Credentials updates the route');
             check(await page.locator('.nav-item[data-tab="credentials"]').getAttribute('aria-current'), 'page', label + ': Provider Credentials sidebar item is active');
+            await clickSidebarItem(page, '.nav-item[data-tab="client-keys"]', label + ': returning to Client API Keys');
+            await page.waitForFunction(() => location.hash === '#client-keys' && document.querySelector('#tab-client-keys')?.getClientRects().length > 0);
           }
           if (tab === 'settings') {
             check(await page.locator('#settingsModelScope').isVisible(), true, label + ': Settings exposes functional model scope');
@@ -318,7 +318,7 @@ try {
             check(openAIExample.includes(base.origin + '/v1'), true, label + ': Quick Start uses current gateway address');
             check(openAIExample.includes('cline-free/glm-5.2'), false, label + ': Quick Start does not force a fictional Cline model');
           }
-          if (screenshotDir && ['dashboard', 'providers', 'credentials', 'network', 'models', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'].includes(tab)) {
+          if (screenshotDir && ['dashboard', 'providers', 'credentials', 'client-keys', 'network', 'models', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'].includes(tab)) {
             await page.screenshot({ path: resolve(screenshotDir, label + '-' + tab + '.png'), fullPage: true, animations: 'disabled' });
             result.screenshots++;
           }
@@ -349,7 +349,7 @@ try {
         }
         check(await page.evaluate(() => document.documentElement.lang), 'zh-CN', label + ': Chinese localization');
         result.localizationChecks++;
-        console.error('Verified ' + label + ': 15 destinations, 4 aliases, back/forward, embedded fonts.');
+        console.error('Verified ' + label + ': 16 destinations, 4 aliases, back/forward, embedded fonts.');
       } finally {
         await context.close();
       }

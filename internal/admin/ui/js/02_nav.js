@@ -8,18 +8,17 @@ const TAB_ALIASES = {
   upstreams: 'network',
 };
 const ROUTE_ALIASES = {
-  'client-keys': { tab: 'credentials', sub: 'client-keys' },
-  'credentials/client-keys': { tab: 'credentials', sub: 'client-keys' },
-  'credentials/conns': { tab: 'credentials', sub: 'conns' },
-  'accounts': { tab: 'credentials', sub: 'conns' },
-  'import': { tab: 'credentials', sub: 'conns', openClineImport: true },
+  'client-keys': { tab: 'client-keys', sub: '' },
+  'credentials/client-keys': { tab: 'client-keys', sub: '' },
+  'credentials/conns': { tab: 'credentials', sub: '' },
+  'accounts': { tab: 'credentials', sub: '' },
+  'import': { tab: 'credentials', sub: '', openClineImport: true },
 };
 function normalizeTabName(name) {
   return TAB_ALIASES[name] || name;
 }
 
-function canonicalRouteFor(tab, sub) {
-  if (tab === 'credentials') return sub === 'client-keys' ? 'client-keys' : 'credentials';
+function canonicalRouteFor(tab) {
   return tab;
 }
 
@@ -31,7 +30,7 @@ function parseAdminRoute(name) {
     const route = {
       tab: alias.tab,
       sub: alias.sub || '',
-      hash: canonicalRouteFor(alias.tab, alias.sub || ''),
+      hash: canonicalRouteFor(alias.tab),
       raw,
     };
     if (alias.openClineImport) route.openClineImport = true;
@@ -41,12 +40,9 @@ function parseAdminRoute(name) {
   const tabPart = slash >= 0 ? raw.slice(0, slash) : raw;
   const subPart = slash >= 0 ? raw.slice(slash + 1) : '';
   let tab = normalizeTabName(tabPart);
-  if (!tab || tab === 'accounts' || tab === 'import') tab = tab ? 'credentials' : 'dashboard';
-  if (tab === 'credentials') {
-    const sub = subPart === 'client-keys' ? 'client-keys' : 'conns';
-    return { tab, sub, hash: canonicalRouteFor(tab, sub), raw };
-  }
-  return { tab, sub: subPart, hash: canonicalRouteFor(tab, subPart), raw };
+  if (!tab) tab = 'dashboard';
+  if (tab === 'credentials') return { tab, sub: '', hash: canonicalRouteFor(tab), raw };
+  return { tab, sub: subPart, hash: canonicalRouteFor(tab), raw };
 }
 
 function primaryNavTab(name) {
@@ -57,30 +53,18 @@ let _activeTabName = '';
 let _activeRouteSub = '';
 let _tabNavigationGeneration = 0;
 
-function navTargetFor(tab, sub) {
-  if (tab === 'credentials' && sub === 'client-keys') {
-    return document.querySelector('.nav-item[data-subtab="client-keys"]') || document.querySelector('.nav-item[data-tab="credentials"]');
-  }
+function navTargetFor(tab) {
   return document.querySelector('.nav-item[data-tab="' + tab + '"]');
 }
 
-function applyNavHighlight(tab, sub) {
-  const target = navTargetFor(tab, sub);
+function applyNavHighlight(tab) {
+  const target = navTargetFor(tab);
   document.querySelectorAll('.nav-item').forEach(e => {
     const on = e === target;
     e.classList.toggle('active', on);
     e.classList.remove('nav-parent-active');
     if (on) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current');
   });
-  if (target && target.dataset.subtab) {
-    const parent = document.querySelector('.nav-item[data-tab="credentials"]');
-    if (parent) parent.classList.add('nav-parent-active');
-  }
-}
-
-function syncCredentialPageTitle(sub) {
-  const title = document.querySelector('#tab-credentials .large-title');
-  if (title) title.textContent = t(sub === 'client-keys' ? '客户端 API 密钥' : '账号与凭据');
 }
 
 function updateShellContext(name, sub) {
@@ -143,15 +127,11 @@ function applyTab(name){
   let tab = route.tab;
   let sub = route.sub;
   if (!tab || !_('tab-' + tab)) tab = 'dashboard';
-  if (tab === 'credentials') {
-    const canWriteKeys = typeof adminHasPermission !== 'function' || adminHasPermission('credential.write');
-    sub = (sub === 'client-keys' && canWriteKeys) ? 'client-keys' : 'conns';
-  }
   if (tab !== 'providers' && typeof closeProviderSetup === 'function') {
     const setup = _('providerSetup');
     if (setup && setup.classList.contains('open')) closeProviderSetup(false);
   }
-  applyNavHighlight(tab, sub);
+  applyNavHighlight(tab);
   document.querySelectorAll('.tab-panel').forEach(e => e.style.display = 'none');
   const panel = _('tab-' + tab);
   if (panel) {
@@ -160,7 +140,7 @@ function applyTab(name){
     void panel.offsetWidth; // 强制重排以重放入场动画
     panel.classList.add('enter');
   }
-  const canonical = canonicalRouteFor(tab, sub);
+  const canonical = canonicalRouteFor(tab);
   try { history.replaceState(null, '', '#' + canonical); } catch(e){}
   _activeTabName = tab;
   _activeRouteSub = sub;
@@ -171,9 +151,13 @@ function applyTab(name){
   if (tab !== 'logs' && typeof stopLogPolling === 'function') stopLogPolling();
   if (tab === 'dashboard') { applyLang(); if (typeof refreshOnboardingStatus === 'function') refreshOnboardingStatus(); loadStats(); loadAccounts(); loadDashboardOverview(); if (typeof loadDashboardActivity === 'function') loadDashboardActivity(); startDashPolling(); }
   else if (tab === 'credentials') {
+    switchPageSubTab('credentials', (sub === 'cline' || sub === 'pool') ? 'cline' : 'conns', true);
     loadGlobal(); loadAccounts(); loadConnections(); loadStats();
-    if (typeof adminHasPermission === 'function' && adminHasPermission('credential.write')) loadKeys();
-    switchPageSubTab('credentials', sub, true);
+  }
+  else if (tab === 'client-keys') {
+    if (typeof applyClientKeyAccess === 'function') applyClientKeyAccess();
+    if (typeof applyClientKeyEndpoints === 'function') applyClientKeyEndpoints();
+    if (typeof adminHasPermission !== 'function' || adminHasPermission('credential.write')) loadKeys();
   }
   else if (tab === 'logs') { loadRequestLogs(true); startLogPolling(); }
   else if (tab === 'routing') {
@@ -181,7 +165,7 @@ function applyTab(name){
     loadModels().then(() => { loadConfig(); if (typeof maybeLoadRouteInspector === 'function') maybeLoadRouteInspector(); });
   }
   else if (tab === 'models') {
-    switchPageSubTab('modelviews', 'catalog', true);
+    switchPageSubTab('modelviews', 'offerings', true);
     loadGlobal(); loadModels().then(() => { loadConfig(); });
   }
   else if (tab === 'combos') { loadCombos(); }
@@ -228,6 +212,7 @@ function switchTab(name) { applyTab(name); }
 // subtab happened to be active on the user's last visit.
 function showPageSubTab(page, sub) {
   if (page === 'accounts') page = 'credentials'; // legacy alias
+  if (page === 'client-keys') { applyTab('client-keys'); return; }
   if (page === 'credentials') {
     if (sub === 'client-keys') { applyTab('client-keys'); return; }
     applyTab('credentials');
@@ -264,11 +249,6 @@ function refreshAll(btn) {
 
 document.querySelectorAll('.nav-item').forEach(el => {
   el.addEventListener('click', () => {
-    if (el.dataset.subtab) {
-      // Dedicated sidebar destination (API Keys): route to its own hash and section.
-      applyTab(el.dataset.subtab === 'client-keys' ? 'client-keys' : 'credentials');
-      return;
-    }
     applyTab(el.dataset.tab);
   });
 });
@@ -280,7 +260,7 @@ document.querySelectorAll('.nav-item').forEach(el => {
 // 旧版本（含最早的裸数组格式）保存的顺序直接作废——否则旧顺序会在新分组上
 // 逐条重演，把重排效果抵消掉（表现为「改了布局但侧栏看起来没变」）。
 const NAV_ORDER_KEY = 'cline_admin_nav_order';
-const NAV_LAYOUT_VERSION = '6';
+const NAV_LAYOUT_VERSION = '7';
 function applyNavOrder() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(NAV_ORDER_KEY) || 'null'); } catch(e) {}
@@ -343,17 +323,10 @@ applyNavOrder();
 const SUBTAB_KEY_PREFIX = 'cline_admin_subtab_';
 function switchPageSubTab(page, sub, skipSave) {
   if (page === 'routing' && sub === 'models') { applyTab('models'); return; }
+  if (page === 'client-keys') { applyTab('client-keys'); return; }
   if (page === 'accounts') page = 'credentials'; // legacy alias
-  if (page === 'credentials') {
-    // The unified upstream inventory is the canonical default. Legacy pool/cline
-    // links land on it rather than selecting a non-existent tab. Client API Keys
-    // falls back when the current role cannot read or manage inbound keys.
-    const canWriteKeys = typeof adminHasPermission !== 'function' || adminHasPermission('credential.write');
-    sub = (sub === 'client-keys' && canWriteKeys) ? 'client-keys' : 'conns';
-  }
   const nav = document.querySelector('.page-subtabs[data-page="' + page + '"]');
   if (!nav) return;
-  if (page === 'credentials') syncCredentialPageTitle(sub);
   nav.querySelectorAll('.subtab').forEach(e => {
     const active = e.dataset.sub === sub;
     e.classList.toggle('active', active);
@@ -368,22 +341,6 @@ function switchPageSubTab(page, sub, skipSave) {
       g.setAttribute('aria-hidden', active ? 'false' : 'true');
     });
   }
-  if (page === 'credentials') {
-    // Credentials subtabs are addressable routes: #credentials always means
-    // Provider Credentials and #client-keys means Client API Keys.
-    if (!skipSave) {
-      const hash = canonicalRouteFor('credentials', sub);
-      _activeTabName = 'credentials';
-      _activeRouteSub = sub;
-      try { history.replaceState(null, '', '#' + hash); } catch(e){}
-      setActiveTab(hash);
-      applyNavHighlight('credentials', sub);
-      updateShellContext('credentials', sub);
-    }
-    if (!skipSave) onPageSubTabShown('credentials', sub);
-    if (!skipSave) refreshSaveBar();
-    return;
-  }
   if (!skipSave) {
     if (page !== 'modelviews') {
       try { localStorage.setItem(SUBTAB_KEY_PREFIX + page, sub); } catch(e) {}
@@ -397,8 +354,6 @@ function switchPageSubTab(page, sub, skipSave) {
 // 子页显示时的按需加载钩子（用户点击切换时触发；首次进入由 applyTab 处理）
 function onPageSubTabShown(page, sub) {
   if (page === 'providers' && sub === 'oauth') loadConnections();
-  if (page === 'credentials' && sub === 'client-keys' && typeof loadKeys === 'function') loadKeys();
-  if (page === 'credentials' && sub === 'conns' && typeof renderConfigurationCredentials === 'function') renderConfigurationCredentials();
   if (page === 'routing' && sub === 'inspect' && typeof routeInspectorShown === 'function') routeInspectorShown();
 }
 document.querySelectorAll('.page-subtabs').forEach(nav => {

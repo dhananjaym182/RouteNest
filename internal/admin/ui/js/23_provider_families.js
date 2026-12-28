@@ -9,9 +9,6 @@ let _providerFamilyData = null;
 let _providerFamilyLoaded = false;
 let _providerFamilyLoad = null;
 let _providerFamilyError = '';
-let _providerFamilyMigrationPreview = null;
-let _providerFamilyMigrationChoices = { familyJoins: {}, rawModelDefaults: {}, comboEntryFamilies: {} };
-let _providerFamilyMigrationBusy = false;
 
 async function loadProviderFamilies(force) {
   if (_providerFamilyLoad) return _providerFamilyLoad;
@@ -229,7 +226,7 @@ function renderProviderFamilyModelCatalog(host) {
   const select = _('modelFilterFamily');
   if (select) {
     const families = providerFamilyRows().filter(family => !family.tombstoned);
-    select.innerHTML = '<option value="">' + esc(pfT('全部 Provider families')) + '</option>' + families.map(family =>
+    select.innerHTML = '<option value="">' + esc(pfT('全部 Provider family')) + '</option>' + families.map(family =>
       '<option value="' + escAttr(family.id) + '"' + (family.id === familyFilter ? ' selected' : '') + '>' + esc((family.name || family.id) + ' · ' + family.prefix + '/') + '</option>').join('');
     select.value = familyFilter;
   }
@@ -255,185 +252,6 @@ async function setDefaultProviderFamily(modelID, familyID) {
   } catch (error) {
     toast(pfT('Could not save provider family default') + ': ' + (error && error.message || ''), 'error');
     if (typeof loadProviderFamilies === 'function') await loadProviderFamilies(true).catch(() => {});
-  }
-}
-
-function migrationChoiceLabel(offering) {
-  return (offering.qualifiedId || offering.modelId || '') + ' · ' + (offering.familyName || offering.familyId || '') +
-    ' · ' + (Number(offering.eligibleCount) || 0) + '/' + (Number(offering.instanceCount) || 0) + ' ' + pfT('eligible instances') +
-    (offering.accessSummary ? ' · ' + offering.accessSummary : '') + (offering.costSummary ? ' · ' + offering.costSummary : '');
-}
-
-function migrationComboDescription(key) {
-  const preview = _providerFamilyMigrationPreview || {};
-  const match = String(key || '').match(/^(.*):(\d+)$/);
-  const combo = match && (preview.preservedCombos || []).find(item => item.id === match[1]);
-  const index = match ? Number(match[2]) : -1;
-  const entry = combo && combo.entries && combo.entries[index];
-  return combo ? (combo.name || combo.id) + ' · ' + (entry && entry.model || pfT('entry') + ' ' + (index + 1)) : String(key || '');
-}
-
-function migrationCandidateSelect(decision, kind) {
-  const store = kind === 'combo' ? _providerFamilyMigrationChoices.comboEntryFamilies : _providerFamilyMigrationChoices.rawModelDefaults;
-  const current = store[decision.modelId] || '';
-  const options = (decision.candidates || []).map(candidate => '<option value="' + escAttr(candidate.familyId) + '"' + (current === candidate.familyId ? ' selected' : '') + '>' +
-    esc(migrationChoiceLabel(candidate)) + '</option>').join('');
-  const handler = kind === 'combo' ? 'selectProviderFamilyMigrationCombo' : 'selectProviderFamilyMigrationDefault';
-  return '<label class="provider-family-migration-choice"><span>' + esc(kind === 'combo' ? migrationComboDescription(decision.modelId) : decision.modelId) + '</span>' +
-    '<small>' + esc(decision.reason || '') + '</small><select aria-label="' + escAttr(pfT('Choose provider family for') + ' ' + decision.modelId) + '" onchange="' + handler + '(' + globalJS(decision.modelId) + ', this.value)">' +
-    '<option value="">' + esc(pfT('Choose a family')) + '</option>' + options + '</select></label>';
-}
-
-function renderProviderFamilyMigration() {
-  const body = _('providerFamilyMigrationBody');
-  if (!body) return;
-  const preview = _providerFamilyMigrationPreview;
-  if (!preview) {
-    body.innerHTML = '<div class="system-empty">' + esc(pfT('Migration review has not been loaded.')) + '</div>';
-    return;
-  }
-  const defaults = preview.unresolvedDefaults || [];
-  const combos = preview.unresolvedComboEntries || [];
-  const freeChoices = preview.freeRouteCandidates || [];
-  const joins = Object.entries(preview.proposedMembership || {}).filter(([instanceID]) => !['cline', 'opencode'].includes(instanceID));
-  const joinRows = joins.map(([instanceID, familyID]) => {
-    const current = _providerFamilyMigrationChoices.familyJoins[instanceID] || familyID;
-    const choices = providerFamilyRows().filter(family => !family.tombstoned).map(family => '<option value="' + escAttr(family.id) + '"' + (current === family.id ? ' selected' : '') + '>' + esc(family.name || family.id) + ' · ' + esc(family.prefix) + '/</option>').join('');
-    return '<label class="provider-family-migration-choice"><span>' + esc(instanceID) + '</span><small>' + esc(pfT('Choose an explicit family join only when these instances represent the same provider family.')) + '</small><select aria-label="' + escAttr(pfT('Family for provider instance') + ' ' + instanceID) + '" onchange="selectProviderFamilyMigrationJoin(' + globalJS(instanceID) + ', this.value)">' + choices + '</select></label>';
-  }).join('');
-  const count = (preview.proposedFamilies || []).filter(family => !family.tombstoned).length;
-  const freeRows = freeChoices.map((candidate, index) => {
-    const key = candidate.familyId + '\u0000' + candidate.modelId;
-    const selectedIndex = _providerFamilyMigrationChoices.freeRouteKeys.indexOf(key);
-    const checked = selectedIndex >= 0 ? ' checked' : '';
-    const order = selectedIndex >= 0 ? '<span class="combo-entry-idx">' + (selectedIndex + 1) + '</span> ' : '';
-    const controls = selectedIndex < 0 ? '' : '<button type="button" class="btn btn-sm"' + (selectedIndex === 0 ? ' disabled' : '') + ' onclick="moveProviderFamilyFreeRouteEntry(' + index + ', -1)" aria-label="' + escAttr(pfT('Move free route entry up')) + '">↑</button>' +
-      '<button type="button" class="btn btn-sm"' + (selectedIndex === _providerFamilyMigrationChoices.freeRouteKeys.length - 1 ? ' disabled' : '') + ' onclick="moveProviderFamilyFreeRouteEntry(' + index + ', 1)" aria-label="' + escAttr(pfT('Move free route entry down')) + '">↓</button>';
-    return '<label class="provider-family-migration-choice"><span>' + order + '<input type="checkbox"' + checked + ' onchange="toggleProviderFamilyFreeRouteEntry(' + index + ', this.checked)"> ' + esc(migrationChoiceLabel(candidate)) + '</span><span>' + controls + '</span></label>';
-  }).join('');
-  const freeSection = preview.freeRouteNeedsReview || preview.preservedFreeRoute
-    ? '<section class="provider-family-migration-group"><h3>' + esc(pfT('托管免费路由')) + '</h3>' +
-      '<p>' + esc(pfT('Choose free-route models, then use the up/down controls to set their order; or explicitly disable the alias.')) + '</p>' + freeRows +
-      '<label class="provider-family-migration-choice"><span><input type="checkbox" id="providerFamilyDisableFreeRoute"' + (_providerFamilyMigrationChoices.disableFreeRoute ? ' checked' : '') + ' onchange="toggleProviderFamilyFreeRouteDisabled(this.checked)"> ' + esc(pfT('Explicitly disable the free compatibility route')) + '</span></label>' +
-      '</section>' : '';
-  body.innerHTML = '<div class="provider-family-migration-summary" role="status"><strong>' + esc(providerFamilyMigrationStatusLabel(preview.status)) + '</strong><span>' + count + ' ' + esc(pfT('families')) + '</span>' +
-    '<span>' + defaults.length + ' ' + esc(pfT('unresolved defaults')) + '</span><span>' + combos.length + ' ' + esc(pfT('combo entries to review')) + '</span></div>' +
-    (joinRows ? '<details class="provider-family-migration-group"><summary>' + esc(pfT('Review provider-family joins')) + ' · ' + joins.length + '</summary><div>' + joinRows + '</div></details>' : '') +
-    (defaults.length ? '<section class="provider-family-migration-group"><h3>' + esc(pfT('Unresolved bare-model defaults')) + '</h3>' + defaults.map(item => migrationCandidateSelect(item, 'default')).join('') + '</section>' : '') +
-    (combos.length ? '<section class="provider-family-migration-group"><h3>' + esc(pfT('Ambiguous legacy combo entries')) + '</h3>' + combos.map(item => migrationCandidateSelect(item, 'combo')).join('') + '</section>' : '') +
-    freeSection +
-    '<div class="field-error provider-family-migration-error" role="alert"' + (preview.error ? '' : ' hidden') + '>' + esc(preview.error || '') + '</div>';
-  const summary = _('providerFamilyMigrationSummary');
-  if (summary) summary.textContent = (preview.reportId ? preview.reportId + ' · ' : '') + providerFamilyMigrationStatusLabel(preview.status) + (preview.dryRun ? ' · ' + pfT('Dry run; no changes have been made') : '');
-  const apply = _('providerFamilyMigrationApply');
-  const freeValid = !preview.freeRouteNeedsReview || _providerFamilyMigrationChoices.disableFreeRoute || _providerFamilyMigrationChoices.freeRouteKeys.length > 0;
-  if (apply) apply.disabled = _providerFamilyMigrationBusy || !defaults.every(item => _providerFamilyMigrationChoices.rawModelDefaults[item.modelId]) || !combos.every(item => _providerFamilyMigrationChoices.comboEntryFamilies[item.modelId]) || !freeValid;
-}
-
-function providerFamilyMigrationStatusLabel(status) {
-  const labels = {
-    ready: pfT('Ready to apply'), needs_decision: pfT('Needs review'), complete: pfT('Complete'), failed: pfT('Failed'), pending: pfT('Pending migration'),
-  };
-  return labels[status] || pfT('Unknown state');
-}
-
-async function openProviderFamilyMigration() {
-  const body = _('providerFamilyMigrationBody');
-  if (body) body.innerHTML = globalSkeleton();
-  _providerFamilyMigrationChoices = { familyJoins: {}, rawModelDefaults: {}, comboEntryFamilies: {}, freeRouteKeys: [], disableFreeRoute: false };
-  try {
-    await loadProviderFamilies();
-    const response = await api('GET', '/provider-families/migration');
-    _providerFamilyMigrationPreview = response.data || null;
-    renderProviderFamilyMigration();
-  } catch (error) {
-    _providerFamilyMigrationPreview = { status: 'failed', error: error && error.message || pfT('Migration preview failed'), proposedFamilies: [], proposedMembership: {}, unresolvedDefaults: [], unresolvedComboEntries: [] };
-    renderProviderFamilyMigration();
-  }
-}
-
-function toggleProviderFamilyFreeRouteEntry(index, enabled) {
-	const candidate = (_providerFamilyMigrationPreview && _providerFamilyMigrationPreview.freeRouteCandidates || [])[Number(index)];
-	if (!candidate) return;
-	const key = candidate.familyId + '\u0000' + candidate.modelId;
-	const selected = new Set(_providerFamilyMigrationChoices.freeRouteKeys || []);
-	if (enabled) selected.add(key); else selected.delete(key);
-	_providerFamilyMigrationChoices.freeRouteKeys = Array.from(selected);
-	if (selected.size) _providerFamilyMigrationChoices.disableFreeRoute = false;
-	renderProviderFamilyMigration();
-}
-
-function moveProviderFamilyFreeRouteEntry(index, direction) {
-	const candidate = (_providerFamilyMigrationPreview && _providerFamilyMigrationPreview.freeRouteCandidates || [])[Number(index)];
-	if (!candidate) return;
-	const key = candidate.familyId + '\u0000' + candidate.modelId;
-	const order = _providerFamilyMigrationChoices.freeRouteKeys;
-	const from = order.indexOf(key), to = from + Number(direction);
-	if (from < 0 || to < 0 || to >= order.length) return;
-	const next = order.slice();
-	[next[from], next[to]] = [next[to], next[from]];
-	_providerFamilyMigrationChoices.freeRouteKeys = next;
-	renderProviderFamilyMigration();
-}
-
-function toggleProviderFamilyFreeRouteDisabled(disabled) {
-  _providerFamilyMigrationChoices.disableFreeRoute = !!disabled;
-  if (disabled) _providerFamilyMigrationChoices.freeRouteKeys = [];
-  renderProviderFamilyMigration();
-}
-
-function selectProviderFamilyMigrationDefault(modelID, familyID) {
-  if (familyID) _providerFamilyMigrationChoices.rawModelDefaults[modelID] = familyID;
-  else delete _providerFamilyMigrationChoices.rawModelDefaults[modelID];
-  renderProviderFamilyMigration();
-}
-
-function selectProviderFamilyMigrationCombo(entryID, familyID) {
-  if (familyID) _providerFamilyMigrationChoices.comboEntryFamilies[entryID] = familyID;
-  else delete _providerFamilyMigrationChoices.comboEntryFamilies[entryID];
-  renderProviderFamilyMigration();
-}
-
-function selectProviderFamilyMigrationJoin(instanceID, familyID) {
-  const original = _providerFamilyMigrationPreview && _providerFamilyMigrationPreview.proposedMembership && _providerFamilyMigrationPreview.proposedMembership[instanceID];
-  if (familyID && familyID !== original) _providerFamilyMigrationChoices.familyJoins[instanceID] = familyID;
-  else delete _providerFamilyMigrationChoices.familyJoins[instanceID];
-  renderProviderFamilyMigration();
-}
-
-async function applyProviderFamilyMigration() {
-  if (_providerFamilyMigrationBusy || !_providerFamilyMigrationPreview) return;
-  const preview = _providerFamilyMigrationPreview;
-  if (!(preview.unresolvedDefaults || []).every(item => _providerFamilyMigrationChoices.rawModelDefaults[item.modelId]) ||
-      !(preview.unresolvedComboEntries || []).every(item => _providerFamilyMigrationChoices.comboEntryFamilies[item.modelId])) {
-    return;
-  }
-  _providerFamilyMigrationBusy = true;
-  renderProviderFamilyMigration();
-  try {
-	    const choices = {
-	      rawModelDefaults: _providerFamilyMigrationChoices.rawModelDefaults,
-	      comboEntryFamilies: _providerFamilyMigrationChoices.comboEntryFamilies,
-	    };
-	    if (preview.freeRouteNeedsReview) {
-	      choices.disableFreeRoute = _providerFamilyMigrationChoices.disableFreeRoute;
-	      choices.freeRouteEntries = (_providerFamilyMigrationChoices.freeRouteKeys || []).map(key => {
-	        const split = key.indexOf('\u0000');
-	        return { model: key.slice(split + 1), providerFamilyId: key.slice(0, split) };
-	      });
-	    }
-    if (Object.keys(_providerFamilyMigrationChoices.familyJoins).length) choices.familyJoins = _providerFamilyMigrationChoices.familyJoins;
-    await api('POST', '/provider-families/migration/apply', choices);
-    toast(pfT('Provider family migration applied'), 'success');
-    _providerFamilyMigrationPreview = null;
-    await loadProviderFamilies(true);
-    await openProviderFamilyMigration();
-  } catch (error) {
-    _providerFamilyMigrationPreview.error = error && error.message || pfT('Migration apply failed');
-    renderProviderFamilyMigration();
-  } finally {
-    _providerFamilyMigrationBusy = false;
-    renderProviderFamilyMigration();
   }
 }
 

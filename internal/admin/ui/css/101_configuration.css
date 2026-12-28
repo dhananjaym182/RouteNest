@@ -33,12 +33,7 @@
 .configuration-page .config-account-count.warn{color:var(--text2)}
 .configuration-page .credential-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .configuration-page .credential-summary-tile{min-width:0}
-.configuration-page .credential-boundary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
-.configuration-page .credential-boundary>div{padding:10px 12px}
-.configuration-page .credential-diagnostics{margin:0 0 16px;border:1px solid var(--border);background:var(--surface)}
-.configuration-page .credential-diagnostics>summary{padding:13px 16px;font-weight:550;cursor:pointer}
-.configuration-page .credential-diagnostics-body{padding:0 16px}
-.configuration-page .credential-diagnostics .metric-section{border:0;box-shadow:none}
+.configuration-page .credential-diagnostics-body .metric-section{border:0;box-shadow:none}
 .configuration-page .provider-native-entry{gap:10px;flex-wrap:wrap}
 .configuration-page .provider-native-entry .btn{margin:0}
 .configuration-page details.config-provider-extra{margin-top:8px}

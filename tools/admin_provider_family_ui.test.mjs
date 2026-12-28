@@ -8,7 +8,7 @@ const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({ '&
 function createUI(families = []) {
   const elements = new Map();
   const field = (extra = {}) => ({ value: '', textContent: '', innerHTML: '', hidden: false, disabled: false, checked: false, style: {}, dataset: {}, focus() {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, ...extra });
-  for (const id of ['providerFamilyMigrationDetails', 'providerFamilyMigrationBody', 'providerFamilyMigrationSummary', 'providerFamilyMigrationApply', 'provFamily', 'provFamilyName', 'provFamilyPrefix', 'provFamilyJoinConfirm', 'provFamilyJoinConfirmWrap', 'provFamilyPreview', 'provFamilyIdentityNote', 'providerFamilyCatalog', 'provName']) elements.set(id, field());
+  for (const id of ['provFamily', 'provFamilyName', 'provFamilyPrefix', 'provFamilyJoinConfirm', 'provFamilyJoinConfirmWrap', 'provFamilyPreview', 'provFamilyIdentityNote', 'providerFamilyCatalog', 'provName']) elements.set(id, field());
   const calls = [];
   let familyResponse = { data: { families: [], offerings: [], migration: {}, defaultProviderByModel: {} } };
   let migration = migrationPreview();
@@ -142,35 +142,3 @@ test('editing keeps the saved family read-only with its reserved prefix', async 
   assert.equal(ui.elements.get('provFamilyPrefix').textContent, 'aa/');
 });
 
-test('migration review submits only explicit choices for unresolved defaults and combo entries', async () => {
-  const ui = createUI();
-  ui.setResponse({ families: [], offerings, migration: {}, defaultProviderByModel: {} });
-  await ui.run('openProviderFamilyMigration()');
-  ui.run('selectProviderFamilyMigrationDefault("shared/model", "family_b")');
-  ui.run('selectProviderFamilyMigrationCombo("combo-a:0", "family_a")');
-  await ui.run('applyProviderFamilyMigration()');
-  assert.deepEqual(JSON.parse(JSON.stringify(ui.calls.find(call => call.path === '/provider-families/migration/apply'))), {
-    method: 'POST', path: '/provider-families/migration/apply',
-    body: { rawModelDefaults: { 'shared/model': 'family_b' }, comboEntryFamilies: { 'combo-a:0': 'family_a' } },
-  });
-});
-
-test('free-route migration requires an explicit disabled decision or an ordered family-pinned list', async () => {
-  const ui = createUI();
-  const candidateA = { familyId: 'family_a', familyName: 'Family A', qualifiedId: 'fa/free-a', modelId: 'free-a', eligibleCount: 1, instanceCount: 1, accessSummary: 'free', costSummary: 'free' };
-  const candidateB = { familyId: 'family_b', familyName: 'Family B', qualifiedId: 'fb/free-b', modelId: 'free-b', eligibleCount: 1, instanceCount: 1, accessSummary: 'free', costSummary: 'free' };
-  ui.setResponse({ families: [], offerings, migration: {}, defaultProviderByModel: {} });
-  ui.setMigration({ ...migrationPreview(), freeRouteNeedsReview: true, freeRouteCandidates: [candidateA, candidateB] });
-  await ui.run('openProviderFamilyMigration()');
-  ui.run('selectProviderFamilyMigrationDefault("shared/model", "family_a"); selectProviderFamilyMigrationCombo("combo-a:0", "family_a")');
-  assert.equal(ui.elements.get('providerFamilyMigrationApply').disabled, true);
-  ui.run('toggleProviderFamilyFreeRouteEntry(1, true); toggleProviderFamilyFreeRouteEntry(0, true); moveProviderFamilyFreeRouteEntry(0, -1)');
-  assert.equal(ui.elements.get('providerFamilyMigrationApply').disabled, false);
-  await ui.run('applyProviderFamilyMigration()');
-  const posted = ui.calls.find(call => call.path === '/provider-families/migration/apply').body;
-  assert.deepEqual(JSON.parse(JSON.stringify(posted.freeRouteEntries)), [
-    { model: 'free-a', providerFamilyId: 'family_a' },
-    { model: 'free-b', providerFamilyId: 'family_b' },
-  ]);
-  assert.equal(posted.disableFreeRoute, false);
-});

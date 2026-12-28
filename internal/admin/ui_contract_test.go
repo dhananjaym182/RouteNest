@@ -23,7 +23,7 @@ var requiredAdminIDs = []string{
 	"tab-dashboard", "tab-accounts", "tab-logs", "tab-security",
 	"tab-routing", "tab-combos", "tab-upstreams", "tab-providers",
 	"tab-quickstart", "tab-quota", "tab-about", "tab-global",
-	"tab-credentials", "tab-models", "tab-network", "tab-health",
+	"tab-credentials", "tab-client-keys", "tab-models", "tab-network", "tab-health",
 	"tab-settings", "tab-updates",
 	"globalProviderFilter", "globalInstances", "globalCredentials",
 	"globalOfferings", "globalState", "globalEgress",
@@ -287,11 +287,20 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			want: []string{
 				`id="tab-credentials"`,
 				`class="large-title">账号与凭据</h1>`,
-				`data-sub="conns">Provider 凭据</button>`,
-				`data-sub="client-keys">客户端 API 密钥</button>`,
 				`data-subpage="conns"`,
 				`id="connectionsList"`,
 				`id="accountTableBody"`,
+			},
+		},
+		{
+			name:  "client keys",
+			asset: "ui/html/pages/api_keys.html",
+			want: []string{
+				`id="tab-client-keys"`,
+				`class="large-title">客户端 API 密钥</h1>`,
+				`id="keysList"`,
+				`id="keyGenResult"`,
+				`data-admin-permission="credential.write"`,
 			},
 		},
 		{
@@ -299,7 +308,7 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			asset: "ui/html/pages/routing.html",
 			want: []string{
 				`class="large-title">路由策略</h1>`,
-				`data-sub="config">路由策略</button>`,
+				`data-sub="config">策略设置</button>`,
 				`data-sub="inspect">路由检查</button>`,
 				`data-sub="tuning">运行调优</button>`,
 			},
@@ -328,8 +337,6 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 				`id="settingsModelScope"`,
 				`onchange="setModelScope(this.value)"`,
 				`id="settingsModelScopeReadOnly"`,
-				`onclick="showPageSubTab('security','devices')"`,
-				`onclick="showPageSubTab('routing','tuning')"`,
 			},
 		},
 		{
@@ -468,9 +475,9 @@ func TestAdminUIStaticFormLabelsTargetControls(t *testing.T) {
 
 func TestAdminSecurityUIReflectsRBACPermissions(t *testing.T) {
 	markup := adminUIAsset(t, "ui/html/pages/security.html")
-	accounts := adminUIAsset(t, "ui/html/pages/accounts.html")
+	clientKeys := adminUIAsset(t, "ui/html/pages/api_keys.html")
 	script := adminUIAsset(t, "ui/js/03_shell.js")
-	if !strings.Contains(accounts, `data-admin-permission="credential.write"`) {
+	if !strings.Contains(clientKeys, `data-admin-permission="credential.write"`) {
 		t.Error("client-key owner missing credential.write permission gate")
 	}
 	for _, permission := range []string{
@@ -530,14 +537,20 @@ func TestAdminUISeparatesAdministratorSecurityFromClientKeys(t *testing.T) {
 			t.Errorf("administrator security missing direct control %q", contract)
 		}
 	}
+	clientKeys := adminUIAsset(t, "ui/html/pages/api_keys.html")
 	for _, contract := range []string{
-		`data-sub="client-keys"`,
-		`data-subpage="client-keys"`,
+		`id="tab-client-keys"`,
 		`id="keysList"`,
 		`id="keyGenResult"`,
+		`data-admin-permission="credential.write"`,
 	} {
-		if !strings.Contains(accounts, contract) {
-			t.Errorf("accounts and credentials missing client-key ownership %q", contract)
+		if !strings.Contains(clientKeys, contract) {
+			t.Errorf("standalone client API key page missing %q", contract)
+		}
+	}
+	for _, old := range []string{`id="keysList"`, `id="keyGenResult"`, `data-sub="client-keys"`, `data-subpage="client-keys"`} {
+		if strings.Contains(accounts, old) {
+			t.Errorf("accounts and credentials still owns client API keys: %q", old)
 		}
 	}
 	if !strings.Contains(nav, `page === 'security' && sub === 'keys'`) || !strings.Contains(nav, `applyTab('client-keys')`) {
@@ -571,9 +584,14 @@ func TestAdminUIPageOrganizationAvoidsDuplicateNavigation(t *testing.T) {
 	}
 
 	accounts := adminUIAsset(t, "ui/html/pages/accounts.html")
-	for _, contract := range []string{`class="credential-boundary"`, `上游凭据`, `入站密钥`} {
+	for _, contract := range []string{`id="configurationCredentials"`, `id="credentialSummary"`} {
 		if !strings.Contains(accounts, contract) {
-			t.Errorf("accounts and credentials missing scope boundary %q", contract)
+			t.Errorf("accounts and credentials missing %q", contract)
+		}
+	}
+	for _, legacy := range []string{`id="keysList"`, `data-sub="client-keys"`, `credential-boundary`} {
+		if strings.Contains(accounts, legacy) {
+			t.Errorf("accounts and credentials still contains client-key UI %q", legacy)
 		}
 	}
 	if css := adminUIAsset(t, "ui/css/100_ui_optimization.css"); !strings.Contains(css, ".sr-only{position:absolute") {
@@ -628,7 +646,7 @@ func TestAdminUIDirectSubtabLinks(t *testing.T) {
 	if !strings.Contains(quickstart, `showPageSubTab('upstreams', 'zen')`) {
 		t.Error("quick start does not link directly to OpenCode Zen")
 	}
-	if !strings.Contains(quickstart, `showPageSubTab('credentials','client-keys')`) {
+	if !strings.Contains(quickstart, `showPageSubTab('client-keys')`) {
 		t.Error("quick start does not link directly to client API keys")
 	}
 	// The editor's link calls a named function (inline handlers carry no logic); that function
@@ -676,8 +694,7 @@ func TestAdminUISettingsUpdatesAndAboutAreDedicatedPages(t *testing.T) {
 	nav := adminUIAsset(t, "ui/js/02_nav.js")
 	for _, want := range []string{
 		"function parseAdminRoute(name)",
-		`'client-keys': { tab: 'credentials', sub: 'client-keys' }`,
-		"const canWriteKeys = typeof adminHasPermission !== 'function' || adminHasPermission('credential.write');",
+		`'client-keys': { tab: 'client-keys', sub: '' }`,
 		"history.replaceState(null, '', '#' + canonical)",
 		"nav.dataset.page === 'modelviews' || nav.dataset.page === 'credentials'",
 	} {
@@ -686,7 +703,7 @@ func TestAdminUISettingsUpdatesAndAboutAreDedicatedPages(t *testing.T) {
 		}
 	}
 	shell := adminUIAsset(t, "ui/html/shell.html")
-	if !strings.Contains(shell, `class="nav-item nav-sub-item" data-subtab="client-keys"`) {
+	if !strings.Contains(shell, `class="nav-item" data-tab="client-keys"`) {
 		t.Error("client API keys lost its dedicated sidebar destination")
 	}
 	search := adminUIAsset(t, "ui/js/25_settings_updates.js")

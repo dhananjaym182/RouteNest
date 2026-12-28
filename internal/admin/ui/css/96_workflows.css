@@ -251,22 +251,18 @@ input,select,textarea{font-size:14px}
 .provider-editor-advanced>summary{cursor:pointer;font-size:14px;font-weight:600}
 .provider-editor-advanced>.drawer-group{margin-top:16px}
 
-/* Connected accounts share one view; service-specific diagnostics stay optional. */
+/* Connected accounts share one view; Cline diagnostics live on their own tab. */
 #tab-credentials .credential-view-tabs{display:flex;flex-wrap:wrap;gap:4px;width:max-content;max-width:100%;margin-bottom:20px;padding:4px}
 #tab-credentials .credential-view-tabs .subtab{padding:9px 14px;border-radius:7px}
 #tab-credentials .credential-oauth-section .section-title{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 #tab-credentials .credential-oauth-section .section-desc{max-width:820px}
-#tab-credentials .credential-diagnostics{margin-top:20px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
-#tab-credentials .credential-diagnostics>summary{padding:16px 18px;color:var(--text2);font-size:14px;font-weight:600;cursor:pointer}
-#tab-credentials .credential-diagnostics>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:10px}
-#tab-credentials .credential-diagnostics-body{padding:18px;border-top:1px solid var(--border2)}
+#tab-credentials .credential-diagnostics-body{padding:0}
 #tab-credentials .credential-diagnostics-body .metric-section{margin-top:0;margin-bottom:18px}
 #tab-credentials .credential-diagnostics-body>.section:last-child{margin-bottom:0}
 @media (max-width:760px){
   #tab-credentials .credential-view-tabs{width:100%}
   #tab-credentials .credential-view-tabs .subtab{flex:1;padding:9px 10px;font-size:13px}
   #tab-credentials .credential-oauth-section .title-tools{width:100%;margin-left:0}
-  #tab-credentials .credential-diagnostics-body{padding:14px}
 }
 
 /* Accounts & Credentials: one inventory summary over both credential stores. */
@@ -276,11 +272,6 @@ input,select,textarea{font-size:14px}
 .credential-summary-label{margin-top:4px; color:var(--text2); font-size:13px; font-weight:600}
 .credential-summary-sub{margin-top:2px; color:var(--text3); font-size:12px; line-height:1.5}
 .credential-summary-tile.is-error .credential-summary-sub{color:var(--red)}
-.credential-boundary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
-.credential-boundary>div{display:grid;gap:3px;padding:10px 12px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface2)}
-.credential-boundary strong{color:var(--text);font-size:12px;font-weight:650}
-.credential-boundary span{color:var(--text3);font-size:12px;line-height:1.5}
-@media (max-width:640px){.credential-boundary{grid-template-columns:minmax(0,1fr)}}
 #credentialAccessNote{margin:0 0 20px}
 .conn-provider-host{min-width:0}
 @media (max-width:900px){.credential-summary{grid-template-columns:minmax(0,1fr)}}

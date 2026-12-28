@@ -100,7 +100,9 @@ editable **Managed free route** combo. It is disabled until an operator reviews
 its ordered family entries; it no longer expands a hidden global free-model
 chain.
 
-For an existing installation, open **Providers → Provider family migration**.
+For an existing installation, use the admin migration API
+(`GET /admin/api/provider-families/migration`, then
+`POST /admin/api/provider-families/migration/apply`).
 Review ambiguous bare defaults and legacy combo entries, choose the free-route
 order (or explicitly disable it), then apply. Same-name custom providers are not
 merged automatically. Migration preserves unambiguous aliases and exact instance

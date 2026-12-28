@@ -310,7 +310,7 @@ test('credential links use the health snapshot when no shared inventory has load
   page.context.switchPageSubTab = (tab, sub) => calls.push(['sub', tab, sub]);
   page.load(snapshot({ credentials: [{ id: 'connection:sample', providerIds: ['a'], kind: 'oauth_account', status: 'expired' }] }));
   page.run('openGlobalProviderView("credentials", "a")');
-  assert.deepEqual(calls, [['tab', 'credentials'], ['sub', 'credentials', 'conns']]);
+  assert.deepEqual(calls, [['tab', 'credentials']]);
 });
 
 test('credential issue links select the exact credential kind, not the provider majority', () => {
@@ -329,7 +329,7 @@ test('credential issue links select the exact credential kind, not the provider 
     calls.length = 0;
     page.context.credentialID = credentials[index].id;
     page.run('openGlobalHealthCredential(credentialID, "a")');
-    assert.deepEqual(calls, [['tab', 'credentials'], ['sub', 'credentials', 'conns']], 'all upstream credentials use the unified inventory view');
+    assert.deepEqual(calls, [['tab', 'credentials']], 'all upstream credentials use the unified inventory view');
   }
   assert.match(page.html('globalHealthCredentials'), /openGlobalHealthCredential\(&quot;api-key:one&quot;/);
   const denied = createUI({ permission: false });

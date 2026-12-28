@@ -26,7 +26,7 @@
   <div id="routeReadOnlyNotice" class="system-note" role="status" hidden>当前账号没有修改路由配置的权限（需要 provider.write）。可以在「路由检查」中查看候选与最近请求。</div>
 
   <div class="subtabs page-subtabs" data-page="routing">
-    <button type="button" class="subtab active" data-sub="config">路由策略</button>
+    <button type="button" class="subtab active" data-sub="config">策略设置</button>
     <button type="button" class="subtab" data-sub="inspect">路由检查</button>
     <button type="button" class="subtab" data-sub="tuning">运行调优</button>
   </div>
@@ -82,6 +82,7 @@
       <div class="field-hint mt-2"><button type="button" class="lnk-a" onclick="switchTab('combos')">模型组合页：组合条目顺序与紧急回退 →</button></div>
     </div>
   </div>
+  <details id="modelFamilySection" class="section system-section" hidden><summary class="section-title">Provider family 默认路由与裸模型默认值</summary><div class="section-desc">Family 表示客户端路由身份。可为未限定模型名选择显式默认值；连通性测试不需要该默认值。</div><div class="section-body"><select id="modelFilterFamily" aria-label="筛选 Provider family" onchange="onModelFamilyFilterChange(this.value)"><option value="">全部 Provider family</option></select><div id="modelFamilySectionBody"></div></div></details>
   </div>
 
   <div class="page-subpage" data-subpage="tuning" style="display:none" data-route-write>

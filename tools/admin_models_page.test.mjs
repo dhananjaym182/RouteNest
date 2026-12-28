@@ -107,15 +107,15 @@ test('a new provider sharing an existing logical model appears on the first cata
   assert.deepEqual(ui.groups().map(g => g.rows), [['shared']]);
 });
 
-test('regular Models navigation opens the catalog, including after viewing availability', () => {
-  const ui = createUI({ store: { cline_admin_subtab_modelviews: 'offerings' } });
+test('regular Models navigation opens logical models, including after viewing the catalog', () => {
+  const ui = createUI({ store: { cline_admin_subtab_modelviews: 'catalog' } });
   const item = { style: {}, classList: { remove() {}, add() {} } };
   ui.elements.set('tab-models', item);
   Object.assign(ui.context, { refreshSaveBar() {}, setActiveTab() {}, document: { querySelectorAll: () => [], querySelector: () => null } });
   ui.run(asset('js/02_nav.js'));
   ui.context.switchPageSubTab = (...args) => ui.subtabs.push(args);
-  ui.run("applyTab('models'); showModelOfferings('shared'); applyTab('models')");
-  assert.deepEqual(ui.subtabs.map(a => a[1]), ['catalog', 'offerings', 'catalog']);
+  ui.run("applyTab('models'); switchPageSubTab('modelviews','catalog'); applyTab('models')");
+  assert.deepEqual(ui.subtabs.map(a => a[1]), ['offerings', 'catalog', 'offerings']);
 });
 
 test('a model offered by several sources is listed under every one of them', () => {

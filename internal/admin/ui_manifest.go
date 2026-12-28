@@ -57,6 +57,7 @@ var adminUIBodyParts = []string{
 	"ui/html/pages/dashboard.html",
 	"ui/html/pages/dashboard_welcome.html",
 	"ui/html/pages/accounts.html",
+	"ui/html/pages/api_keys.html",
 	"ui/html/pages/logs.html",
 	"ui/html/pages/security.html",
 	"ui/html/pages/routing.html",

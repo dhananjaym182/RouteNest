@@ -680,7 +680,6 @@ function openGlobalHealthCredential(credentialID, providerID) {
   if (!credential || typeof adminHasPermission === 'function' && !adminHasPermission('credential.write')) return;
   _globalFilter = String(providerID || '');
   applyTab('credentials');
-  switchPageSubTab('credentials', 'conns', true);
   if (_globalData) renderGlobal();
 }
 
@@ -932,7 +931,6 @@ function openGlobalProviderView(tab, providerID) {
   applyTab(tab);
   if (tab === 'credentials') {
     const credentials = ((credentialData && credentialData.credentials) || []).filter(c => (c.providerIds || []).includes(providerID));
-    switchPageSubTab('credentials', 'conns', true);
     if (typeof _configurationProviderFilter !== 'undefined') { _configurationProviderFilter = String(providerID || ''); renderConfigurationCredentials(); }
   }
   if (tab === 'models') switchPageSubTab('modelviews', 'offerings');

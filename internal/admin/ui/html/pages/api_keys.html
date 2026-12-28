@@ -1,0 +1,45 @@
+<div id="tab-client-keys" class="tab-panel system-page configuration-page" style="display:none">
+  <div class="page-header">
+    <div>
+      <div class="page-kicker">连接管理</div>
+      <h1 class="large-title">客户端 API 密钥</h1>
+      <div class="large-subtitle">管理客户端调用 RouteNest 所用的 API 密钥。上游 Provider 的账号与凭据在「账号与凭据」中管理。</div>
+    </div>
+    <div class="action-row">
+      <button type="button" class="btn" onclick="loadKeys()">刷新</button>
+    </div>
+  </div>
+  <div id="apiKeyAccessNote" class="security-note" role="status" hidden>当前角色没有凭据管理权限（credential.write），无法查看或管理客户端 API 密钥。如需使用，请联系拥有 credential_admin 角色的管理员。</div>
+  <div class="section credential-client-keys" data-admin-permission="credential.write">
+    <div class="section-desc">用于客户端访问 RouteNest 的 OpenAI 与 Anthropic 兼容 API。可通过 <code>x-api-key</code> 或 <code>Authorization</code> 请求头发送。</div>
+    <div class="key-create-panel">
+      <div class="field key-name-field">
+        <label for="keyNameInput">密钥名称 <span class="key-required" aria-hidden="true">*</span></label>
+        <input id="keyNameInput" class="key-name-input" type="text" maxlength="120" autocomplete="off" placeholder="例如 CI 或 laptop" required aria-required="true" onkeydown="if(event.key==='Enter'){event.preventDefault();generateKey(document.getElementById('genKeyButton'));}">
+      </div>
+      <button id="genKeyButton" class="btn btn-primary" onclick="generateKey(this)">生成新密钥</button>
+    </div>
+    <div id="keyGenResult" class="key-gen-result" aria-live="polite"></div>
+    <div class="section-body">
+      <div class="security-note mb-12">已保存密钥在列表中仅脱敏显示，点击「复制」会复制完整密钥。创建时间与最后使用时间暂不支持；未命名密钥显示为旧版密钥。</div>
+      <div id="keysList"></div>
+    </div>
+  </div>
+  <div class="section credential-endpoints" data-admin-permission="credential.write">
+    <h2 class="section-title"><span>API 地址</span></h2>
+    <div class="section-desc">客户端用以下任一地址访问 RouteNest，并在请求头中发送上方生成的密钥。</div>
+    <div class="section-body">
+      <div class="endpoint-row">
+        <span class="endpoint-label">OpenAI 兼容</span>
+        <code id="clientKeyOpenAIUrl">/v1</code>
+        <button type="button" class="btn btn-sm" onclick="copyClientEndpoint('clientKeyOpenAIUrl')">复制</button>
+      </div>
+      <div class="endpoint-row">
+        <span class="endpoint-label">Anthropic 兼容</span>
+        <code id="clientKeyAnthropicUrl">/</code>
+        <button type="button" class="btn btn-sm" onclick="copyClientEndpoint('clientKeyAnthropicUrl')">复制</button>
+      </div>
+      <div class="section-note">Anthropic 客户端直接使用上方地址作为 Base URL，不需要追加 /v1；OpenAI 客户端使用带 /v1 的地址。</div>
+    </div>
+  </div>
+</div>

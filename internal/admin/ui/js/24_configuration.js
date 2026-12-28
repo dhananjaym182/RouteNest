@@ -73,14 +73,15 @@ function configurationCredentialDetail(c) {
     row('Expires', esc(c.expiresAt ? globalDate(c.expiresAt) : '—')) + row('Cooldown', esc(c.cooldownUntil ? globalDate(c.cooldownUntil) : '—')) + '</div></div>' +
     '<div class="drawer-group"><div class="form-group-label">' + esc(t('Usage')) + '</div><div class="detail-kv">' + row('Requests', formatNumber(c.usageCount || 0)) + row('Tokens', formatTokenCount(c.totalTokens || 0)) + '</div></div>' +
     (models ? '<div class="drawer-group"><div class="form-group-label">' + esc(t('Model cooldowns')) + '</div><div class="detail-cooldowns">' + models + '</div></div>' : '') +
-    (c.native ? '<div class="drawer-group"><div class="form-group-label">' + esc(t('Cline operations')) + '</div><div class="section-desc">' + esc(t('Cline account diagnostics and usage remain available below the inventory.')) + '</div><div class="detail-actions"><button type="button" class="btn btn-sm" onclick="closeCredentialDetail();scrollToCredentialDiagnostics()">' + esc(t('Open Cline diagnostics')) + '</button></div></div>' : '') +
+    (c.native ? '<div class="drawer-group"><div class="form-group-label">' + esc(t('Cline operations')) + '</div><div class="section-desc">' + esc(t('Cline account diagnostics and usage remain available on the Cline diagnostics tab.')) + '</div><div class="detail-actions"><button type="button" class="btn btn-sm" onclick="closeCredentialDetail();scrollToCredentialDiagnostics()">' + esc(t('Open Cline diagnostics')) + '</button></div></div>' : '') +
     '<div class="drawer-group"><div class="form-group-label">' + esc(t('Actions')) + '</div><div class="detail-actions">' + configurationCredentialActions(c) + '</div></div>' +
     '<div class="system-note drawer-note">' + esc(t('This redacted view never contains secrets.')) + '</div>';
   openDrawer('credentialDetail');
 }
 function scrollToCredentialDiagnostics() {
+  if (typeof switchPageSubTab === 'function') switchPageSubTab('credentials', 'cline');
   const detail = document.getElementById('clineCredentialDiagnostics');
-  if (detail) { detail.open = true; detail.scrollIntoView({ block: 'start' }); }
+  if (detail) detail.scrollIntoView({ block: 'start' });
   if (typeof loadAccounts === 'function') loadAccounts();
 }
 async function testConfigurationCredential(btn, id) {
@@ -136,7 +137,7 @@ function renderConfigurationCredentials() {
     summary.innerHTML = [[all.length, '凭据总数'], [healthy, '活跃'], [attention, '需关注'], [kinds, '连接类型数']]
       .map(([value, label]) => '<div class="system-stat"><strong>' + formatNumber(value) + '</strong><span>' + esc(t(label)) + '</span></div>').join('');
   }
-  if (!all.length) { box.innerHTML = '<div class="system-empty"><span>' + esc(t('尚无 Provider 凭据')) + '</span><button type="button" class="btn btn-sm btn-primary" onclick="openProviderSetup()">' + esc(t('连接 Provider')) + '</button></div>'; return; }
+  if (!all.length) { box.innerHTML = '<div class="system-empty"><span>' + esc(t('尚无 Provider 凭据')) + '</span><button type="button" class="btn btn-sm btn-primary" onclick="openProviderSetup()">' + esc(t('连接账号')) + '</button></div>'; return; }
   if (!rows.length) { box.innerHTML = '<div class="system-empty"><span>' + esc(t('No credentials match these filters')) + '</span><button type="button" class="btn btn-sm" onclick="clearConfigurationCredentialFilters()">' + esc(t('Clear filters')) + '</button></div>'; return; }
   const table = rows.map(c => {
     const status = configurationCredentialStatus(c); const type = c.native ? ['Native Cline OAuth', 'accent'] : c.ownerKind === 'api' ? ['API provider', 'neutral'] : ['OAuth connection', 'neutral'];

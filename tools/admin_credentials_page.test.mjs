@@ -168,7 +168,9 @@ test('account health is refetched on every account load and survives a failed re
 
 test('a second generated key is not wiped by the first key\'s timer', async () => {
   const page = createUI({ api: async (method, path) => path === '/keys/generate' ? { data: { key: 'sk-' + Math.random() } } : { data: { keys: [] } } });
+  page.elements.get('keyNameInput').value = 'first';
   await page.run('generateKey(null)');
+  page.elements.get('keyNameInput').value = 'second';
   await page.run('generateKey(null)');
   const live = page.timers.filter(t => !t.cleared);
   assert.equal(page.timers.length, 2);
@@ -176,7 +178,7 @@ test('a second generated key is not wiped by the first key\'s timer', async () =
   assert.equal(page.timers[0].cleared, true);
 });
 
-test('the optional key name is sent when generating a key', async () => {
+test('the key name is required and sent when generating a key', async () => {
   const bodies = [];
   const page = createUI({
     api: async (method, path, body) => {
@@ -185,10 +187,23 @@ test('the optional key name is sent when generating a key', async () => {
       return { data: { keys: [] } };
     },
   });
+  page.elements.get('keyNameInput').value = '   ';
+  await page.run('generateKey(null)');
+  assert.equal(bodies.length, 0, 'a blank name does not call the API');
+  assert.equal(page.toasts.at(-1).kind, 'error', 'the missing name is reported');
   page.elements.get('keyNameInput').value = '  CI  ';
   await page.run('generateKey(null)');
   const generated = bodies.find(call => call.path === '/keys/generate');
   assert.equal(generated.body.name, 'CI');
+});
+
+test('client API key page shows OpenAI and Anthropic base URLs from the current origin', () => {
+  const page = createUI();
+  page.elements.set('clientKeyOpenAIUrl', { textContent: '' });
+  page.elements.set('clientKeyAnthropicUrl', { textContent: '' });
+  page.run("location = { origin: 'http://127.0.0.1:3467/' }; applyClientKeyEndpoints()");
+  assert.equal(page.elements.get('clientKeyOpenAIUrl').textContent, 'http://127.0.0.1:3467/v1');
+  assert.equal(page.elements.get('clientKeyAnthropicUrl').textContent, 'http://127.0.0.1:3467');
 });
 
 test('named keys show their name and unnamed keys read as legacy', async () => {
@@ -214,13 +229,13 @@ test('a failed key-list load shows the reason and a retry', async () => {
   assert.match(html, /onclick="loadKeys\(\)"/);
 });
 
-test('header refresh also reloads the client keys, and keys are never requested without permission', async () => {
+test('header refresh reloads provider credentials only, and never requests client keys', async () => {
   const allowed = createUI({ api: okApi() });
   allowed.context.loadConnections = async () => {};
   allowed.run('refreshCredentials()');
   await Promise.resolve();
-  assert.ok(allowed.calls.includes('GET /keys'));
   assert.ok(allowed.calls.includes('GET /accounts'));
+  assert.ok(!allowed.calls.includes('GET /keys'), 'client keys are loaded on the Client API Keys page only');
 
   const denied = createUI({ permissions: ['admin.view'], api: okApi() });
   denied.context.loadConnections = async () => {};
@@ -271,39 +286,54 @@ test('"select all" fallback reads account ids from data-account-id, not from the
   assert.ok(box && ids);
 });
 
-test('provider credentials share one destination and Cline operational details live with that inventory', () => {
+test('provider credentials and Cline diagnostics are two tabs on the credentials page', () => {
   const html = ui('html/pages/accounts.html');
   const tabs = [...html.matchAll(/<button[^>]*data-sub="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(tabs, ['conns', 'client-keys'], 'no dedicated Cline, OAuth or API navigation split');
-  const conns = html.slice(html.indexOf('data-subpage="conns"'), html.indexOf('data-subpage="client-keys"'));
+  assert.deepEqual(tabs, ['conns', 'cline'], 'one tab for other providers, one for Cline diagnostics and the account pool');
+  assert.match(html, /data-subpage="conns"[^>]*id="credentialUnifiedView"/);
+  assert.match(html, /data-subpage="cline"[^>]*id="clineCredentialDiagnostics"/);
+  assert.doesNotMatch(html, /<details[^>]*clineCredentialDiagnostics|<summary>Cline/, 'Cline diagnostics are a tab, not a collapsed details block');
   for (const id of ['accountTableBody', 'accountCards', 'accountPager', 'modelUsageSection', 'poolCapBar', 'statTotal', 'configurationCredentials', 'clineCredentialDiagnostics']) {
-    assert.ok(conns.includes(`id="${id}"`), id + ' belongs to the unified credential view');
+    assert.ok(html.includes(`id="${id}"`), id + ' belongs to the credentials views');
   }
-  assert.ok(conns.includes('id="connectionsList"') && conns.includes('id="configurationCredentials"'));
-  assert.ok(!conns.includes('data-conn-provider-groups'), 'credentials do not duplicate the OAuth integration directory');
-  assert.equal((html.match(/data-sub="/g) || []).length, (html.match(/data-subpage="/g) || []).length, 'every tab has a sub-page');
-  assert.doesNotMatch(html, /data-sub="cline"|data-sub="inventory"/, 'old split management tabs are not canonical');
+  assert.ok(html.includes('id="connectionsList"') && html.includes('id="configurationCredentials"'));
+  assert.ok(!html.includes('data-conn-provider-groups'), 'credentials do not duplicate the OAuth integration directory');
+  assert.doesNotMatch(html, /id="keysList"|id="credentialClientKeys"|data-sub="client-keys"/, 'client API keys moved to their own page');
   assert.match(html, /onclick="refreshCredentials\(\)">刷新/);
   assert.match(html, /id="credentialAccessNote"[^>]*hidden/);
 });
 
-test('the client-keys note and tooltip describe what Copy actually does', () => {
-  const html = ui('html/pages/accounts.html'), settings = ui('js/05_settings.js');
+test('client API keys are a standalone page and their note describes what Copy actually does', () => {
+  const html = ui('html/pages/api_keys.html'), settings = ui('js/05_settings.js');
   assert.doesNotMatch(html + settings, /新密钥只在生成后短暂完整显示|完整密钥已隐藏|新密钥仅在此处完整显示/);
   assert.match(html, /点击「复制」会复制完整密钥/);
+  assert.match(html, /id="tab-client-keys"/);
+  assert.match(html, /id="keysList"/);
+  assert.match(html, /data-admin-permission="credential.write"/);
 });
 
-test('the page says which credentials RouteNest uses upstream and which keys clients use inbound', () => {
+test('accounts page owns upstream credentials only and the client keys page owns inbound keys', () => {
   const html = ui('html/pages/accounts.html');
+  const keys = ui('html/pages/api_keys.html');
   const dictionarySource = ui('js/01_i18n.js');
   const dictionary = new Function(dictionarySource.slice(dictionarySource.indexOf('const I18N = {'), dictionarySource.indexOf('\n};', dictionarySource.indexOf('const I18N = {')) + 3).replace('const I18N =', 'return'))();
 
   const subtitle = html.match(/class="large-subtitle">([^<]+)</)[1];
-  assert.match(subtitle, /RouteNest 调用上游服务/, 'subtitle names the upstream direction');
-  assert.match(subtitle, /客户端调用 RouteNest/, 'subtitle names the inbound direction');
+  assert.match(subtitle, /RouteNest 调用上游 Provider/, 'subtitle names the upstream provider direction');
+  assert.doesNotMatch(subtitle, /客户端调用 RouteNest/, 'accounts page no longer owns client keys');
+  assert.doesNotMatch(html, /客户端 API 密钥/, 'accounts page no longer mentions client keys');
+  assert.doesNotMatch(html, /credential-boundary/, 'the old scope note is gone');
+  assert.ok(dictionary[subtitle], 'accounts subtitle has an English translation');
 
-  const tabs = [...html.matchAll(/<button[^>]*class="subtab[^"]*"[^>]*data-sub="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(tabs, ['conns', 'client-keys']);
-  assert.match(html, /data-sub="client-keys"[^>]*>客户端 API 密钥</, 'the established "client API key" term is kept');
-  assert.match(html, /data-sub="conns">Provider 凭据</, 'the unified upstream inventory has no Cline-only duplicate');
+  const keysSubtitle = keys.match(/class="large-subtitle">([^<]+)</)[1];
+  assert.match(keysSubtitle, /客户端调用 RouteNest/, 'client API key page names the inbound direction');
+  assert.ok(dictionary[keysSubtitle], 'client API key subtitle has an English translation');
+  assert.match(keys, /data-admin-permission="credential.write"/);
+  const header = keys.slice(keys.indexOf('<div class="page-header">'), keys.indexOf('id="apiKeyAccessNote"'));
+  assert.doesNotMatch(header, /id="genKeyButton"|id="keyNameInput"/, 'generate controls live in the page body, not the header');
+  assert.match(keys, /class="key-create-panel"[\s\S]*id="keyNameInput"[\s\S]*id="genKeyButton"/, 'key creation is the main body panel');
+  assert.match(keys, /required aria-required="true"/, 'key name is mandatory');
+  assert.match(keys, /id="clientKeyOpenAIUrl"/);
+  assert.match(keys, /id="clientKeyAnthropicUrl"/);
+  assert.ok(!keys.includes('<h2 class="section-title"><span>客户端 API 密钥'), 'no duplicate Client API Keys heading');
 });

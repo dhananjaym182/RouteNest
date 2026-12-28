@@ -259,7 +259,7 @@ try {
       check(await page.locator('#tab-network #clineProxies, #tab-network #clineProxyStrategy').count() === 2, 'Network retains existing default egress settings');
       step = label + ': open connected accounts';
       await page.evaluate(() => showPageSubTab('credentials', 'conns'));
-      check(await page.locator('#tab-credentials > [data-subpage="conns"]').isVisible() && !await page.locator('#tab-credentials > [data-subpage="client-keys"]').isVisible(), 'Provider Credentials is the default credentials view');
+      check(await page.locator('#tab-credentials > [data-subpage="conns"]').isVisible() && !await page.locator('#tab-client-keys').isVisible(), 'Provider Credentials is the credentials view and Client API Keys is a separate page');
       step = label + ': connected accounts to Providers OAuth';
       await page.locator('#tab-credentials button[onclick="showPageSubTab(\'providers\',\'oauth\')"]').click();
       check(await page.evaluate(() => location.hash === '#providers'), 'account management link opens Providers route');
@@ -497,16 +497,16 @@ try {
       }
       await page.evaluate(() => { hideConnectionImport(); discardProviderForm(); hideProviderEditor(); applyTab('models'); });
       step = label + ': Models subviews and typography';
-      check(await page.locator('#modelCatalogTab').getAttribute('aria-selected') === 'true', 'Models initially opens the catalog');
+      check(await page.locator('#modelOfferingsTab').getAttribute('aria-selected') === 'true', 'Models initially opens logical models');
+      check(await page.locator('#modelOfferingsView').isVisible() && !await page.locator('#modelCatalogView').isVisible(), 'Models logical model view is the default subview');
+      check(await page.locator('#modelOfferingsTab').getAttribute('aria-selected') === 'true', 'logical model tab selected accessibly');
+      await interTypography(page, '#tab-models .large-title, #modelsList');
+      await page.locator('#modelCatalogTab').click();
       check(await page.locator('#modelCatalogView').isVisible() && !await page.locator('#modelOfferingsView').isVisible(), 'Models catalog has its own visible subview');
       check(await page.locator('#modelCatalogTab').getAttribute('aria-selected') === 'true', 'catalog tab selected accessibly');
-      await interTypography(page, '#tab-models .large-title, #modelsList');
-      await page.locator('#modelOfferingsTab').click();
-      check(await page.locator('#modelOfferingsView').isVisible() && !await page.locator('#modelCatalogView').isVisible(), 'Models offerings has its own visible subview');
-      check(await page.locator('#modelOfferingsTab').getAttribute('aria-selected') === 'true', 'offerings tab selected accessibly');
-      await interTypography(page, '#modelOfferingsView');
+      await interTypography(page, '#modelCatalogView');
       await page.evaluate(() => { applyTab('providers'); applyTab('models'); });
-      check(await page.locator('#modelCatalogView').isVisible() && !await page.locator('#modelOfferingsView').isVisible(), 'returning to Models opens the catalog after an availability visit');
+      check(await page.locator('#modelOfferingsView').isVisible() && !await page.locator('#modelCatalogView').isVisible(), 'returning to Models opens logical models after a catalog visit');
       await duplicateIDs(page);
       check(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth) <= innerWidth + 1), 'new workflows have no page overflow');
       if (theme === 'light' && width === 1440) {

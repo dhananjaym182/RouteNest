@@ -133,7 +133,7 @@ function autoClientSetupFormHTML() {
     ? '<div class="auto-client-note warn">' + esc(clientSetupErrorMessage(state.keysError)) + '</div>'
     : keys.length
       ? '<div class="auto-client-note">' + esc(t('新密钥只显示一次；这里只显示已保存密钥的名称与掩码。')) + '</div>'
-      : '<div class="auto-client-note warn">' + esc(t('暂无客户端 API 密钥。请先在「账号与凭据 → 客户端 API 密钥」中创建，或继续使用下方手动示例。')) +
+      : '<div class="auto-client-note warn">' + esc(t('暂无客户端 API 密钥。请先在「客户端 API 密钥」中创建，或继续使用下方手动示例。')) +
         ' <button type="button" class="btn btn-sm" id="autoClientSetupOpenKeys">' + esc(t('管理客户端 API 密钥')) + '</button></div>';
 
   return '<div class="auto-client-form" aria-labelledby="autoClientSetupFormTitle">' +
@@ -344,7 +344,7 @@ function bindAutoClientSetup() {
     state.confirmed = false;
     renderAutoClientSetup();
   });
-  bind('autoClientSetupOpenKeys', 'click', () => showPageSubTab('credentials', 'client-keys'));
+  bind('autoClientSetupOpenKeys', 'click', () => showPageSubTab('client-keys'));
   bind('autoClientSetupPreview', 'click', previewAutoClientSetup);
   bind('autoClientSetupApply', 'click', applyAutoClientSetup);
   ['autoClientSetupModel', 'autoClientSetupKey'].forEach(id => {

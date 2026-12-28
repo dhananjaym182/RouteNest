@@ -167,7 +167,7 @@ function buildNavigation({ savedSubtabs = {} } = {}) {
   };
   addNav('providers', { 'data-tab': 'providers' }, 'Providers');
   addNav('credentials', { 'data-tab': 'credentials' }, 'Accounts & Credentials');
-  addNav('client-keys', { 'data-subtab': 'client-keys', class: 'nav-item nav-sub-item' }, 'API Keys');
+  addNav('client-keys', { 'data-tab': 'client-keys' }, 'API Keys');
   addNav('settings', { 'data-tab': 'settings' }, 'System Settings');
   addNav('updates', { 'data-tab': 'updates' }, 'Updates');
   addNav('about', { 'data-tab': 'about' }, 'About RouteNest');
@@ -175,7 +175,7 @@ function buildNavigation({ savedSubtabs = {} } = {}) {
   body.appendChild(navRoot);
 
   const panels = {};
-  for (const tab of ['dashboard', 'providers', 'credentials', 'settings', 'updates', 'about']) {
+  for (const tab of ['dashboard', 'providers', 'credentials', 'client-keys', 'settings', 'updates', 'about']) {
     const panel = new Element('div', { class: 'tab-panel', id: 'tab-' + tab });
     panel.style.display = 'none';
     panels[tab] = panel;
@@ -183,16 +183,8 @@ function buildNavigation({ savedSubtabs = {} } = {}) {
   }
   const credentialsPanel = panels.credentials;
   const subtabNav = new Element('div', { class: 'subtabs page-subtabs', 'data-page': 'credentials' });
-  const connsTab = new Element('button', { class: 'subtab active', 'data-sub': 'conns' });
-  const keysTab = new Element('button', { class: 'subtab', 'data-sub': 'client-keys' });
-  subtabNav.appendChild(connsTab);
-  subtabNav.appendChild(keysTab);
-  credentialsPanel.appendChild(subtabNav);
   const connsPage = new Element('div', { class: 'page-subpage', 'data-subpage': 'conns' });
-  const keysPage = new Element('div', { class: 'page-subpage', 'data-subpage': 'client-keys' });
-  keysPage.style.display = 'none';
   credentialsPanel.appendChild(connsPage);
-  credentialsPanel.appendChild(keysPage);
   const settingsPanel = panels.settings;
   const otherSubtabNav = new Element('div', { class: 'subtabs page-subtabs', 'data-page': 'other' });
   const otherTab = new Element('button', { class: 'subtab active', 'data-sub': 'one' });
@@ -209,7 +201,7 @@ function buildNavigation({ savedSubtabs = {} } = {}) {
     documentElement: new Element('html'),
     querySelectorAll(selector) {
       if (selector === '.nav-item') return Object.values(navItems);
-      if (selector === '.page-subtabs') return [subtabNav, otherSubtabNav];
+      if (selector === '.page-subtabs') return [otherSubtabNav];
       if (selector === '#importTabs .tab') return [];
       if (selector === '.nav-section .nav-item[data-tab]') return Object.values(navItems).filter(el => 'tab' in el.dataset);
       if (selector === '.nav-section .nav-item') return Object.values(navItems);
@@ -275,68 +267,65 @@ function buildNavigation({ savedSubtabs = {} } = {}) {
     applyLang() {},
   });
   vm.runInContext(ui('js/02_nav.js'), context, { filename: '02_nav.js' });
-  return { context, calls, historyWrites, location, documentElement, ids, panels, subtabNav, connsTab, keysTab, connsPage, keysPage, navItems, storage, session, run: source => vm.runInContext(source, context) };
+  return { context, calls, historyWrites, location, documentElement, ids, panels, subtabNav, connsPage, navItems, storage, session, run: source => vm.runInContext(source, context) };
 }
 
-test('credentials routes are deterministic and independent of saved subtabs', () => {
+test('credentials and client keys are separate deterministic routes', () => {
   const uiState = buildNavigation({ savedSubtabs: { cline_admin_subtab_credentials: 'client-keys' } });
-  assert.deepEqual(JSON.parse(uiState.run("JSON.stringify(parseAdminRoute('#credentials'))")), { tab: 'credentials', sub: 'conns', hash: 'credentials', raw: 'credentials' });
-  assert.deepEqual(JSON.parse(uiState.run("JSON.stringify(parseAdminRoute('#client-keys'))")), { tab: 'credentials', sub: 'client-keys', hash: 'client-keys', raw: 'client-keys' });
-  assert.deepEqual(JSON.parse(uiState.run("JSON.stringify(parseAdminRoute('#accounts'))")), { tab: 'credentials', sub: 'conns', hash: 'credentials', raw: 'accounts' });
+  assert.deepEqual(JSON.parse(uiState.run("JSON.stringify(parseAdminRoute('#credentials'))")), { tab: 'credentials', sub: '', hash: 'credentials', raw: 'credentials' });
+  assert.deepEqual(JSON.parse(uiState.run("JSON.stringify(parseAdminRoute('#client-keys'))")), { tab: 'client-keys', sub: '', hash: 'client-keys', raw: 'client-keys' });
+  assert.deepEqual(JSON.parse(uiState.run("JSON.stringify(parseAdminRoute('#credentials/client-keys'))")), { tab: 'client-keys', sub: '', hash: 'client-keys', raw: 'credentials/client-keys' });
+  assert.deepEqual(JSON.parse(uiState.run("JSON.stringify(parseAdminRoute('#accounts'))")), { tab: 'credentials', sub: '', hash: 'credentials', raw: 'accounts' });
   assert.equal(uiState.run("parseAdminRoute('#import').openClineImport"), true);
   assert.equal(uiState.run("parseAdminRoute('#updates').tab"), 'updates');
-
-  // The saved client-keys preference did not hijack the initial page.
-  assert.equal(uiState.keysPage.style.display, 'none');
-  assert.equal(uiState.connsTab.classList.contains('active'), true);
-  assert.equal(uiState.keysTab.classList.contains('active'), false);
 
   uiState.run("applyTab('credentials')");
   assert.equal(uiState.location.hash, '#credentials');
   assert.equal(uiState.panels.credentials.style.display, 'block');
-  assert.equal(uiState.connsPage.style.display, '');
-  assert.equal(uiState.keysPage.style.display, 'none');
-  assert.equal(uiState.connsTab.classList.contains('active'), true);
+  assert.equal(uiState.panels['client-keys'].style.display, 'none');
   assert.equal(uiState.navItems.credentials.classList.contains('active'), true);
   assert.equal(uiState.navItems['client-keys'].classList.contains('active'), false);
   assert.equal(uiState.ids.get('currentPageTitle').textContent, 'Accounts & Credentials');
 
   uiState.run("applyTab('client-keys')");
   assert.equal(uiState.location.hash, '#client-keys');
-  assert.equal(uiState.panels.credentials.style.display, 'block');
-  assert.equal(uiState.keysPage.style.display, '');
-  assert.equal(uiState.connsPage.style.display, 'none');
-  assert.equal(uiState.keysTab.classList.contains('active'), true);
+  assert.equal(uiState.panels['client-keys'].style.display, 'block');
+  assert.equal(uiState.panels.credentials.style.display, 'none');
   assert.equal(uiState.navItems['client-keys'].classList.contains('active'), true);
   assert.equal(uiState.navItems['client-keys'].getAttribute('aria-current'), 'page');
-  assert.equal(uiState.navItems.credentials.classList.contains('nav-parent-active'), true);
-  assert.equal(uiState.navItems.credentials.getAttribute('aria-current'), null);
+  assert.equal(uiState.navItems.credentials.classList.contains('active'), false);
+  assert.equal(uiState.ids.get('currentPageTitle').textContent, 'API Keys');
+  assert.ok(uiState.calls.includes('loadKeys'));
 
   // Returning through the sidebar resets the section to Provider Credentials.
   uiState.run("applyTab('credentials')");
   assert.equal(uiState.location.hash, '#credentials');
-  assert.equal(uiState.connsPage.style.display, '');
-  assert.equal(uiState.keysPage.style.display, 'none');
+  assert.equal(uiState.panels.credentials.style.display, 'block');
+  assert.equal(uiState.panels['client-keys'].style.display, 'none');
   assert.equal(uiState.navItems.credentials.classList.contains('active'), true);
   assert.equal(uiState.navItems['client-keys'].classList.contains('active'), false);
 });
 
-test('credentials subtab clicks update the route and sidebar destination together', () => {
+test('client key links open the standalone page and credentials keep their own view', () => {
   const uiState = buildNavigation();
   uiState.run("applyTab('credentials')");
-  uiState.run("switchPageSubTab('credentials', 'client-keys')");
+  uiState.run("showPageSubTab('client-keys')");
   assert.equal(uiState.location.hash, '#client-keys');
-  assert.equal(uiState.keysPage.style.display, '');
-  assert.equal(uiState.connsPage.style.display, 'none');
-  assert.equal(uiState.keysTab.getAttribute('aria-selected'), 'true');
+  assert.equal(uiState.panels['client-keys'].style.display, 'block');
+  assert.equal(uiState.panels.credentials.style.display, 'none');
   assert.equal(uiState.navItems['client-keys'].classList.contains('active'), true);
   assert.ok(uiState.calls.includes('loadKeys'));
 
-  uiState.run("switchPageSubTab('credentials', 'conns')");
+  uiState.run("showPageSubTab('credentials', 'client-keys')");
+  assert.equal(uiState.location.hash, '#client-keys');
+  assert.equal(uiState.navItems['client-keys'].classList.contains('active'), true);
+
+  uiState.run("applyTab('credentials')");
   assert.equal(uiState.location.hash, '#credentials');
-  assert.equal(uiState.connsPage.style.display, '');
+  assert.equal(uiState.panels.credentials.style.display, 'block');
+  assert.equal(uiState.panels['client-keys'].style.display, 'none');
   assert.equal(uiState.navItems.credentials.classList.contains('active'), true);
-  assert.ok(uiState.calls.includes('renderConfigurationCredentials'));
+  assert.ok(uiState.calls.includes('loadAccounts'));
 });
 
 test('settings, updates, and about each own a distinct route', () => {

@@ -3,47 +3,46 @@
     <div>
       <div class="page-kicker">模型管理</div>
       <h1 class="large-title">模型与授权</h1>
-      <div class="large-subtitle">发现各 Provider 的独立模型 offering，查看可服务账号，并在不改变路由默认值的情况下测试连通性。</div>
+      <div class="large-subtitle">查看各 Provider 的独立模型和可服务账号，并在不改变路由默认值的情况下测试连通性。</div>
     </div>
     <div class="action-row">
-      <button type="button" class="btn btn-sm" onclick="refreshModelsPage()">Refresh</button>
+      <button type="button" class="btn btn-sm" onclick="refreshModelsPage()">刷新</button>
       <button type="button" class="btn btn-sm" onclick="switchTab('routing')">路由策略</button>
-      <button type="button" class="btn btn-primary" onclick="openProviderSetup()">Connect provider</button>
+      <button type="button" class="btn btn-primary" onclick="openProviderSetup()">连接 Provider</button>
     </div>
   </div>
   <div class="subtabs page-subtabs model-view-tabs" data-page="modelviews">
-    <button type="button" class="subtab active" data-sub="catalog" id="modelCatalogTab" aria-controls="modelCatalogView">模型目录</button>
-    <button type="button" class="subtab" data-sub="offerings" id="modelOfferingsTab" aria-controls="modelOfferingsView">逻辑模型授权</button>
+    <button type="button" class="subtab active" data-sub="offerings" id="modelOfferingsTab" aria-controls="modelOfferingsView">逻辑模型</button>
+    <button type="button" class="subtab" data-sub="catalog" id="modelCatalogTab" aria-controls="modelCatalogView">模型目录</button>
   </div>
-  <div class="page-subpage" data-subpage="catalog" id="modelCatalogView" role="tabpanel" aria-labelledby="modelCatalogTab" aria-hidden="false">
+  <div class="page-subpage" data-subpage="catalog" id="modelCatalogView" role="tabpanel" aria-labelledby="modelCatalogTab" style="display:none" aria-hidden="true">
     <div class="section system-section">
-      <h2 class="section-title"><span>Provider model offerings</span><span class="title-tools"><span class="hint-sm" id="configurationOfferingSummary" role="status" aria-live="polite"></span><button type="button" class="btn btn-sm btn-primary" id="configurationSyncBtn" onclick="syncAllModels()">同步全部模型</button></span></h2>
-      <div class="section-desc">Each provider instance and raw model ID is an independent offering. A shared raw ID is never merged across providers: each row keeps its provider identity, qualified client name, access evidence, limits and available accounts.</div>
+      <h2 class="section-title"><span>Provider 模型列表</span><span class="title-tools"><span class="hint-sm" id="configurationOfferingSummary" role="status" aria-live="polite"></span><button type="button" class="btn btn-sm btn-primary" id="configurationSyncBtn" onclick="syncAllModels()">同步全部模型</button></span></h2>
+      <div class="section-desc">每个 Provider 实例和原始模型 ID 都是独立条目。相同原始 ID 不会跨 Provider 合并：每行保留 Provider 身份、限定客户端名称、访问证据、限制和可用账号。</div>
       <div class="system-toolbar">
         <div class="system-toolbar-grid">
-          <div class="field system-filter-field system-search-field"><label for="configurationOfferingSearch">搜索模型 offering</label><input type="search" id="configurationOfferingSearch" placeholder="模型、原始 ID、限定名、Provider…" oninput="onConfigurationOfferingSearch()"></div>
+          <div class="field system-filter-field system-search-field"><label for="configurationOfferingSearch">搜索 Provider 模型</label><input type="search" id="configurationOfferingSearch" placeholder="模型、原始 ID、限定名、Provider…" oninput="onConfigurationOfferingSearch()"></div>
           <div class="field system-filter-field"><label for="configurationOfferingProvider">Provider</label><select id="configurationOfferingProvider" onchange="setConfigurationProviderFilter(this.value)"></select></div>
-          <div class="field system-filter-field"><label for="configurationOfferingAccess">Access class</label><select id="configurationOfferingAccess" onchange="setConfigurationModelAccess(this.value)"><option value="">All access classes</option><option value="free">Free</option><option value="free_tier">Free allowance</option><option value="subscription">Subscription</option><option value="paid_api">Paid API</option><option value="trial">Trial</option><option value="unknown">Unknown</option></select></div>
+          <div class="field system-filter-field"><label for="configurationOfferingAccess">访问类型</label><select id="configurationOfferingAccess" onchange="setConfigurationModelAccess(this.value)"><option value="">全部访问类型</option><option value="free">免费</option><option value="free_tier">免费额度</option><option value="subscription">订阅</option><option value="paid_api">付费 API</option><option value="trial">试用</option><option value="unknown">未知</option></select></div>
         </div>
       </div>
       <div id="configurationOfferingList" class="section-body system-inventory" aria-live="polite"><div class="sk-stack"><span class="skeleton"></span><span class="skeleton w70"></span><span class="skeleton w45"></span></div></div>
     </div>
-    <details id="modelFamilySection" class="section system-section" hidden><summary class="section-title">Provider-family routing &amp; bare-model defaults</summary><div class="section-desc">Families describe client routing identity. Choose an explicit default for an unqualified model name here. A connectivity test does not require this default.</div><div class="section-body"><select id="modelFilterFamily" aria-label="Filter provider families" onchange="onModelFamilyFilterChange(this.value)"><option value="">All provider families</option></select><div id="modelFamilySectionBody"></div></div></details>
   </div>
-  <div class="page-subpage" data-subpage="offerings" id="modelOfferingsView" role="tabpanel" aria-labelledby="modelOfferingsTab" style="display:none" aria-hidden="true">
+  <div class="page-subpage" data-subpage="offerings" id="modelOfferingsView" role="tabpanel" aria-labelledby="modelOfferingsTab" aria-hidden="false">
     <div class="section system-section">
-      <h2 class="section-title"><span>逻辑模型授权</span><span class="title-tools"><button type="button" class="btn btn-sm" id="syncAllModelsBtn" onclick="syncAllModels()" title="同步 Cline、OpenCode 与全部已连接的 Provider">同步全部模型</button></span></h2>
-      <div class="section-desc">These switches and metadata edits apply to the raw model ID across compatible sources. Use Provider offerings for independent provider testing and review. Last synchronized: <span id="modelSyncTime">—</span>.</div>
+      <h2 class="section-title"><span>模型开关与授权</span><span class="title-tools"><button type="button" class="btn btn-sm" id="syncAllModelsBtn" onclick="syncAllModels()" title="同步 Cline、OpenCode 与全部已连接的 Provider">同步全部模型</button></span></h2>
+      <div class="section-desc">这些开关和元数据修改作用于跨兼容来源的原始模型 ID。使用「模型目录」查看各 Provider 的独立模型和测试。上次同步：<span id="modelSyncTime">—</span>。</div>
       <div class="section-body">
         <div id="modelSyncSummary" class="model-sync-summary" role="status" aria-live="polite" hidden></div>
         <div id="modelStatsBar" class="model-stats-bar"></div>
         <div class="model-toolbar">
-          <input type="text" id="modelSearch" placeholder="搜索模型…" title="搜索模型 ID 或 Provider 模型名…" aria-label="Search model ID or provider model name" oninput="onModelFilterChange('search', this.value)">
-          <select id="modelFilterProvider" aria-label="Source" onchange="onModelFilterChange('provider', this.value)"><option value="">All sources</option></select>
-          <select id="modelFilterCost" aria-label="Billing" onchange="onModelFilterChange('cost', this.value)"><option value="">All billing</option><option value="free">Free</option><option value="pass">Paid</option></select>
-          <select id="modelFilterStatus" aria-label="Status" onchange="onModelFilterChange('status', this.value)"><option value="">All statuses</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option><option value="failed">Test failed</option><option value="delisted">Delisted</option></select>
-          <button type="button" class="btn btn-sm" id="modelClearFilters" onclick="clearModelFilters()" hidden>Clear filters</button>
-          <div class="toolbar-more" id="modelBulkMore"><button class="btn btn-sm" onclick="toggleToolbarMore(event)" aria-haspopup="true" aria-expanded="false" id="toolbarMoreBtn">更多操作</button><div class="toolbar-more-menu"><button class="btn btn-sm" onclick="setAllModelGroups(true)">Expand all</button><button class="btn btn-sm" onclick="setAllModelGroups(false)">Collapse all</button><button class="btn btn-sm" id="bulkEnableFreeBtn" onclick="bulkModelToggle('free')">Enable all free</button><button class="btn btn-sm" id="bulkDisablePaidBtn" onclick="bulkModelToggle('paid')">Disable all paid</button><button class="btn btn-sm" id="bulkEnableFilteredBtn" onclick="bulkToggleFiltered(false)">Enable filtered</button><button class="btn btn-sm" id="bulkDisableFilteredBtn" onclick="bulkToggleFiltered(true)">Disable filtered</button></div></div>
+          <input type="text" id="modelSearch" placeholder="搜索模型…" title="搜索模型 ID 或 Provider 模型名…" aria-label="搜索模型 ID 或 Provider 模型名" oninput="onModelFilterChange('search', this.value)">
+          <select id="modelFilterProvider" aria-label="来源" onchange="onModelFilterChange('provider', this.value)"><option value="">全部来源</option></select>
+          <select id="modelFilterCost" aria-label="计费" onchange="onModelFilterChange('cost', this.value)"><option value="">全部计费</option><option value="free">免费</option><option value="pass">付费</option></select>
+          <select id="modelFilterStatus" aria-label="状态" onchange="onModelFilterChange('status', this.value)"><option value="">全部状态</option><option value="enabled">已启用</option><option value="disabled">已停用</option><option value="failed">测试失败</option><option value="delisted">已下架</option></select>
+          <button type="button" class="btn btn-sm" id="modelClearFilters" onclick="clearModelFilters()" hidden>清除筛选</button>
+          <div class="toolbar-more" id="modelBulkMore"><button class="btn btn-sm" onclick="toggleToolbarMore(event)" aria-haspopup="true" aria-expanded="false" id="toolbarMoreBtn">更多操作</button><div class="toolbar-more-menu"><button class="btn btn-sm" onclick="setAllModelGroups(true)">展开全部</button><button class="btn btn-sm" onclick="setAllModelGroups(false)">折叠全部</button><button class="btn btn-sm" id="bulkEnableFreeBtn" onclick="bulkModelToggle('free')">启用全部免费</button><button class="btn btn-sm" id="bulkDisablePaidBtn" onclick="bulkModelToggle('paid')">停用全部付费</button><button class="btn btn-sm" id="bulkEnableFilteredBtn" onclick="bulkToggleFiltered(false)">启用当前筛选</button><button class="btn btn-sm" id="bulkDisableFilteredBtn" onclick="bulkToggleFiltered(true)">停用当前筛选</button></div></div>
         </div>
         <div id="modelsList" class="model-list"><div class="sk-stack"><span class="skeleton"></span><span class="skeleton w70"></span><span class="skeleton w45"></span><span class="skeleton w70"></span></div></div>
       </div>

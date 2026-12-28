@@ -27,12 +27,12 @@ function applyCredentialAccess() {
   panel.querySelectorAll(':scope > .page-subpage').forEach(page => { page.hidden = !allowed; });
 }
 
-// Header refresh: everything on the page, including the client-key list.
+// Header refresh: reload the provider credentials on this page.
+// Client API keys live on their own page and refresh there.
 function refreshCredentials() {
   loadGlobal(true);
   loadAccounts();
   loadConnections(true);
-  loadKeys();
 }
 let _accSearch = ''; // 邮箱搜索词（不区分大小写）
 let _accSort = { key: null, dir: 1 }; // 列排序：key 见 _accSortValue，dir 1/-1

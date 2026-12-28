@@ -237,12 +237,12 @@ test('a failed save puts the dropdowns back to the server values and keeps the t
 test('the page has the inspector as its own tab, no link-tab, and distinct titles', () => {
   const html = asset('html/pages/routing.html');
   assert.deepEqual([...html.matchAll(/<button type="button" class="subtab[^"]*" data-sub="(\w+)">([^<]+)</g)].map(m => m[1] + ':' + m[2]),
-    ['config:路由策略', 'inspect:路由检查', 'tuning:运行调优']);
+    ['config:策略设置', 'inspect:路由检查', 'tuning:运行调优']);
   assert.doesNotMatch(html, /模型目录 ↗|data-sub="models"/);
   assert.match(html, /<div class="page-subpage" data-subpage="inspect" style="display:none">[\s\S]*id="routeInspectorSection"/);
   assert.ok(html.indexOf('data-subpage="config"') < html.indexOf('data-subpage="inspect"') && html.indexOf('page-subtabs') < html.indexOf('routeInspectorSection'),
     'the inspector no longer sits above the tabs');
-  assert.equal([...html.matchAll(/>路由策略</g)].length, 2, 'page title and tab only; the section is titled differently');
+  assert.equal([...html.matchAll(/>路由策略</g)].length, 1, 'page title only; the tab is titled differently');
   assert.match(html, /默认模型与回退/);
   assert.match(html, /<button type="button" class="btn btn-sm" onclick="switchTab\('models'\)">查看模型<\/button>/, 'the header button still opens the Models page');
 });

@@ -304,8 +304,6 @@ html[data-nav="collapsed"] .nav-edge-toggle{left:calc(var(--nav-w,64px) - 10px)}
   background:var(--surface);
 }
 #tab-credentials .credential-summary .system-stat strong{font-size:22px;line-height:1.2}
-#tab-credentials .credential-boundary{gap:10px;margin-bottom:14px}
-#tab-credentials .credential-boundary>div{padding:10px 13px;border-radius:8px}
 
 #configurationCredentials{container-name:credential-inventory;container-type:inline-size}
 #configurationCredentials .credential-table td small.mgmt-id{white-space:normal}
@@ -552,8 +550,8 @@ html[data-nav="collapsed"] .nav-edge-toggle{left:calc(var(--nav-w,64px) - 10px)}
   .section-title>.title-tools{margin-left:0}
   #tab-models #modelCatalogView .section-title>.title-tools{width:100%;justify-content:space-between;align-items:center}
   #tab-models #modelCatalogView .section-title>.title-tools .btn{min-height:38px}
-  #tab-credentials #credentialUnifiedView .section-title>.title-tools{width:100%;gap:6px}
-  #tab-credentials #credentialUnifiedView .section-title>.title-tools .btn{flex:1 1 auto;justify-content:center;min-height:38px;font-size:12.5px;padding:5px 9px}
+  #tab-credentials .credential-diagnostics-body .section-title>.title-tools{width:100%;gap:6px}
+  #tab-credentials .credential-diagnostics-body .section-title>.title-tools .btn{flex:1 1 auto;justify-content:center;min-height:38px;font-size:12.5px;padding:5px 9px}
   #tab-providers [data-subpage="oauth"] .section-title>.title-tools{width:100%}
   .system-toolbar{padding:12px}
   .system-toolbar-grid{gap:10px}
