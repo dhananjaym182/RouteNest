@@ -117,3 +117,6 @@ routenest.log
 
 # local tool state
 .freepi/
+
+# oh-my-codex local runtime state
+.omx/
