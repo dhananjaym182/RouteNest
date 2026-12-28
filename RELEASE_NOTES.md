@@ -1,13 +1,12 @@
-# RouteNest — console readability, combo safety and catalog freshness
+# RouteNest — admin console cleanup and clearer credentials
 
-**Stable release.** The admin console has clearer typography, compact mobile
-model cards, full-size touch targets, visible security tabs on phones and
-semantic page headings, with translation leaks fixed across login, providers,
-combos and About. Combo saves now reject stale edits with a revision check,
-provider and provider-family deletions clean up defaults and pinned combo
-entries, stale defaults repair themselves, and routing catalog caches expire
-whenever configuration changes. Back up your data before upgrading. Desktop
-builds remain unsigned.
+**Stable release.** The admin console now gives Client API Keys its own page,
+splits Accounts & Credentials into tabs for other providers and for Cline
+diagnostics and the account pool, opens Logical Model by default on Models &
+Access, and removes the legacy provider-family migration review from Providers.
+Client key creation is the main body panel, key names are required, and the page
+shows the OpenAI and Anthropic API addresses. Back up your data before upgrading.
+Desktop builds remain unsigned.
 
 ## Documentation
 
@@ -21,36 +20,27 @@ builds remain unsigned.
 
 ## Highlights
 
-- **Readable, touch-friendly admin console.** Models & Offerings metadata is at
-  least 12px on desktop tables and mobile cards. Mobile cards show compact
-  inline metadata, load 10 offerings initially and keep buttons, links and
-  disclosure summaries at a 40px touch target. Security subtabs wrap instead
-  of clipping on phones, the request-detail header no longer splits its title,
-  sortable provider headers meet the desktop target size, and Provider Health
-  opens on needs-attention items when there are any.
-- **Semantic headings and consistent page titles.** Every page now uses an
-  `<h1>` for its title and `<h2>` for section headings. The Accounts & Credentials
-  title changes to Client API Keys on the client-keys subtab, matching the
-  topbar, and the quota empty state offers a Connect provider action.
-- **Language switching without leaks.** The login password placeholder and
-  Forgot password link translate, provider auth and summary labels translate in
-  both directions, managed combo names and provider tabs localize, and About
-  privacy bullets with inline code switch back to Chinese correctly.
-- **Optimistic combo revisions.** Saving a combo with an outdated revision now
-  returns HTTP 409 and prompts the console to reload instead of overwriting a
-  newer edit. Revision 0 remains accepted for older clients, and toggles and
-  prunes advance the revision.
-- **Provider and family cleanup.** Deleting a provider or tombstoning a family
-  now clears stale family defaults and prunes pinned combo entries. Lingering
-  managed free-route entries are pruned too, joining a different family cleans
-  up the old family and reseeds defaults, and stale defaults redirect and
-  persist to the unique remaining family offering.
-- **Catalog cache invalidation.** Routing model-offering projections are cached
-  per catalog generation and cloned on return; config, provider, family, model
-  and removal changes bump the generation so cached offerings never go stale.
-- **Rate-limit evidence refinements.** `resource exhausted` variants are treated
-  as quota signals, `limit exceeded` remains a transient rate limit, and Cline
-  reset windows are capped consistently.
+- **Standalone Client API Keys page.** A dedicated Connections page owns inbound
+  keys. The create form lives in the page body, the key name is required, and
+  the page shows copyable OpenAI (`/v1`) and Anthropic base URLs for the current
+  gateway address.
+- **Clearer Accounts & Credentials.** Two tabs separate other providers from
+  Cline diagnostics and the account pool. The collapsed Cline diagnostics block
+  is gone, so the account table, pool status, token totals and model usage are
+  fully readable.
+- **Logical Model first on Models & Access.** The Logical Model tab is listed
+  first and opens by default when Models & Access is selected from the sidebar.
+- **Providers cleanup.** The legacy provider-family migration review UI is
+  removed from Providers; migration stays available through the admin migration
+  API documented in the API configuration guide. Provider labels and links to
+  Client API Keys are corrected.
+- **Simpler Settings and Health headings.** The duplicate advanced-settings
+  shortcut hub is removed from System Settings, and Provider Health section
+  headings now state their scope.
+- **Consistent labels and translation gates.** Dashboard, onboarding and Quick
+  Start links open the standalone Client API Keys page. Provider labels are
+  consistent in Chinese and English, and the admin i18n gates read both legacy
+  double-quoted and new single-quoted dictionary entries.
 
 ## Downloads
 

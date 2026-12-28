@@ -2,6 +2,21 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.21] - 2026-12-28
+
+### Changed
+
+- Client API Keys is a standalone Connections page. Its create form now lives in the page body, the key name is required, and the page shows copyable OpenAI (`/v1`) and Anthropic base URLs for the current gateway address.
+- Accounts & Credentials has two tabs: one for other providers and one for Cline diagnostics and the account pool. The collapsed Cline diagnostics block is gone, and the Cline account table, pool status, token totals and model usage are fully readable.
+- Models & Access lists Logical Model first and opens Logical Model by default when selected from the sidebar.
+- The Providers page removes the legacy provider-family migration review UI; migration remains available through the admin migration API documented in `docs/api-configuration.md`. Provider page labels and links to Client API Keys are corrected.
+- The duplicate advanced-settings shortcut hub is removed from System Settings, and Provider Health section headings now describe their scope.
+
+### Fixed
+
+- Dashboard, onboarding and Quick Start links open the standalone Client API Keys page.
+- Provider labels and translations are consistent between Chinese and English, and the admin i18n gates parse legacy double-quoted dictionary entries as well as single-quoted entries.
+
 ## [0.5.20] - 2026-12-28
 
 ### Fixed
