@@ -4,7 +4,10 @@
 let _configurationCredentialFilter = '';
 let _configurationProviderFilter = '';
 let _configurationAccess = '';
-let _configurationOfferingLimit = 20;
+function configurationOfferingPageSize() {
+  return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width:760px)').matches ? 10 : 20;
+}
+let _configurationOfferingLimit = configurationOfferingPageSize();
 const _configurationModelTests = {};
 let _configuredCredentialStatus = 'idle';
 
@@ -133,7 +136,7 @@ function renderConfigurationCredentials() {
     summary.innerHTML = [[all.length, '凭据总数'], [healthy, '活跃'], [attention, '需关注'], [kinds, '连接类型数']]
       .map(([value, label]) => '<div class="system-stat"><strong>' + formatNumber(value) + '</strong><span>' + esc(t(label)) + '</span></div>').join('');
   }
-  if (!all.length) { box.innerHTML = '<div class="system-empty"><span>' + esc(t('No provider credentials yet')) + '</span><button type="button" class="btn btn-sm btn-primary" onclick="openProviderSetup()">' + esc(t('Connect provider')) + '</button></div>'; return; }
+  if (!all.length) { box.innerHTML = '<div class="system-empty"><span>' + esc(t('尚无 Provider 凭据')) + '</span><button type="button" class="btn btn-sm btn-primary" onclick="openProviderSetup()">' + esc(t('连接 Provider')) + '</button></div>'; return; }
   if (!rows.length) { box.innerHTML = '<div class="system-empty"><span>' + esc(t('No credentials match these filters')) + '</span><button type="button" class="btn btn-sm" onclick="clearConfigurationCredentialFilters()">' + esc(t('Clear filters')) + '</button></div>'; return; }
   const table = rows.map(c => {
     const status = configurationCredentialStatus(c); const type = c.native ? ['Native Cline OAuth', 'accent'] : c.ownerKind === 'api' ? ['API provider', 'neutral'] : ['OAuth connection', 'neutral'];
@@ -242,7 +245,7 @@ function setConfigurationProviderFilter(value) {
   _configurationProviderFilter = String(value || '');
   if (_globalData) { renderConfigurationCredentials(); if (typeof renderGlobal === 'function') renderGlobal(); if (typeof renderModelList === 'function') renderModelList(); }
 }
-function setConfigurationModelAccess(value) { _configurationAccess = String(value || ''); _configurationOfferingLimit = 20; if (typeof renderModelList === 'function') renderModelList(); }
+function setConfigurationModelAccess(value) { _configurationAccess = String(value || ''); _configurationOfferingLimit = configurationOfferingPageSize(); if (typeof renderModelList === 'function') renderModelList(); }
 function configurationOfferingModel(modelId) {
   return ((_globalData && _globalData.offerings) || []).find(o => o.modelId === modelId) || {};
 }
@@ -318,8 +321,8 @@ function refreshModelsPage() {
   loadModels();
   if (typeof loadProviderFamilies === 'function') loadProviderFamilies(true).catch(() => {});
 }
-function onConfigurationOfferingSearch() { _configurationOfferingLimit = 20; renderConfigurationModels(); }
-function showMoreConfigurationOfferings() { _configurationOfferingLimit += 20; renderConfigurationModels(); }
+function onConfigurationOfferingSearch() { _configurationOfferingLimit = configurationOfferingPageSize(); renderConfigurationModels(); }
+function showMoreConfigurationOfferings() { _configurationOfferingLimit += configurationOfferingPageSize(); renderConfigurationModels(); }
 function renderConfigurationModels() {
   const box = _('configurationOfferingList'); if (!box) return;
   if (!_globalData) { box.innerHTML = globalSkeleton(); return; }
@@ -361,6 +364,6 @@ function toggleConfigurationOffering(btn) {
   const open = detail.hidden; detail.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.classList.toggle('open', open);
   btn.title = open ? t('收起模型详情') : t('展开模型详情');
 }
-function clearConfigurationOfferingFilters() { _configurationProviderFilter = ''; _configurationAccess = ''; _configurationOfferingLimit = 20; const input = _('configurationOfferingSearch'); if (input) input.value = ''; const access = _('configurationOfferingAccess'); if (access) access.value = ''; renderConfigurationModels(); renderConfigurationCredentials(); }
+function clearConfigurationOfferingFilters() { _configurationProviderFilter = ''; _configurationAccess = ''; _configurationOfferingLimit = configurationOfferingPageSize(); const input = _('configurationOfferingSearch'); if (input) input.value = ''; const access = _('configurationOfferingAccess'); if (access) access.value = ''; renderConfigurationModels(); renderConfigurationCredentials(); }
 // Credentials subtab transitions are owned by switchPageSubTab so the active
 // tab, subpage, URL hash and sidebar highlight cannot diverge.

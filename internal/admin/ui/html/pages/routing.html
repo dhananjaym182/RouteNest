@@ -2,7 +2,7 @@
   <div class="page-header">
     <div>
       <div class="page-kicker">模型管理</div>
-      <div class="large-title">路由策略</div>
+      <h1 class="large-title">路由策略</h1>
       <div class="large-subtitle">配置逻辑模型解析、Provider 候选、账号选择和全局回退。</div>
     </div>
     <div class="action-row">
@@ -33,7 +33,7 @@
 
   <div class="page-subpage" data-subpage="config" data-route-write>
   <div class="section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>默认模型与回退</div>
+    <h2 class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>默认模型与回退</h2>
     <div class="section-desc">设置默认模型、Cline 账号选择、全局回退链与客户端模型列表策略。</div>
     <div class="section-body">
       <div class="form-row">
@@ -86,7 +86,7 @@
 
   <div class="page-subpage" data-subpage="tuning" style="display:none" data-route-write>
   <div class="section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>回退与冷却</span></div>
+    <h2 class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>回退与冷却</span></h2>
     <div class="section-desc">上游失败后的重试预算、账号轮换上限与冷却窗口。留空或 0 使用内置默认。</div>
     <div class="section-body">
       <div class="form-row">
@@ -102,7 +102,7 @@
   </div>
 
   <div class="section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg><span>流式与会话</span></div>
+    <h2 class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg><span>流式与会话</span></h2>
     <div class="section-desc">首包前重试、SSE 心跳、静默期占位与账号亲和。修改后对新请求生效。</div>
     <div class="section-body">
       <div class="form-row">
@@ -124,7 +124,7 @@
   </div>
 
   <div class="section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg><span>请求体与响应头</span></div>
+    <h2 class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg><span>请求体与响应头</span></h2>
     <div class="section-desc">入站请求大小上限与安全响应头透传。</div>
     <div class="section-body">
       <div class="form-row">
@@ -137,7 +137,7 @@
   </div>
 
   <div class="section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6H4zM14 4h6v6h-6z"/><path d="M14 10l6 6M10 14L4 4"/></svg><span>上下文节省</span></div>
+    <h2 class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6H4zM14 4h6v6h-6z"/><path d="M14 10l6 6M10 14L4 4"/></svg><span>上下文节省</span></h2>
     <div class="section-desc">在请求发出前压缩工具输出，并在请求日志记录节省。内置引擎无需额外进程。</div>
     <div class="field-hint">这里只压缩工具输出，不等同于 Providers 页的「自动上下文压缩」（摘要）；两个开关相互独立。</div>
     <div class="section-body">
@@ -175,7 +175,7 @@
   </div>
 
   <div class="section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg><span>模型策略</span></div>
+    <h2 class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg><span>模型策略</span></h2>
     <div class="section-desc">别名重写、错误规则与全局排除。非法规则会整次拒绝保存，不会部分生效。</div>
     <div class="section-body">
       <div class="field">
@@ -217,7 +217,7 @@
 
   <div class="page-subpage" data-subpage="inspect" style="display:none">
   <div class="section route-inspector route-preview" id="routePreviewSection">
-    <div class="section-title">实时路由预览</div>
+    <h2 class="section-title">实时路由预览</h2>
     <div class="section-desc">由服务端使用当前快照与统一候选规划器生成。只读：不调用上游、不消耗配额、不改变冷却、预算、账号选择或下一次路由。</div>
     <div class="section-body">
       <div class="ri-controls rp-controls">
@@ -248,7 +248,7 @@
   </div>
 
   <div class="section route-inspector" id="routeInspectorSection">
-    <div class="section-title">模型路由检查</div>
+    <h2 class="section-title">模型路由检查</h2>
     <div class="section-desc">仅展示当前配置投影与已存储请求记录，不代表实时路由决策。选择模型后查看候选与回退配置，再对照最近一次已存储请求。</div>
     <div class="section-body">
       <div class="ri-controls">

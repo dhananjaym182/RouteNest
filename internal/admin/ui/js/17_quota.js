@@ -105,9 +105,9 @@ function renderQuotaCard(p, health) {
   const tokLim = Number(lim.tokens) || 0;
   const resetNote = tokLim > 0 ? '<div class="quota-reset-note">' + esc(t(tokWin === 'daily' ? '每天 0 点（UTC）重置' : '每月 1 日（UTC）重置')) + '</div>' : '';
   return '<div class="section quota-card">' +
-    '<div class="section-title"><span>' + esc(p.name || p.id) + '</span>' +
+    '<h3 class="section-title"><span>' + esc(p.name || p.id) + '</span>' +
       (p.enabled ? '' : ' <span class="model-tag">' + esc(t('已停用')) + '</span>') +
-    '</div>' +
+    '</h3>' +
     '<div class="section-body">' +
       '<div class="quota-meters">' +
         quotaMeter('每分钟请求', h.rpm, lim.rpm) +
@@ -143,7 +143,7 @@ function renderQuota() {
   }
   const provs = d.providers || [];
   if (!provs.length) {
-    listEl.innerHTML = listEmptyState(ICON_MODELS, t('暂无 Provider 用量，连接账号并发起请求后显示'));
+    listEl.innerHTML = listEmptyState(ICON_MODELS, t('暂无 Provider 用量，连接账号并发起请求后显示'), '<button type="button" class="btn btn-sm btn-primary" onclick="openProviderSetup()">' + esc(t('连接 Provider')) + '</button>');
     return;
   }
   const health = d.health || {};

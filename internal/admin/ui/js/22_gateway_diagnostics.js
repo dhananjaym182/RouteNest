@@ -429,6 +429,10 @@ function gatewayDiagnosticsDestinationLabel(destination) {
   return t(labels[destination] || '打开相关页面');
 }
 
+function gatewayDiagnosticsAttentionCount(counts) {
+  return (counts.critical || 0) + (counts.warning || 0) + (counts.unknown || 0);
+}
+
 function openDiagnosticsDestination(destination, subpage) {
   const page = String(destination || '');
   if (page === 'credentials') {
@@ -481,7 +485,7 @@ function renderGatewayDiagnostics() {
   if (!data) return;
   if (!_gatewayDiagnosticsMobileFilterApplied) {
     _gatewayDiagnosticsMobileFilterApplied = true;
-    if (!_gatewayDiagnosticsSeverity && window.matchMedia && window.matchMedia('(max-width:760px)').matches) {
+    if (!_gatewayDiagnosticsSeverity && gatewayDiagnosticsAttentionCount(data.counts || {}) > 0) {
       _gatewayDiagnosticsSeverity = '__attention';
     }
   }

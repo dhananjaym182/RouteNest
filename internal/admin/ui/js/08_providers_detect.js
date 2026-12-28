@@ -718,6 +718,8 @@ async function saveProvider(btn, previewId) {
     if (typeof refreshCredentials === 'function') await refreshCredentials(); else if (typeof loadGlobal === 'function') await loadGlobal(false);
     void refreshProviderModels();
     invalidateImportPreviewCache();
+    if (typeof loadProviderFamilies === 'function') loadProviderFamilies(true).catch(() => {});
+    if (typeof loadCombos === 'function') loadCombos().catch(() => {});
     // 从免费/免密钥预设新建后，自动跑一次分级预览，弹出勾选导入（仍受控，不静默写入）
     if (isNew && _previewAfterSave) {
       const newId = d && d.data && d.data.provider && d.data.provider.id;
@@ -762,6 +764,8 @@ async function deleteProvider(id) {
     delete _provRowResults['recheck:' + id];
     invalidateImportPreviewCache('id:' + id);
     toast(t('Provider 已删除'), 'success');
+    if (typeof loadProviderFamilies === 'function') loadProviderFamilies(true).catch(() => {});
+    if (typeof loadCombos === 'function') loadCombos().catch(() => {});
     if (typeof refreshCredentials === 'function') await refreshCredentials();
     void refreshProviderModels();
   } catch (e) { toast(t('删除失败: ') + e.message, 'error'); }

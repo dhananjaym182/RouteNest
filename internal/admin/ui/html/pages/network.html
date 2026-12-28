@@ -3,20 +3,20 @@
   <div class="page-header">
     <div>
       <div class="page-kicker">连接管理</div>
-      <div class="large-title">全局出口代理</div>
+      <h1 class="large-title">全局出口代理</h1>
       <div class="large-subtitle">为所有 Provider 设置统一的出口代理。单个 Provider 可在 Providers 中单独覆盖。</div>
     </div>
     <div class="action-row"><button type="button" class="btn btn-sm" onclick="loadGlobal(true);loadClineProxyConfig()">刷新</button></div>
   </div>
 
   <div class="section system-section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>出口配置清单</span></div>
+    <h2 class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>出口配置清单</span></h2>
     <div class="section-desc">查看默认出口与服务专属出口；代理地址中的凭据已隐藏。</div>
     <div id="globalNetworkContext" class="network-context" aria-live="polite"></div>
     <div id="globalEgress" class="section-body system-inventory" aria-live="polite"></div>
   </div>
   <div class="section">
-    <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>默认出口代理</div>
+    <h2 class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>默认出口代理</h2>
     <div class="section-desc">所有 Provider 的请求默认使用此代理池，Cline 与 OAuth 的登录、刷新和模型同步也一样。Provider 设置了专属代理（或填「-」直连）时不使用它；OpenCode Zen 使用自己的代理池；localhost 和内网 IP 地址保持直连。未配置时使用环境代理或直连。</div>
     <div class="section-body">
       <div class="form-row">
@@ -43,5 +43,5 @@
     </div>
   </div>
 
-  <div class="section network-provider-settings-link"><div class="section-title"><span>服务专属网络设置</span></div><div class="section-body"><p class="section-desc">在对应 Provider 的设置中管理专属代理、请求头与认证。</p><button type="button" class="btn" onclick="applyTab('providers')">查看 Providers</button></div></div>
+  <div class="section network-provider-settings-link"><h2 class="section-title"><span>服务专属网络设置</span></h2><div class="section-body"><p class="section-desc">在对应 Provider 的设置中管理专属代理、请求头与认证。</p><button type="button" class="btn" onclick="applyTab('providers')">查看 Providers</button></div></div>
 </div>

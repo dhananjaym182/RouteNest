@@ -2,7 +2,7 @@
   <div class="page-header">
     <div>
       <div class="page-kicker">模型管理</div>
-      <div class="large-title">模型与授权</div>
+      <h1 class="large-title">模型与授权</h1>
       <div class="large-subtitle">发现各 Provider 的独立模型 offering，查看可服务账号，并在不改变路由默认值的情况下测试连通性。</div>
     </div>
     <div class="action-row">
@@ -17,7 +17,7 @@
   </div>
   <div class="page-subpage" data-subpage="catalog" id="modelCatalogView" role="tabpanel" aria-labelledby="modelCatalogTab" aria-hidden="false">
     <div class="section system-section">
-      <div class="section-title"><span>Provider model offerings</span><span class="title-tools"><span class="hint-sm" id="configurationOfferingSummary" role="status" aria-live="polite"></span><button type="button" class="btn btn-sm btn-primary" id="configurationSyncBtn" onclick="syncAllModels()">同步全部模型</button></span></div>
+      <h2 class="section-title"><span>Provider model offerings</span><span class="title-tools"><span class="hint-sm" id="configurationOfferingSummary" role="status" aria-live="polite"></span><button type="button" class="btn btn-sm btn-primary" id="configurationSyncBtn" onclick="syncAllModels()">同步全部模型</button></span></h2>
       <div class="section-desc">Each provider instance and raw model ID is an independent offering. A shared raw ID is never merged across providers: each row keeps its provider identity, qualified client name, access evidence, limits and available accounts.</div>
       <div class="system-toolbar">
         <div class="system-toolbar-grid">
@@ -32,7 +32,7 @@
   </div>
   <div class="page-subpage" data-subpage="offerings" id="modelOfferingsView" role="tabpanel" aria-labelledby="modelOfferingsTab" style="display:none" aria-hidden="true">
     <div class="section system-section">
-      <div class="section-title"><span>逻辑模型授权</span><span class="title-tools"><button type="button" class="btn btn-sm" id="syncAllModelsBtn" onclick="syncAllModels()" title="同步 Cline、OpenCode 与全部已连接的 Provider">同步全部模型</button></span></div>
+      <h2 class="section-title"><span>逻辑模型授权</span><span class="title-tools"><button type="button" class="btn btn-sm" id="syncAllModelsBtn" onclick="syncAllModels()" title="同步 Cline、OpenCode 与全部已连接的 Provider">同步全部模型</button></span></h2>
       <div class="section-desc">These switches and metadata edits apply to the raw model ID across compatible sources. Use Provider offerings for independent provider testing and review. Last synchronized: <span id="modelSyncTime">—</span>.</div>
       <div class="section-body">
         <div id="modelSyncSummary" class="model-sync-summary" role="status" aria-live="polite" hidden></div>

@@ -17,7 +17,7 @@ function globalProviderRow(instance, data) {
   const owners = credentials.filter(c => (c.providerIds || []).some(pid => String(pid) === id));
   const directAuth = { api_key: 'API key', oauth: 'OAuth connection', public: 'Public endpoint' };
   const authMethods = [...new Set(owners.map(c => {
-    const kind = _globalCredentialKinds[c.kind] || c.kind;
+    const kind = t(_globalCredentialKinds[c.kind] || c.kind);
     const flow = c.authFlow ? (typeof flowLabel === 'function' ? flowLabel(c.authFlow) : c.authFlow) : '';
     return flow ? flow + ' · ' + (kind || '') : String(kind || '').trim();
   }).filter(Boolean).concat(owners.length ? [] : (instance.authType ? [t(directAuth[instance.authType] || instance.authType)] : [])))];

@@ -138,6 +138,10 @@
   .log-fullscreen{padding:14px}
   /* 移动端详情：全屏抽屉（更高特异性以覆盖 95 的桌面右侧抽屉尺寸） */
   #logDetailModal .modal-card.modal-card-col{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;padding:14px 16px;border:0;border-radius:0;margin:0}
+  #logDetailModal .modal-title{flex-wrap:wrap;row-gap:4px}
+  #logDetailModal .modal-title-label{order:1;flex:0 0 auto;white-space:nowrap}
+  #logDetailModal .modal-x{order:2;margin-left:auto}
+  #logDetailModal #logDetailId{order:3;flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
   #logDetailModal .modal-sub{margin-bottom:8px}
   .log-detail-body{margin-top:6px}
 }

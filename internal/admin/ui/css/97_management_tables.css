@@ -17,7 +17,7 @@
 .mgmt-table tbody tr:hover{background:var(--surface2)}
 .mgmt-table .mgmt-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mgmt-table th.mgmt-num{text-align:right}
-.mgmt-sort{display:inline-flex;align-items:center;gap:2px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.mgmt-sort{display:inline-flex;align-items:center;gap:2px;min-height:30px;padding:4px 0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
 .mgmt-sort:hover{color:var(--text)}
 .mgmt-sort:focus-visible{outline:none;box-shadow:var(--ring);border-radius:4px}
 .mgmt-sort-cue{color:var(--accent);font-size:10px}

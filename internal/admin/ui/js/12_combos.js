@@ -4,6 +4,7 @@ var _comboCatalog = [];
 var _comboReserved = [];
 var _comboEntries = [];
 var _editingComboId = '';
+var _editingComboRevision = 0;
 var _comboOrigin = null;      // 打开编辑器时的组合（新建为 null），「放弃更改」据此还原
 var _comboBaseJson = '';      // 打开时的表单基线；与当前表单比较得到「未保存」
 var _comboSaving = false;
@@ -11,7 +12,7 @@ var _comboShowErrors = false; // 保存失败过一次后，校验提示随输�
 const COMBO_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/; // 与服务端 combos_validation.go 一致
 const COMBO_ID_MAX = 64;
 const COMBO_MAX_ENTRIES = 64;
-
+function comboDisplayName(c) { const name = c ? (c.name || '') : ''; return c && c.managed ? t(name) : name; }
 // loadCombos 拉取组合列表 + 模型目录 + 保留别名；可安全地重复调用
 async function loadCombos() {
   try {
@@ -76,7 +77,7 @@ function renderCombosList() {
         (managed ? '' : '<button class="btn btn-sm btn-danger" onclick="deleteCombo(' + q(c.id) + ', this)" title="' + t('删除') + '" aria-label="' + t('删除') + '">' + uiIcon('close') + '</button>');
       return '<tr>' +
         '<td class="combo-col-id"><button type="button" class="combo-id-copy" onclick="copyComboId(' + q(c.id) + ', this)" title="' + escAttr(c.id + ' · ' + t('点击复制组合 ID')) + '" aria-label="' + escAttr(t('复制组合 ID') + ': ' + c.id) + '"><span class="combo-id-text">' + esc(c.id) + '</span>' + uiIcon('copy', 'ic-copy') + uiIcon('check', 'ic-done') + '</button></td>' +
-        '<td class="combo-col-name"><span class="combo-name-text" title="' + escAttr(c.name || '') + '">' + esc(c.name || '') + '</span>' + managedBadge + fb + '</td>' +
+        '<td class="combo-col-name"><span class="combo-name-text" title="' + escAttr(comboDisplayName(c)) + '">' + esc(comboDisplayName(c)) + '</span>' + managedBadge + fb + '</td>' +
         '<td class="combo-col-fit">' + (c.category ? '<span class="combo-category" title="' + escAttr(c.category) + '">' + esc(c.category) + '</span>' : '<span class="mgmt-muted">-</span>') + '</td>' +
         '<td class="mgmt-num combo-col-fit">' + enabledEntries + ' / ' + entries.length + '</td>' +
         '<td class="combo-col-fit">' + badge + '</td>' +
@@ -115,6 +116,7 @@ function copyComboIdFromEditor(btn) {
 
 function showComboEditor(c) {
   _editingComboId = c ? c.id : '';
+  _editingComboRevision = c ? Number(c.revision) || 0 : 0;
   _comboOrigin = c || null;
   _comboShowErrors = false;
   _comboSaving = false;
@@ -122,7 +124,7 @@ function showComboEditor(c) {
   if (title) title.textContent = c ? t('编辑组合') : t('新建组合');
   _('comboId').value = c ? c.id : '';
   _('comboId').disabled = !!c; // 编辑既有组合时 id 不可改（主键）
-  _('comboName').value = c ? (c.name || '') : '';
+  _('comboName').value = c ? comboDisplayName(c) : '';
   _('comboDesc').value = c ? (c.description || '') : '';
   _('comboCategory').value = c ? (c.category || '') : '';
   _('comboEnabled').value = c ? String(c.enabled !== false) : 'true';
@@ -159,6 +161,7 @@ async function hideComboEditor(force) {
   const drawer = _('comboEditor');
   if (drawer && drawer.classList && drawer.classList.contains('open')) return false;
   _editingComboId = '';
+  _editingComboRevision = 0;
   _comboEntries = [];
   _comboOrigin = null;
   _comboBaseJson = '';
@@ -169,9 +172,10 @@ async function hideComboEditor(force) {
 
 // 与保存请求体同形：脏检查、差异预览、保存共用同一份数据
 function comboPayload() {
-  return {
+  let name = _('comboName').value.trim(); if (_comboOrigin && _comboOrigin.managed && name === comboDisplayName(_comboOrigin)) name = _comboOrigin.name || name;
+  const payload = {
     id: _('comboId').value.trim(),
-    name: _('comboName').value.trim(),
+    name,
     description: _('comboDesc').value.trim(),
     category: _('comboCategory').value.trim(),
     enabled: _('comboEnabled').value === 'true',
@@ -188,6 +192,8 @@ function comboPayload() {
       return out;
     }),
   };
+  if (_editingComboRevision > 0) payload.revision = _editingComboRevision;
+  return payload;
 }
 
 function renderComboEmergencyTarget(selected) {
@@ -197,7 +203,7 @@ function renderComboEmergencyTarget(selected) {
   const current = selected || '';
   const targets = (_comboList || []).filter(combo => combo.id !== _editingComboId && combo.enabled !== false);
   select.innerHTML = '<option value="">' + esc(t('Choose an enabled combo')) + '</option>' + targets.map(combo =>
-    '<option value="' + escAttr(combo.id) + '">' + esc((combo.name || combo.id) + ' · ' + combo.id) + '</option>').join('');
+    '<option value="' + escAttr(combo.id) + '">' + esc((comboDisplayName(combo) || combo.id) + ' · ' + combo.id) + '</option>').join('');
   select.value = targets.some(combo => combo.id === current) ? current : '';
   select.disabled = !_('comboEmergency').checked;
   if (wrap) wrap.hidden = !_('comboEmergency').checked;
@@ -750,8 +756,8 @@ async function saveCombo() {
     await hideComboEditor(true);
     await loadCombos();
   } catch (e) {
-    if (res) res.innerHTML = '<span class="save-result err">' + esc(e.message) + '</span>';
-    toast(t('保存失败: ') + e.message, 'error');
+    if (e && e.status === 409) { if (res) res.innerHTML = '<span class="save-result err">' + esc(t('组合已被其他会话修改，请重新打开后再保存')) + '</span>'; toast(t('组合已被其他会话修改，请重新打开后再保存'), 'error'); await loadCombos(); }
+    else { if (res) res.innerHTML = '<span class="save-result err">' + esc(e.message) + '</span>'; toast(t('保存失败: ') + e.message, 'error'); }
   } finally {
     _comboSaving = false;
     comboEditorSync();
@@ -800,8 +806,7 @@ async function cloneCombo(id, btn) {
 
 // ========== 组合连通性测试（/combos/test 纯只读探测 + 结果内启停/移除工作副本） ==========
 let _comboTestCopy = null;    // 正在测试的组合的工作副本（结构同 _comboList 条目，保存前不落盘）
-let _comboTestChanged = false;
-let _comboTestResults = [];   // 服务端返回的逐条目结果（仅含启用条目，顺序与条目一致）
+let _comboTestChanged = false, _comboTestResults = [];   // 服务端返回的逐条目结果（仅含启用条目，顺序与条目一致）
 
 async function testCombo(id, btn) {
   const orig = btn ? btn.innerHTML : '';
@@ -812,12 +817,8 @@ async function testCombo(id, btn) {
     const d = await api('POST', '/combos/test', { id: id });
     const r = d.data || {};
     // 工作副本：所有行内启停/移除只改这里，保存更改后才经既存 /combos/save 流落盘
-    _comboTestCopy = {
-      id: c.id, name: c.name || '', description: c.description || '', category: c.category || '',
-      enabled: c.enabled !== false, emergencyFallback: !!c.emergencyFallback,
-      emergencyFallbackComboId: c.emergencyFallbackComboId || '',
-      entries: (c.entries || []).map(e => ({ model: e.model || '', disabled: !!e.disabled, source: e.source || '', provider: e.provider || '', providerFamilyId: e.providerFamilyId || '' })),
-    };
+    _comboTestCopy = { id: c.id, revision: Number(c.revision) || 0, name: comboDisplayName(c), description: c.description || '', category: c.category || '', enabled: c.enabled !== false, emergencyFallback: !!c.emergencyFallback, emergencyFallbackComboId: c.emergencyFallbackComboId || '',
+      entries: (c.entries || []).map(e => ({ model: e.model || '', disabled: !!e.disabled, source: e.source || '', provider: e.provider || '', providerFamilyId: e.providerFamilyId || '' })) };
     _comboTestChanged = false;
     _comboTestResults = r.results || [];
     renderComboTestModal();
@@ -979,6 +980,7 @@ async function comboTestSave(btn) {
     emergencyFallbackComboId: _comboTestCopy.emergencyFallback ? _comboTestCopy.emergencyFallbackComboId : '',
     entries: entries,
   };
+  if (Number(_comboTestCopy.revision) > 0) payload.revision = Number(_comboTestCopy.revision);
   const orig = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loading"></span> ' + t('保存中...'); }
   try {
@@ -988,8 +990,10 @@ async function comboTestSave(btn) {
     await loadCombos();
   } catch (e) {
     const resLbl = _('comboTestResult');
-    if (resLbl) resLbl.innerHTML = '<span class="save-result err">' + esc(e.message) + '</span>';
-    toast(t('保存失败: ') + e.message, 'error');
+    const msg = e && e.status === 409 ? t('组合已被其他会话修改，请重新打开后再保存') : e.message;
+    if (resLbl) resLbl.innerHTML = '<span class="save-result err">' + esc(msg) + '</span>';
+    toast(msg, 'error');
+    if (e && e.status === 409) await loadCombos();
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = orig; }
   }

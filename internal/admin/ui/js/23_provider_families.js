@@ -312,7 +312,7 @@ function renderProviderFamilyMigration() {
     return '<label class="provider-family-migration-choice"><span>' + order + '<input type="checkbox"' + checked + ' onchange="toggleProviderFamilyFreeRouteEntry(' + index + ', this.checked)"> ' + esc(migrationChoiceLabel(candidate)) + '</span><span>' + controls + '</span></label>';
   }).join('');
   const freeSection = preview.freeRouteNeedsReview || preview.preservedFreeRoute
-    ? '<section class="provider-family-migration-group"><h3>' + esc(pfT('Managed free route')) + '</h3>' +
+    ? '<section class="provider-family-migration-group"><h3>' + esc(pfT('托管免费路由')) + '</h3>' +
       '<p>' + esc(pfT('Choose free-route models, then use the up/down controls to set their order; or explicitly disable the alias.')) + '</p>' + freeRows +
       '<label class="provider-family-migration-choice"><span><input type="checkbox" id="providerFamilyDisableFreeRoute"' + (_providerFamilyMigrationChoices.disableFreeRoute ? ' checked' : '') + ' onchange="toggleProviderFamilyFreeRouteDisabled(this.checked)"> ' + esc(pfT('Explicitly disable the free compatibility route')) + '</span></label>' +
       '</section>' : '';

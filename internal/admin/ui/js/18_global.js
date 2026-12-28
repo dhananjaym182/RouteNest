@@ -140,7 +140,7 @@ function renderGlobalSummary(data) {
     const active = (data.instances || []).filter(p => p.enabled).length;
     const attention = (data.state || []).filter(s => s.kind !== 'recovered' && s.kind !== 'quota_reset').length;
     const accounts = (data.credentials || []).filter(c => c.kind !== 'public' && c.kind !== 'session').length;
-    summary.innerHTML = [[(data.instances || []).length, 'Providers'], [active, 'Enabled'], [accounts, 'Credentials'], [(data.offerings || []).length, 'Model offerings'], [attention, 'Active observations']]
+    summary.innerHTML = [[(data.instances || []).length, 'Provider 管理'], [active, '已启用'], [accounts, '凭据'], [(data.offerings || []).length, '模型授权'], [attention, '活跃观察']]
       .map(([value, label]) => '<div class="system-stat"><strong>' + formatNumber(value) + '</strong><span>' + esc(t(label)) + '</span></div>').join('');
   }
   const view = filteredGlobalData(data);
@@ -864,7 +864,7 @@ function renderGlobal() {
     const active = (data.instances || []).filter(p => p.enabled).length;
     const attention = (data.state || []).filter(s => s.kind !== 'recovered' && s.kind !== 'quota_reset').length;
     const accounts = (data.credentials || []).filter(c => c.kind !== 'public' && c.kind !== 'session').length;
-    summary.innerHTML = [[(data.instances || []).length, 'Providers'], [active, 'Enabled'], [accounts, 'Credentials'], [(data.offerings || []).length, 'Model offerings'], [attention, 'Active observations']]
+    summary.innerHTML = [[(data.instances || []).length, 'Provider 管理'], [active, '已启用'], [accounts, '凭据'], [(data.offerings || []).length, '模型授权'], [attention, '活跃观察']]
       .map(([value, label]) => '<div class="system-stat"><strong>' + formatNumber(value) + '</strong><span>' + esc(t(label)) + '</span></div>').join('');
   }
   if (typeof renderConfigurationModels === 'function') renderConfigurationModels();

@@ -78,6 +78,11 @@ function applyNavHighlight(tab, sub) {
   }
 }
 
+function syncCredentialPageTitle(sub) {
+  const title = document.querySelector('#tab-credentials .large-title');
+  if (title) title.textContent = t(sub === 'client-keys' ? '客户端 API 密钥' : '账号与凭据');
+}
+
 function updateShellContext(name, sub) {
   name = normalizeTabName(name || 'dashboard');
   const explicitSub = sub !== undefined ? sub : _activeRouteSub;
@@ -348,6 +353,7 @@ function switchPageSubTab(page, sub, skipSave) {
   }
   const nav = document.querySelector('.page-subtabs[data-page="' + page + '"]');
   if (!nav) return;
+  if (page === 'credentials') syncCredentialPageTitle(sub);
   nav.querySelectorAll('.subtab').forEach(e => {
     const active = e.dataset.sub === sub;
     e.classList.toggle('active', active);

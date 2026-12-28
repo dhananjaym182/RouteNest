@@ -2,7 +2,7 @@
   <div class="page-header">
     <div>
       <div class="page-kicker">可观测性</div>
-      <div class="large-title">请求日志</div>
+      <h1 class="large-title">请求日志</h1>
       <div class="large-subtitle">追踪逻辑模型、实际上游、Token、延迟和回退尝试。</div>
     </div>
     <div class="action-row">
@@ -54,7 +54,7 @@
   </div>
   <div id="logDetailModal" class="overlay-modal" onclick="if(event.target===this)closeLogDetail()">
     <div class="modal-card modal-card-col w760" role="dialog" aria-modal="true" aria-label="请求详情">
-      <div class="modal-title">请求详情 <span class="mono" id="logDetailId"></span><button type="button" class="modal-x" onclick="closeLogDetail()" aria-label="关闭弹窗" title="关闭">&times;</button></div>
+      <div class="modal-title"><span class="modal-title-label">请求详情</span> <span class="mono" id="logDetailId"></span><button type="button" class="modal-x" onclick="closeLogDetail()" aria-label="关闭弹窗" title="关闭">&times;</button></div>
       <div class="modal-sub" id="logDetailSub"></div>
       <div class="log-detail-body" id="logDetailBody"></div>
       <div class="modal-actions">

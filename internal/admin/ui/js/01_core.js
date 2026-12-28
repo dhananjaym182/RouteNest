@@ -40,6 +40,17 @@ const I18N_REV = Object.keys(I18N).reduce((acc, k) => {
   else acc[value] = null;
   return acc;
 }, {});
+// Trimmed English values catch dictionary fragments with leading/trailing spaces
+// that exist so inline code tags read naturally in English. applyLang() trims
+// text nodes before lookup, so without this map those fragments stay English
+// after switching back to Chinese.
+const I18N_REV_TRIMMED = Object.keys(I18N).reduce((acc, k) => {
+  const value = String(I18N[k] == null ? '' : I18N[k]).trim();
+  if (!value) return acc;
+  if (!Object.prototype.hasOwnProperty.call(acc, value)) acc[value] = k;
+  else if (acc[value] !== k) acc[value] = null;
+  return acc;
+}, {});
 // Idempotent text lookup, used by applyLang() for text nodes, titles,
 // placeholders and aria-labels. A DOM string may already be a Chinese source
 // key, an unambiguous English value, or unrestricted rendered content (API
@@ -53,6 +64,7 @@ function i18nSourceKey(value) {
   if (!value) return value;
   if (Object.prototype.hasOwnProperty.call(I18N, value)) return value;
   if (Object.prototype.hasOwnProperty.call(I18N_REV, value) && I18N_REV[value]) return I18N_REV[value];
+  if (Object.prototype.hasOwnProperty.call(I18N_REV_TRIMMED, value) && I18N_REV_TRIMMED[value]) return I18N_REV_TRIMMED[value];
   return value;
 }
 // renderedText returns what `source` should read as in the current language.

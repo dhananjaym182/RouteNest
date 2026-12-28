@@ -16,7 +16,7 @@
 .configuration-page .mgmt-table td small{display:block;margin-top:3px}
 .configuration-page .mgmt-actions{align-items:center;gap:4px;flex-wrap:wrap}
 .configuration-page .mgmt-actions .btn{white-space:nowrap}
-.configuration-page .mgmt-id{font-size:11.5px;overflow-wrap:anywhere;display:block}
+.configuration-page .mgmt-id{font-size:12px;overflow-wrap:anywhere;display:block}
 .configuration-page .mgmt-name{font-weight:550;overflow-wrap:anywhere}
 .configuration-page .mgmt-provider-cell{gap:10px}
 .configuration-page .mgmt-link{border:0;background:none;color:var(--accent);cursor:pointer;padding:2px 0;text-decoration:underline;text-underline-offset:2px;font:inherit;text-align:left;max-width:100%;overflow-wrap:anywhere;white-space:nowrap}
@@ -24,8 +24,8 @@
 .configuration-page .mgmt-provider-name svg{width:16px;height:16px;transition:transform .15s ease}
 .configuration-page .mgmt-provider-name.open svg{transform:rotate(90deg)}
 .configuration-page .config-actions .btn{min-height:28px;padding:3px 9px;font-size:12px}
-.configuration-page .config-protected{font-size:11.5px;color:var(--text2);padding:3px 4px;white-space:nowrap}
-.configuration-page .config-action-result,.configuration-page .config-result{display:inline-flex;max-width:230px;font-size:11.5px;overflow-wrap:anywhere}
+.configuration-page .config-protected{font-size:12px;color:var(--text2);padding:3px 4px;white-space:nowrap}
+.configuration-page .config-action-result,.configuration-page .config-result{display:inline-flex;max-width:230px;font-size:12px;overflow-wrap:anywhere}
 .configuration-page .config-result:empty,.configuration-page .config-action-result:empty{display:none}
 .configuration-page .config-capabilities{font-size:12px;color:var(--text2);line-height:1.4}
 .configuration-page .config-account-count{font-variant-numeric:tabular-nums;font-weight:600}
@@ -65,7 +65,7 @@
 .configuration-page #configurationOfferingList .system-empty{display:grid;justify-items:start;gap:10px}
 .configuration-page #configurationOfferingList .config-offering-detail>td{background:var(--surface2);padding:10px 16px}
 .configuration-page .config-offering-detail dl.config-kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 20px;margin:10px 0}
-.configuration-page .config-kv dt{font-size:11px;color:var(--text2);margin-bottom:3px}
+.configuration-page .config-kv dt{font-size:12px;color:var(--text2);margin-bottom:3px}
 .configuration-page .config-kv dd{margin:0;font-size:12px;overflow-wrap:anywhere}
 .configuration-page .config-offering-more summary{cursor:pointer;color:var(--text2);font-size:12px}
 .configuration-page .config-offering-table caption{text-align:left}
@@ -88,7 +88,7 @@
 .configuration-page .config-offering-table td{min-width:0;overflow-wrap:anywhere}
 .configuration-page .config-offering-table td small.mgmt-id{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .configuration-page .config-offering-table td:nth-child(9) .mgmt-actions{gap:3px}
-.configuration-page .config-offering-table td:nth-child(9) .btn{font-size:11.5px;padding:3px 7px}
+.configuration-page .config-offering-table td:nth-child(9) .btn{font-size:12px;padding:3px 7px}
 .configuration-page .config-offering-table td:nth-child(9) .config-result{max-width:100%}
 .configuration-page .config-offering-cards{display:none;gap:8px}
 .configuration-page .config-offering-card{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);min-width:0}

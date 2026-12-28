@@ -28,7 +28,7 @@ test('the copy says the pool applies to all providers and names its exceptions',
   assert.match(subtitle, /所有 Provider/);
   assert.match(subtitle, /单独覆盖/);
 
-  const desc = text(between(html, '默认出口代理</div>', '<div class="section-body">'));
+  const desc = text(between(html, '默认出口代理</h2>', '<div class="section-body">'));
   assert.match(desc, /所有 Provider 的请求默认使用此代理池/);
   assert.match(desc, /专属代理（或填「-」直连）时不使用/, 'provider override and "-" direct');
   assert.match(desc, /OpenCode Zen 使用自己的代理池/);

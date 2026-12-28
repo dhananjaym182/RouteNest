@@ -34,7 +34,7 @@ const existing = () => [
   { id: 'other', name: 'Other Combo', enabled: false, entries: [{ model: 'alpha', disabled: true }] },
 ];
 
-function createUI({ saveError = '', saveDelay = false, reserved = ['free'] } = {}) {
+function createUI({ saveError = '', saveDelay = false, reserved = ['free'], combos = existing() } = {}) {
   const elements = new Map();
   const field = id => {
     const classes = new Set();
@@ -74,6 +74,7 @@ function createUI({ saveError = '', saveDelay = false, reserved = ['free'] } = {
       querySelectorAll: selector => (selector === '.combo-pick-tiers [data-tier]' ? chips : []),
     },
     api: async (method, path, body) => {
+      if (method === 'POST' && path === '/combos/test') return { data: { results: [] } };
       if (method === 'POST' && path === '/combos/save') {
         if (saveDelay) await new Promise(resolve => { savedRelease = resolve; });
         if (saveError) throw new Error(saveError);
@@ -81,13 +82,13 @@ function createUI({ saveError = '', saveDelay = false, reserved = ['free'] } = {
         return { data: { combo: body } };
       }
       if (method === 'POST' && path === '/combos/delete') return { data: {} };
-      if (method === 'GET' && path === '/combos') return { data: { combos: existing(), modelCatalog: catalog, reservedAliases: reserved } };
+      if (method === 'GET' && path === '/combos') return { data: { combos, modelCatalog: catalog, reservedAliases: reserved } };
       throw new Error('Unexpected API request: ' + method + ' ' + path);
     },
   });
   for (const file of ['12_combo_catalog.js', '12_combos.js']) vm.runInContext(asset('js/' + file), context, { filename: file });
   const run = source => vm.runInContext(source, context);
-  run('_comboList = ' + JSON.stringify(existing()) + '; _comboCatalog = ' + JSON.stringify(catalog) + '; _comboReserved = ' + JSON.stringify(reserved));
+  run('_comboList = ' + JSON.stringify(combos) + '; _comboCatalog = ' + JSON.stringify(catalog) + '; _comboReserved = ' + JSON.stringify(reserved));
   return {
     run, el, guards, bars, toasts, posts, copied, confirms, timers, keydown, state, chips, focused,
     release: () => savedRelease && savedRelease(),
@@ -743,4 +744,22 @@ test('the picker markup has price chips and a source filter', () => {
 test('the combo save bar takes part in the shared ordering and a copy icon exists', () => {
   assert.match(asset('js/03_shell.js'), /_SAVE_BAR_ORDER = \['provider', 'combo', 'tuning'\]/);
   assert.match(asset('js/01_core.js'), /^  copy: '/m);
+});
+
+// ---------- combo revision payload ----------
+test('editing an existing combo sends its revision', async () => {
+  const ui = createUI({ combos: [{ ...existing()[0], revision: 7 }, existing()[1]] });
+  ui.open({ ...existing()[0], revision: 7 });
+  ui.form({ comboName: 'Work v2' });
+  await ui.run('saveCombo()');
+  assert.equal(ui.posts[0].revision, 7);
+});
+
+test('saving from the combo test modal sends its revision', async () => {
+  const combo = { ...existing()[0], revision: 9 };
+  const ui = createUI({ combos: [combo] });
+  await ui.run("testCombo('work', null)");
+  ui.run('_comboTestChanged = true');
+  await ui.run('comboTestSave(null)');
+  assert.equal(ui.posts[0].revision, 9);
 });

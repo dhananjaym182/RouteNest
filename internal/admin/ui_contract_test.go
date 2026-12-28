@@ -286,7 +286,7 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			asset: "ui/html/pages/accounts.html",
 			want: []string{
 				`id="tab-credentials"`,
-				`class="large-title">账号与凭据</div>`,
+				`class="large-title">账号与凭据</h1>`,
 				`data-sub="conns">Provider 凭据</button>`,
 				`data-sub="client-keys">客户端 API 密钥</button>`,
 				`data-subpage="conns"`,
@@ -298,7 +298,7 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			name:  "routing",
 			asset: "ui/html/pages/routing.html",
 			want: []string{
-				`class="large-title">路由策略</div>`,
+				`class="large-title">路由策略</h1>`,
 				`data-sub="config">路由策略</button>`,
 				`data-sub="inspect">路由检查</button>`,
 				`data-sub="tuning">运行调优</button>`,
@@ -309,9 +309,9 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			asset: "ui/html/pages/network.html",
 			want: []string{
 				`id="tab-network"`,
-				`class="large-title">全局出口代理</div>`,
+				`class="large-title">全局出口代理</h1>`,
 				`id="clineProxies"`,
-				`默认出口代理</div>`,
+				`默认出口代理</h2>`,
 				`服务专属网络设置</span>`,
 			},
 		},
@@ -320,7 +320,7 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			asset: "ui/html/pages/settings.html",
 			want: []string{
 				`id="tab-settings"`,
-				`class="large-title">系统设置</div>`,
+				`class="large-title">系统设置</h1>`,
 				`data-theme-opt="light"`,
 				`data-theme-opt="dark"`,
 				`data-lang-opt="en"`,
@@ -337,7 +337,7 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			asset: "ui/html/pages/updates.html",
 			want: []string{
 				`id="tab-updates"`,
-				`class="large-title">应用更新</div>`,
+				`class="large-title">应用更新</h1>`,
 				`id="updatesCheckBtn"`,
 				`onclick="checkForUpdate(true,this)"`,
 				`id="updatesResult"`,
@@ -352,7 +352,7 @@ func TestAdminUICanonicalNavigationLabels(t *testing.T) {
 			asset: "ui/html/pages/about.html",
 			want: []string{
 				`id="tab-about"`,
-				`class="large-title">关于 RouteNest</div>`,
+				`class="large-title">关于 RouteNest</h1>`,
 				`id="aboutVersion"`,
 				`id="aboutGitInfo"`,
 				`id="aboutApiAddr"`,
@@ -519,7 +519,7 @@ func TestAdminUISeparatesAdministratorSecurityFromClientKeys(t *testing.T) {
 		}
 	}
 	for _, contract := range []string{
-		`class="large-title">管理员安全</div>`,
+		`class="large-title">管理员安全</h1>`,
 		`id="localAdminPasswordForm"`,
 		`id="recoveryCodeManagement"`,
 		`id="adminSessionsList"`,

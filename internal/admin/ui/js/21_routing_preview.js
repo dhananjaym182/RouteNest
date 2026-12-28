@@ -174,7 +174,8 @@ function routePreviewReasonLabel(reason) {
     auth_expired: '授权已过期',
     model_gone: '上游模型不可用',
     budget_exhausted: '预算已耗尽',
-    negative_weight: '负权重'
+    negative_weight: '负权重',
+    invalid_entry: '组合条目无效或无法解析'
   };
   return t(known[reason] || reason || '未知');
 }

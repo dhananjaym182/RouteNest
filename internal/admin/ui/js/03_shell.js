@@ -60,7 +60,7 @@ async function api(method, path, body) {
     showLogin();
     throw new Error(t('需要登录'));
   }
-  if (!data.success && data.error) throw new Error(data.error);
+  if (!data.success && data.error) { const error = new Error(data.error); error.status = res.status; throw error; }
   return data;
 }
 
