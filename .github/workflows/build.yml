@@ -107,14 +107,6 @@ jobs:
             platform_ldflags: ''
             arch: arm64
             optional: true
-          - runner: macos-14
-            target: darwin_x64
-            executable: routenest-desktop
-            archive_format: tar.gz
-            archive_suffix: tar.gz
-            platform_ldflags: ''
-            arch: amd64
-            optional: true
           - runner: ubuntu-22.04
             target: linux_amd64
             executable: routenest-desktop
@@ -458,7 +450,7 @@ jobs:
           )
           # macOS builds are optional: runners queue for long stretches and a
           # missing target must not block the release. Record what arrived.
-          optional_targets=(darwin_arm64 darwin_x64)
+          optional_targets=(darwin_arm64)
           optional=()
           for target in "${optional_targets[@]}"; do
             if compgen -G "release-assets/routenest_${PACKAGE_VERSION}_${target}.*" > /dev/null; then
@@ -537,13 +529,6 @@ jobs:
         with:
           subject-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_darwin_arm64.tar.gz
           sbom-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_darwin_arm64.spdx.json
-
-      - name: Attest macOS SBOM (x64)
-        if: hashFiles('release-assets/routenest_*_darwin_x64.tar.gz') != ''
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
-        with:
-          subject-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_darwin_x64.tar.gz
-          sbom-path: release-assets/routenest_${{ env.PACKAGE_VERSION }}_darwin_x64.spdx.json
 
       - name: Attest Linux SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
