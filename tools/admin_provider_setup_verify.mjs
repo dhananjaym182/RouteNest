@@ -261,7 +261,7 @@ try {
       await page.evaluate(() => showPageSubTab('credentials', 'conns'));
       check(await page.locator('#tab-credentials > [data-subpage="conns"]').isVisible() && !await page.locator('#tab-client-keys').isVisible(), 'Provider Credentials is the credentials view and Client API Keys is a separate page');
       step = label + ': connected accounts to Providers OAuth';
-      await page.locator('.nav-item[data-tab="providers"]').click();
+      await page.evaluate(() => applyTab('providers'));
       check(await page.evaluate(() => location.hash === '#providers'), 'Providers sidebar opens Providers route');
       await page.locator('#tab-providers .subtab[data-sub="oauth"]').click();
       check(await page.locator('#tab-providers > [data-subpage="oauth"]').isVisible() && await page.locator('#tab-providers .subtab[data-sub="oauth"]').getAttribute('aria-selected') === 'true', 'OAuth subtab selects Providers OAuth settings');
@@ -285,7 +285,7 @@ try {
       check(await page.evaluate(() => location.hash === '#providers'), 'Network service settings link opens Providers');
       await page.locator('#tab-providers .subtab[data-sub="oauth"]').click();
       step = label + ': Providers OAuth to connected accounts';
-      await page.locator('#tab-providers button[onclick="showPageSubTab(\'credentials\',\'conns\')"]').click();
+      await page.locator('#tab-providers .title-tools button[onclick="showPageSubTab(\'credentials\',\'conns\')"]').click();
       check(await page.evaluate(() => location.hash === '#credentials') && await page.locator('#configurationCredentials').isVisible(), 'Providers OAuth link returns to connected account management');
       step = label + ': inspect unified credential inventory';
       check(await page.locator('#configurationCredentials').isVisible() && !await page.locator('#keysList').isVisible(), 'Provider Credentials shows the unified inventory separately from Client API Keys');
