@@ -40,7 +40,7 @@ const I18N = {
   "已刷新": "Refreshed",
   "凭据暂不可用": "Credentials are unavailable",
   "请刷新重试；当前不会把加载失败显示为空。": "Refresh to retry. Nothing has been reported as empty.",
-  "尚无 Provider 凭据": "No provider credentials yet",
+  '尚无 Provider 凭据': 'No provider credentials yet',
   "没有符合筛选条件的凭据": "No credentials match these filters",
   "缺少密钥": "Missing secret",
   "检查": "Inspect",
