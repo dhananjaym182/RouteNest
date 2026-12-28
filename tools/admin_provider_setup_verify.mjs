@@ -261,9 +261,10 @@ try {
       await page.evaluate(() => showPageSubTab('credentials', 'conns'));
       check(await page.locator('#tab-credentials > [data-subpage="conns"]').isVisible() && !await page.locator('#tab-client-keys').isVisible(), 'Provider Credentials is the credentials view and Client API Keys is a separate page');
       step = label + ': connected accounts to Providers OAuth';
-      await page.locator('#tab-credentials button[onclick="showPageSubTab(\'providers\',\'oauth\')"]').click();
-      check(await page.evaluate(() => location.hash === '#providers'), 'account management link opens Providers route');
-      check(await page.locator('#tab-providers > [data-subpage="oauth"]').isVisible() && await page.locator('#tab-providers .subtab[data-sub="oauth"]').getAttribute('aria-selected') === 'true', 'account management link selects Providers OAuth settings');
+      await page.locator('.nav-item[data-tab="providers"]').click();
+      check(await page.evaluate(() => location.hash === '#providers'), 'Providers sidebar opens Providers route');
+      await page.locator('#tab-providers .subtab[data-sub="oauth"]').click();
+      check(await page.locator('#tab-providers > [data-subpage="oauth"]').isVisible() && await page.locator('#tab-providers .subtab[data-sub="oauth"]').getAttribute('aria-selected') === 'true', 'OAuth subtab selects Providers OAuth settings');
       check(await page.evaluate(() => document.getElementById('loginImportSection') === window.__verifyClineNode && window.__verifyClineNode.parentNode === window.__verifyClineParent), 'OAuth navigation preserves original Cline form identity');
       await screenshot(page, label + '-providers-oauth', width);
       step = label + ': open Cline connection settings';
@@ -289,9 +290,11 @@ try {
       step = label + ': inspect unified credential inventory';
       check(await page.locator('#configurationCredentials').isVisible() && !await page.locator('#keysList').isVisible(), 'Provider Credentials shows the unified inventory separately from Client API Keys');
       step = label + ': open API provider editor';
-      await page.locator('#tab-credentials button[onclick="openProviderSetup(\'api\')"]').click();
+      await page.locator('#tab-credentials button[onclick="openProviderSetup()"]').click();
+      await page.locator('#providerSetup.open').waitFor();
+      await page.locator('[data-setup-kind="api"]').click();
       await page.locator('#providerEditor.open').waitFor();
-      check(await page.evaluate(() => location.hash === '#providers') && await page.locator('#provKey').getAttribute('type') === 'password', 'API credential link opens the existing masked provider editor');
+      check(await page.evaluate(() => location.hash === '#providers') && await page.locator('#provKey').getAttribute('type') === 'password', 'Connect account opens the existing masked provider editor');
       await page.evaluate(() => { hideProviderEditor(); showPageSubTab('providers', 'inventory'); });
       check(captured.length === 0, 'settings and credential navigation do not write configuration');
       await interTypography(page, 'body');
