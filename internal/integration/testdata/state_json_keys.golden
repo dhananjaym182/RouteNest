@@ -72,6 +72,7 @@ combos[].entries[].source
 combos[].id
 combos[].managed
 combos[].name
+combos[].revision
 combos[].updatedAt
 contextSaver
 contextSaver.compressUserMessages
@@ -98,6 +99,7 @@ freeRouteCombo.entries[].source
 freeRouteCombo.id
 freeRouteCombo.managed
 freeRouteCombo.name
+freeRouteCombo.revision
 freeRouteCombo.updatedAt
 headers
 headers.HTTP-Referer

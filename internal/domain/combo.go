@@ -31,6 +31,11 @@ type ModelCombo struct {
 	// hidden global/free-model fallback path.
 	EmergencyFallbackComboID string       `json:"emergencyFallbackComboId,omitempty"`
 	Entries                  []ComboEntry `json:"entries"`
-	CreatedAt                time.Time    `json:"createdAt"`
-	UpdatedAt                time.Time    `json:"updatedAt"`
+	// Revision is an optimistic-concurrency token. UpsertCombo and combo toggle/
+	// prune operations increment it; clients may send the revision they loaded so
+	// a stale save is rejected instead of overwriting a newer edit. A zero
+	// revision is accepted as a legacy/no-check request for backward compatibility.
+	Revision  int       `json:"revision,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }

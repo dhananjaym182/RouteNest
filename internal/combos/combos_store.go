@@ -10,6 +10,9 @@ import (
 	"time"
 )
 
+// ErrComboRevisionConflict reports a save based on an outdated combo revision.
+var ErrComboRevisionConflict = errors.New("combo revision conflict")
+
 // ============================================================================
 // 持久化（复用 .routenest-config.json / proxyConfig / 原子写）
 // ============================================================================
@@ -152,9 +155,18 @@ func UpsertCombo(c domain.ModelCombo) (domain.ModelCombo, error) {
 	}
 	now := time.Now()
 	if idx >= 0 {
+		// Revision 0 is the legacy compatibility form: it intentionally skips the
+		// optimistic check so old clients can still update existing combos.
+		if c.Revision != 0 && c.Revision != Config().Combos[idx].Revision {
+			return domain.ModelCombo{}, fmt.Errorf("%w: combo %q is at revision %d", ErrComboRevisionConflict, c.ID, Config().Combos[idx].Revision)
+		}
 		c.CreatedAt = Config().Combos[idx].CreatedAt
-	} else if c.CreatedAt.IsZero() {
-		c.CreatedAt = now
+		c.Revision = Config().Combos[idx].Revision + 1
+	} else {
+		if c.CreatedAt.IsZero() {
+			c.CreatedAt = now
+		}
+		c.Revision = 1
 	}
 	c.UpdatedAt = now
 	if idx >= 0 {
@@ -252,11 +264,18 @@ func upsertManagedFreeRoute(c domain.ModelCombo) (domain.ModelCombo, error) {
 	}
 	now := time.Now()
 	if Config().FreeRouteCombo != nil {
+		if c.Revision != 0 && c.Revision != Config().FreeRouteCombo.Revision {
+			return domain.ModelCombo{}, fmt.Errorf("%w: combo %q is at revision %d", ErrComboRevisionConflict, c.ID, Config().FreeRouteCombo.Revision)
+		}
 		if c.CreatedAt.IsZero() {
 			c.CreatedAt = Config().FreeRouteCombo.CreatedAt
 		}
-	} else if c.CreatedAt.IsZero() {
-		c.CreatedAt = now
+		c.Revision = Config().FreeRouteCombo.Revision + 1
+	} else {
+		if c.CreatedAt.IsZero() {
+			c.CreatedAt = now
+		}
+		c.Revision = 1
 	}
 	c.UpdatedAt = now
 	Config().FreeRouteCombo = &c
@@ -294,6 +313,7 @@ func SetComboEnabled(id string, enabled bool) (domain.ModelCombo, error) {
 				}
 			}
 			Config().Combos[i].Enabled = enabled
+			Config().Combos[i].Revision++
 			Config().Combos[i].UpdatedAt = time.Now()
 			SaveConfig()
 			cp := Config().Combos[i]
@@ -342,5 +362,6 @@ func CloneCombo(id string) (domain.ModelCombo, error) {
 	cp.Name = newName
 	cp.CreatedAt = time.Time{}
 	cp.UpdatedAt = time.Time{}
+	cp.Revision = 0
 	return UpsertCombo(cp)
 }

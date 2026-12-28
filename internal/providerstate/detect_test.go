@@ -116,8 +116,8 @@ func TestDetectClineFailureAt(t *testing.T) {
 		wantReset  time.Time
 		confidence domain.EvidenceConfidence
 	}{
-		{name: "body reset", status: 429, body: `{"message":"Try again in 1h 1m"}`, wantUntil: now.Add(61 * time.Minute), wantReset: now.Add(61 * time.Minute), confidence: domain.ConfidenceExplicit},
-		{name: "unknown reset fallback", status: 429, body: `{"error":"quota"}`, wantUntil: now.Add(time.Hour), confidence: domain.ConfidenceFallback},
+		{name: "body reset", status: 429, body: `{"message":"Try again in 1h 1m"}`, wantUntil: now.Add(MaxQuotaCooldown), wantReset: now.Add(MaxQuotaCooldown), confidence: domain.ConfidenceExplicit},
+		{name: "unknown reset fallback", status: 429, body: `{"error":"quota"}`, wantUntil: now.Add(MaxQuotaCooldown), confidence: domain.ConfidenceFallback},
 		{name: "insufficient credits", status: 402, body: `insufficient credits`, wantUntil: now.Add(30 * time.Minute), confidence: domain.ConfidenceFallback},
 	}
 	for _, tt := range tests {
@@ -131,5 +131,57 @@ func TestDetectClineFailureAt(t *testing.T) {
 				t.Fatalf("observation = %+v", obs)
 			}
 		})
+	}
+}
+
+func TestQuotaClassificationDoesNotTreatRateLimitExceededAsQuota(t *testing.T) {
+	if QuotaBody(`{"error":"Rate limit exceeded"}`) {
+		t.Fatal("rate limit exceeded must be a transient throughput limit, not quota")
+	}
+	if !QuotaBody("free usage limit reached") {
+		t.Fatal("free usage limit must be quota")
+	}
+}
+
+func TestQuotaResetHeaderIsCapped(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	farReset := now.Add(24 * time.Hour).Unix()
+	got := DetectStandardFailureAt(HTTPFailure{
+		Scope: testScope(), StatusCode: http.StatusTooManyRequests,
+		Header: http.Header{"X-Ratelimit-Reset": []string{time.Unix(farReset, 0).UTC().Format(time.RFC3339)}},
+		Body:   "quota exceeded",
+	}, now)
+	if len(got) != 1 {
+		t.Fatalf("observations = %+v, want one", got)
+	}
+	max := now.Add(MaxQuotaCooldown)
+	if got[0].Until.After(max) {
+		t.Fatalf("quota reset until = %s, want <= %s", got[0].Until, max)
+	}
+	if got[0].ResetAt.After(max) {
+		t.Fatalf("quota reset ResetAt = %s, want <= %s", got[0].ResetAt, max)
+	}
+	clock := now
+	store := NewStore(func() time.Time { return clock })
+	if err := store.Apply(got[0]); err != nil {
+		t.Fatal(err)
+	}
+	clock = max.Add(time.Second)
+	if active := store.Blocking(testScope()); len(active) != 0 {
+		t.Fatalf("quota observation still active after cap: %+v", active)
+	}
+}
+
+func TestRateLimitBodiesWithGenericLimitExceededRemainRateLimited(t *testing.T) {
+	if QuotaBody("limit exceeded") {
+		t.Fatal("generic limit exceeded must not be quota")
+	}
+	if !RateLimitBody("limit exceeded") {
+		t.Fatal("generic limit exceeded must still be rate-limit evidence")
+	}
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	got := DetectStandardFailureAt(HTTPFailure{Scope: testScope(), StatusCode: http.StatusForbidden, Body: "limit exceeded"}, now)
+	if len(got) != 1 || got[0].Kind != domain.ObservationRateLimited {
+		t.Fatalf("403 limit exceeded observations = %+v, want rate_limited", got)
 	}
 }

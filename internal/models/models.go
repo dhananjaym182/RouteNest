@@ -9,6 +9,7 @@ package models
 
 import (
 	"routenest/internal/accounts"
+	"routenest/internal/catalogversion"
 	"routenest/internal/domain"
 )
 
@@ -66,6 +67,7 @@ func Edit(fn func(p *domain.AccountPool) bool) bool {
 	changed := fn(accounts.Pool)
 	if changed {
 		accounts.SavePoolLocked()
+		catalogversion.Bump()
 	}
 	accounts.PoolMu.Unlock()
 	return changed

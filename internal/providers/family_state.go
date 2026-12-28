@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"routenest/internal/catalogversion"
 	"sort"
 	"strings"
 	"sync"
@@ -22,11 +23,12 @@ import (
 )
 
 var (
-	familyStateMu           sync.Mutex
-	familyStatePath         string
-	familyStateLoaded       bool
-	familyFamilies          = domain.NewProviderFamilyState()
-	saveProviderFamilyState = providerfamilystore.Save
+	familyStateMu             sync.Mutex
+	familyStatePath           string
+	familyStateLoaded         bool
+	familyFamilies            = domain.NewProviderFamilyState()
+	saveProviderFamilyState   = providerfamilystore.Save
+	pruneTombstonedFamilyRefs = config.PruneProviderFamilyReferences
 )
 
 type providerFamilyJournalPayload struct {
@@ -70,6 +72,7 @@ func saveFamilyStateLocked(state domain.ProviderFamilyState) error {
 	}
 	familyFamilies = state.Clone()
 	familyStateLoaded = true
+	catalogversion.Bump()
 	return nil
 }
 
@@ -610,6 +613,14 @@ func clearFamilyOperation(before domain.ProviderFamilyState) error {
 	return commitFamilyState(clean)
 }
 
+func clearFamilyDefaults(state *domain.ProviderFamilyState, familyID domain.ProviderFamilyID) {
+	for modelID, defaultFamily := range state.DefaultProviderByModel {
+		if defaultFamily == familyID {
+			delete(state.DefaultProviderByModel, modelID)
+		}
+	}
+}
+
 func tombstoneProviderFamily(instanceID string) error {
 	next, err := SnapshotProviderFamilies()
 	if err != nil {
@@ -631,8 +642,15 @@ func tombstoneProviderFamily(instanceID string) error {
 	family.Tombstoned = true
 	family.UpdatedAt = time.Now()
 	next.Families[id] = family
+	clearFamilyDefaults(&next, id)
 	next.PendingOperation = nil
-	return commitFamilyState(next)
+	if err := commitFamilyState(next); err != nil {
+		return err
+	}
+	if err := pruneTombstonedFamilyRefs(id); err != nil {
+		return fmt.Errorf("prune combo references for family %q: %w", id, err)
+	}
+	return nil
 }
 
 // SnapshotFamilyOfferings derives one selectable row per family/raw model and
@@ -754,9 +772,15 @@ func JoinProviderFamily(instanceID domain.ProviderInstanceID, familyID domain.Pr
 	if provider == nil {
 		return ErrProviderNotFound
 	}
+	movedModelIDs := append([]string(nil), provider.ModelIDs...)
+	movedProviderName := provider.Name
 	before, err := SnapshotProviderFamilies()
 	if err != nil {
 		return err
+	}
+	movedOldFamily := before.InstanceFamilies[instanceID]
+	if movedOldFamily == "" {
+		movedOldFamily = provider.FamilyID
 	}
 	family, ok := before.Families[familyID]
 	if !ok || family.Tombstoned {
@@ -767,7 +791,8 @@ func JoinProviderFamily(instanceID domain.ProviderInstanceID, familyID domain.Pr
 	}
 	next := before.Clone()
 	next.InstanceFamilies[instanceID] = familyID
-	if oldFamilyID := provider.FamilyID; oldFamilyID != "" && oldFamilyID != familyID {
+	tombstonedOldFamily := domain.ProviderFamilyID("")
+	if oldFamilyID := movedOldFamily; oldFamilyID != "" && oldFamilyID != familyID {
 		stillUsed := false
 		for otherID, memberFamily := range next.InstanceFamilies {
 			if otherID != instanceID && memberFamily == oldFamilyID {
@@ -780,6 +805,8 @@ func JoinProviderFamily(instanceID domain.ProviderInstanceID, familyID domain.Pr
 			oldFamily.Tombstoned = true
 			oldFamily.UpdatedAt = time.Now()
 			next.Families[oldFamilyID] = oldFamily
+			clearFamilyDefaults(&next, oldFamilyID)
+			tombstonedOldFamily = oldFamilyID
 		}
 	}
 	provider.FamilyID = familyID
@@ -803,5 +830,34 @@ func JoinProviderFamily(instanceID domain.ProviderInstanceID, familyID domain.Pr
 		return err
 	}
 	next.PendingOperation = nil
-	return commitFamilyState(next)
+	if err := commitFamilyState(next); err != nil {
+		return err
+	}
+	if tombstonedOldFamily != "" {
+		if err := pruneTombstonedFamilyRefs(tombstonedOldFamily); err != nil {
+			return fmt.Errorf("prune combo references for family %q: %w", tombstonedOldFamily, err)
+		}
+	}
+	if movedOldFamily != "" && movedOldFamily != familyID {
+		for _, modelID := range movedModelIDs {
+			live, liveErr := remainingFamilyOffering(movedOldFamily, modelID)
+			if liveErr != nil {
+				return fmt.Errorf("check family %q offering after move: %w", movedOldFamily, liveErr)
+			}
+			if live {
+				continue
+			}
+			ref := domain.ModelRemovalRef{
+				ID: modelID, Source: "provider", ProviderID: string(instanceID), Provider: movedProviderName,
+				ProviderFamilyID: movedOldFamily, FamilyModelRemoved: true,
+			}
+			if err := pruneModelReferences(ref, false, false, false); err != nil {
+				return fmt.Errorf("prune stale family combo entries for family %q: %w", movedOldFamily, err)
+			}
+		}
+	}
+	if err := seedUniqueFamilyDefaults(); err != nil {
+		return fmt.Errorf("reseed provider-family defaults after move: %w", err)
+	}
+	return nil
 }

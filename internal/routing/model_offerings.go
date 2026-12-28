@@ -3,8 +3,10 @@ package routing
 import (
 	"slices"
 	"sort"
+	"sync"
 	"time"
 
+	"routenest/internal/catalogversion"
 	"routenest/internal/config"
 	"routenest/internal/domain"
 	"routenest/internal/modelcatalog"
@@ -14,9 +16,53 @@ import (
 	"routenest/internal/zen"
 )
 
+var (
+	offeringsCacheMu      sync.Mutex
+	offeringsCacheVersion uint64
+	offeringsCache        []domain.ModelOffering
+	offeringsCacheValid   bool
+)
+
+func cloneModelOfferings(in []domain.ModelOffering) []domain.ModelOffering {
+	if in == nil {
+		return nil
+	}
+	out := make([]domain.ModelOffering, len(in))
+	for i, offering := range in {
+		out[i] = offering
+		out[i].ThinkingLevels = append([]string(nil), offering.ThinkingLevels...)
+		out[i].InputModalities = append([]string(nil), offering.InputModalities...)
+		out[i].OutputModalities = append([]string(nil), offering.OutputModalities...)
+	}
+	return out
+}
+
 // ModelOfferings includes the same offline built-ins as AllModels, without
 // writing seed models into the persisted catalog or merging provider identities.
+// The projection is cached per catalog generation and cloned on return.
 func ModelOfferings() ([]domain.ModelOffering, error) {
+	version := catalogversion.Current()
+	offeringsCacheMu.Lock()
+	if offeringsCacheValid && offeringsCacheVersion == version {
+		out := cloneModelOfferings(offeringsCache)
+		offeringsCacheMu.Unlock()
+		return out, nil
+	}
+	offeringsCacheMu.Unlock()
+
+	out, err := buildModelOfferings()
+	if err != nil {
+		return nil, err
+	}
+	offeringsCacheMu.Lock()
+	offeringsCache = cloneModelOfferings(out)
+	offeringsCacheVersion = version
+	offeringsCacheValid = true
+	offeringsCacheMu.Unlock()
+	return out, nil
+}
+
+func buildModelOfferings() ([]domain.ModelOffering, error) {
 	offerings, err := providers.SnapshotModelOfferings()
 	if err != nil {
 		return nil, err

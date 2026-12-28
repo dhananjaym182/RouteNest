@@ -2,6 +2,7 @@ package models
 
 import (
 	"errors"
+	"routenest/internal/catalogversion"
 
 	"routenest/internal/accounts"
 	"routenest/internal/domain"
@@ -147,6 +148,9 @@ func RemoveDelistedSource(id, source string) (bool, error) {
 func persistDelistedSourceRemoval(next *domain.AccountPool, removed bool) (bool, error) {
 	if err := accounts.SavePoolCandidateStrictLocked(next); err != nil {
 		return false, err
+	}
+	if removed {
+		catalogversion.Bump()
 	}
 	return removed, nil
 }

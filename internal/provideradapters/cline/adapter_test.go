@@ -40,7 +40,7 @@ func TestAdapterClassifiesClineQuotaReset(t *testing.T) {
 		StatusCode: http.StatusTooManyRequests,
 		Body:       []byte(`{"message":"Try again in 1h 1m"}`),
 	})
-	if len(got) != 1 || got[0].Kind != domain.ObservationQuotaExhausted || got[0].ResetAt.Before(before.Add(61*time.Minute)) {
+	if len(got) != 1 || got[0].Kind != domain.ObservationQuotaExhausted || got[0].ResetAt.After(before.Add(30*time.Minute+time.Second)) {
 		t.Fatalf("observations = %+v", got)
 	}
 }

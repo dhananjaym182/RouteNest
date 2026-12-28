@@ -2,6 +2,7 @@ package providers
 
 import (
 	"log"
+	"routenest/internal/catalogversion"
 	"routenest/internal/models"
 	"sort"
 )
@@ -68,5 +69,6 @@ func syncModels() {
 	if !modelChanged && !stateChanged {
 		return
 	}
+	catalogversion.Bump()
 	log.Printf("provider models synced: %d model(s) from %d enabled provider(s)", len(claimed), len(provs))
 }

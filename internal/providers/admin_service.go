@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"routenest/internal/config"
 	"routenest/internal/connections"
 	"routenest/internal/domain"
 	"routenest/internal/platform"
@@ -277,6 +278,14 @@ func DeleteCustomProvider(id string) error {
 	if _, ok := operationState.InstanceFamilies[domain.ProviderInstanceID(id)]; !ok {
 		return ErrProviderNotFound
 	}
+	removedProvider := Find(id)
+	var removedName string
+	var removedModels []string
+	removedFamily := beforeFamilyState.InstanceFamilies[domain.ProviderInstanceID(id)]
+	if removedProvider != nil {
+		removedName = removedProvider.Name
+		removedModels = append(removedModels, removedProvider.ModelIDs...)
+	}
 	stagedFamilyState, err := stageProviderFamilyOperation(beforeFamilyState, operationState, id, "provider-delete")
 	if err != nil {
 		return err
@@ -295,8 +304,61 @@ func DeleteCustomProvider(id string) error {
 		return fmt.Errorf("tombstone provider family: %w", err)
 	}
 	syncModels() // 清理该 provider 声明的池内模型条目
+	if removedProvider == nil {
+		if err := config.PruneProviderInstanceReferences(id); err != nil {
+			return fmt.Errorf("prune recovered provider references: %w", err)
+		}
+	}
+	if err := pruneDeletedProviderReferences(id, removedName, removedFamily, removedModels); err != nil {
+		return fmt.Errorf("prune deleted provider references: %w", err)
+	}
+	if err := seedUniqueFamilyDefaults(); err != nil {
+		return fmt.Errorf("reseed provider-family defaults: %w", err)
+	}
 	clearProviderRecheck(id)
 	log.Printf("admin: provider deleted id=%s", id)
+	return nil
+}
+
+// pruneDeletedProviderReferences removes combo/route pins that can no longer
+// resolve after a provider instance is deleted. Global references survive when
+// another offering still serves the same model, and family pins survive when a
+// sibling provider in the family still offers it.
+func pruneDeletedProviderReferences(providerID, providerName string, familyID domain.ProviderFamilyID, models []string) error {
+	if len(models) == 0 {
+		return nil
+	}
+	offerings, err := ModelRemovalOfferingsProvider()
+	if err != nil {
+		return err
+	}
+	globalLive := make(map[string]bool, len(models))
+	for _, offering := range offerings {
+		globalLive[offering.ModelID] = true
+	}
+	nameLive := false
+	for _, provider := range List() {
+		if strings.EqualFold(strings.TrimSpace(provider.Name), strings.TrimSpace(providerName)) {
+			nameLive = true
+			break
+		}
+	}
+	for _, modelID := range models {
+		familyLive := false
+		if familyID != "" {
+			familyLive, err = remainingFamilyOffering(familyID, modelID)
+			if err != nil {
+				return err
+			}
+		}
+		ref := domain.ModelRemovalRef{
+			ID: modelID, Source: "provider", ProviderID: providerID, Provider: providerName,
+			ProviderFamilyID: familyID, FamilyModelRemoved: !familyLive,
+		}
+		if err := pruneModelReferences(ref, !globalLive[modelID], true, !nameLive); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"routenest/internal/catalogversion"
 	"routenest/internal/platform"
 )
 
@@ -169,5 +170,6 @@ func EnsureProviderModelPrefixes(providerIDs []string, choosePrefix func(string,
 		return fmt.Errorf("save provider model namespaces: %w", err)
 	}
 	live.Store(next)
+	catalogversion.Bump()
 	return nil
 }

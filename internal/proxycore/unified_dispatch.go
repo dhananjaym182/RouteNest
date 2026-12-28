@@ -268,6 +268,12 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 		reqLog.RequestedReasoningEffort, reqLog.RequestedThinkingBudget = requested.Effort, requested.Budget
 	}
 	mode := cfg.DispatchMode
+	// Combos are always executed through the canonical planner/executor. The
+	// legacy combo loop remains only as a compatibility fallback for old data,
+	// not as a second production execution engine.
+	if isCombo && combo.ID != "free" {
+		mode = config.DispatchModeEnforce
+	}
 	var (
 		plan        routing.CandidatePlan
 		diagnostics routing.PlanDiagnostics
@@ -275,7 +281,8 @@ func startUnifiedDispatch(ctx context.Context, params map[string]any, stream boo
 	if mode != config.DispatchModeLegacy || stream {
 		// Legacy streaming uses a read-only plan only to bound pre-content
 		// retries by eligible routes/credentials, not by model-chain length.
-		plan, diagnostics, err = unifiedPlan(cfg, model, params, combo, isCombo, mode == config.DispatchModeLegacy)
+		readOnly := mode == config.DispatchModeLegacy && (!isCombo || combo.ID == "free")
+		plan, diagnostics, err = unifiedPlan(cfg, model, params, combo, isCombo, readOnly)
 		if err != nil {
 			if mode == config.DispatchModeEnforce {
 				return nil, err

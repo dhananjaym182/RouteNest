@@ -2,6 +2,7 @@ package models
 
 import (
 	"routenest/internal/accounts"
+	"routenest/internal/catalogversion"
 	"routenest/internal/domain"
 )
 
@@ -80,6 +81,7 @@ func Delete(id string) (DeleteOutcome, error) {
 	if err := accounts.SavePoolCandidateStrictLocked(&nextValue); err != nil {
 		return DeleteNotFound, err
 	}
+	catalogversion.Bump()
 	return DeleteDeleted, nil
 }
 

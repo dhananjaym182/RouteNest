@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"routenest/internal/catalogversion"
 	"routenest/internal/platform"
 )
 
@@ -95,6 +96,7 @@ func PublishChecked(c *Proxy) error {
 		return fmt.Errorf("persist proxy config: %w", err)
 	}
 	live.Store(next)
+	catalogversion.Bump()
 	return nil
 }
 

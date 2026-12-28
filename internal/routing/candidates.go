@@ -47,6 +47,9 @@ type CandidatePin struct {
 	// explicit family/instance reference. An explicit provider pin may override
 	// the former, but must reject the latter.
 	Defaulted bool
+	// Repaired marks a stale default that was redirected to the unique
+	// remaining family offering; the resolver persists the repaired default.
+	Repaired bool
 }
 
 func (pin CandidatePin) active() bool {

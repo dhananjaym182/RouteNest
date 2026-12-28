@@ -104,10 +104,9 @@ func MarkProviderSuccess(providerID, model string, credentialID domain.Credentia
 		cleared = true
 	}
 	Mu.Unlock()
-	if !cleared {
-		return
+	if cleared {
+		stickyClearForProvider(providerID)
 	}
-	stickyClearForProvider(providerID)
 	if !providerstate.HasDefault() {
 		return
 	}

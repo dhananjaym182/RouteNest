@@ -5,11 +5,24 @@ import (
 	"strings"
 	"time"
 
+	"routenest/internal/catalogversion"
 	"routenest/internal/domain"
 	"routenest/internal/platform"
 )
 
 var saveModelReferences = SaveProxy
+
+func markComboPruned(combo *domain.ModelCombo) {
+	combo.UpdatedAt = time.Now()
+	combo.Revision++
+	enabled := false
+	for _, entry := range combo.Entries {
+		enabled = enabled || !entry.Disabled
+	}
+	if !enabled {
+		combo.Enabled = false
+	}
+}
 
 // PruneModelReferences removes stale route configuration using a private copy.
 // Global references survive when another offering still serves this logical ID.
@@ -98,14 +111,20 @@ func PruneModelReferences(ref domain.ModelRemovalRef, removeGlobal, removeSource
 		}
 		if len(entries) != len(combo.Entries) {
 			combo.Entries = entries
-			combo.UpdatedAt = time.Now()
-			enabled := false
-			for _, entry := range entries {
-				enabled = enabled || !entry.Disabled
+			markComboPruned(combo)
+		}
+	}
+	if free := next.FreeRouteCombo; free != nil {
+		entries := make([]domain.ComboEntry, 0, len(free.Entries))
+		for _, entry := range free.Entries {
+			if entry.ProviderFamilyID != "" && ref.ProviderFamilyID != "" && entry.ProviderFamilyID == ref.ProviderFamilyID && ref.FamilyModelRemoved && strings.TrimSpace(entry.Model) == ref.ID {
+				continue
 			}
-			if !enabled {
-				combo.Enabled = false
-			}
+			entries = append(entries, entry)
+		}
+		if len(entries) != len(free.Entries) {
+			free.Entries = entries
+			markComboPruned(free)
 		}
 	}
 	if reflect.DeepEqual(before, next) {
@@ -115,5 +134,106 @@ func PruneModelReferences(ref domain.ModelRemovalRef, removeGlobal, removeSource
 		return err
 	}
 	live.Store(next)
+	catalogversion.Bump()
+	return nil
+}
+
+// PruneProviderFamilyReferences removes combo entries explicitly pinned to a
+// family that has been tombstoned. Other combo entries and family pins remain
+// intact. DefaultProviderByModel cleanup is owned by the provider family state.
+func PruneProviderFamilyReferences(familyID domain.ProviderFamilyID) error {
+	if familyID == "" {
+		return nil
+	}
+	Mu.Lock()
+	defer Mu.Unlock()
+	before := heldLocked()
+	next := before.Clone()
+	changed := false
+	for index := range next.Combos {
+		combo := &next.Combos[index]
+		entries := make([]domain.ComboEntry, 0, len(combo.Entries))
+		for _, entry := range combo.Entries {
+			if entry.ProviderFamilyID == familyID {
+				changed = true
+				continue
+			}
+			entries = append(entries, entry)
+		}
+		if len(entries) != len(combo.Entries) {
+			combo.Entries = entries
+			markComboPruned(combo)
+		}
+	}
+	if free := next.FreeRouteCombo; free != nil {
+		entries := make([]domain.ComboEntry, 0, len(free.Entries))
+		for _, entry := range free.Entries {
+			if entry.ProviderFamilyID == familyID {
+				changed = true
+				continue
+			}
+			entries = append(entries, entry)
+		}
+		if len(entries) != len(free.Entries) {
+			free.Entries = entries
+			markComboPruned(free)
+		}
+	}
+	if !changed {
+		return nil
+	}
+	if err := saveModelReferences(platform.ResolveDataPath(ProxyPath, nil), next); err != nil {
+		return err
+	}
+	live.Store(next)
+	catalogversion.Bump()
+	return nil
+}
+
+// PruneProviderInstanceReferences removes combo entries pinned to a provider
+// instance after crash recovery left provider config already deleted.
+func PruneProviderInstanceReferences(providerID string) error {
+	providerID = strings.TrimSpace(providerID)
+	if providerID == "" {
+		return nil
+	}
+	Mu.Lock()
+	defer Mu.Unlock()
+	before := heldLocked()
+	next := before.Clone()
+	changed := false
+	prune := func(combo *domain.ModelCombo) {
+		entries := make([]domain.ComboEntry, 0, len(combo.Entries))
+		for _, entry := range combo.Entries {
+			matched := entry.ProviderFamilyID == "" && strings.TrimSpace(entry.Source) == "provider" && strings.TrimSpace(entry.Provider) == providerID
+			if !matched && entry.ProviderFamilyID == "" {
+				_, namespacedProvider, qualified := next.SplitProviderModel(entry.Model)
+				matched = qualified && namespacedProvider == providerID
+			}
+			if matched {
+				changed = true
+				continue
+			}
+			entries = append(entries, entry)
+		}
+		if len(entries) != len(combo.Entries) {
+			combo.Entries = entries
+			markComboPruned(combo)
+		}
+	}
+	for index := range next.Combos {
+		prune(&next.Combos[index])
+	}
+	if next.FreeRouteCombo != nil {
+		prune(next.FreeRouteCombo)
+	}
+	if !changed {
+		return nil
+	}
+	if err := saveModelReferences(platform.ResolveDataPath(ProxyPath, nil), next); err != nil {
+		return err
+	}
+	live.Store(next)
+	catalogversion.Bump()
 	return nil
 }

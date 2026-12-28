@@ -12,9 +12,11 @@ import (
 	"routenest/internal/admin"
 	"routenest/internal/combos"
 	"routenest/internal/config"
+	"routenest/internal/domain"
 	"routenest/internal/egress"
 	"routenest/internal/platform"
 	"routenest/internal/providers"
+	"routenest/internal/providerstate"
 	"routenest/internal/routing"
 	"routenest/internal/zen"
 	"strings"
@@ -90,6 +92,21 @@ func installPool(t *testing.T, models []Model, accs ...*Account) {
 		accs = []*Account{comboTestAccount("acc1")}
 	}
 	setTestPool(&AccountPool{Accounts: accs, Models: models})
+}
+
+func resetRuntimeAvailability() {
+	providers.ResetRoutingState()
+	if providerstate.HasDefault() {
+		ids := []domain.ProviderInstanceID{"cline", "opencode"}
+		for _, p := range providers.List() {
+			if p.ID != "" {
+				ids = append(ids, domain.ProviderInstanceID(p.ID))
+			}
+		}
+		for _, id := range ids {
+			_, _ = providerstate.Default().ClearMatching(id, func(domain.AvailabilityObservation) bool { return true })
+		}
+	}
 }
 
 func installConfig(t *testing.T, cfg *admin.ProxyConfig) {

@@ -2,9 +2,11 @@ package adminapi
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
+	"routenest/internal/combos"
 	"routenest/internal/domain"
 	"routenest/internal/httpx"
 )
@@ -75,7 +77,11 @@ func (h *Combos) Save(w http.ResponseWriter, r *http.Request) {
 	}
 	saved, err := h.Store.Upsert(combo)
 	if err != nil {
-		httpx.WriteAPI(w, http.StatusBadRequest, httpx.Response{Error: h.localize(r, err)})
+		status := http.StatusBadRequest
+		if errors.Is(err, combos.ErrComboRevisionConflict) {
+			status = http.StatusConflict
+		}
+		httpx.WriteAPI(w, status, httpx.Response{Error: h.localize(r, err)})
 		return
 	}
 	httpx.WriteAPI(w, http.StatusOK, httpx.Response{

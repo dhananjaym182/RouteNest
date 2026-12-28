@@ -251,3 +251,21 @@ func hasAvailabilityObservation(observations []domain.AvailabilityObservation, s
 	}
 	return false
 }
+
+func TestMarkProviderSuccessClearsProviderstateWithoutLegacyCooldown(t *testing.T) {
+	now := time.Now()
+	if err := providerstate.Publish(providerstate.NewStore(func() time.Time { return now })); err != nil {
+		t.Fatal(err)
+	}
+	scope := domain.AvailabilityScope{ProviderID: "p_review", ModelID: "m_review"}
+	if err := providerstate.Default().Apply(domain.AvailabilityObservation{
+		Kind: domain.ObservationRateLimited, Scope: scope, Until: now.Add(time.Hour),
+		Source: "retry-after", Confidence: domain.ConfidenceExplicit,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	MarkProviderSuccess("p_review", "m_review", "")
+	if got := providerstate.Default().Blocking(scope); len(got) != 0 {
+		t.Fatalf("providerstate transient observation was not cleared: %+v", got)
+	}
+}

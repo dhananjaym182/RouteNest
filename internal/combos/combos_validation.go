@@ -39,9 +39,8 @@ func knownModelIDs() map[string]bool {
 		}
 	}
 	for _, p := range providers.List() {
-		if !p.Enabled {
-			continue
-		}
+		// Disabled providers still own a reserved model namespace: a combo may
+		// legitimately keep a disabled entry so it can be re-enabled later.
 		for _, id := range p.ModelIDs {
 			if id != "" {
 				known[id] = true

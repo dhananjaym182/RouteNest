@@ -9,6 +9,7 @@ import (
 	"routenest/internal/budget"
 	"routenest/internal/config"
 	"routenest/internal/domain"
+	"routenest/internal/providerstate"
 )
 
 // A pinned provider (a combo entry with source "provider", or a model@Provider
@@ -129,6 +130,12 @@ func FamilyUnavailableReason(model string, familyID domain.ProviderFamilyID) str
 		}
 		matched++
 		reason := pinBlockLocked(provider, model, now, legacyOwners)
+		if reason == "" && providerstate.HasDefault() {
+			scope := domain.AvailabilityScope{ProviderID: domain.ProviderInstanceID(provider.ID), ModelID: model}
+			if blocked := providerstate.Default().Blocking(scope); len(blocked) > 0 {
+				reason = fmt.Sprintf("model %q is cooling down on provider %q (runtime availability)", model, provider.Name)
+			}
+		}
 		if reason == "" {
 			return fmt.Sprintf("provider family %q became available for model %q; retry the request", familyID, model)
 		}

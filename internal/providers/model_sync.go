@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
+	"routenest/internal/catalogversion"
 	"sync"
 	"time"
 
@@ -75,6 +76,7 @@ func saveProviderRecheckStateLocked() error {
 			log.Printf("provider sync state save failed: %v", err)
 			return err
 		}
+		catalogversion.Bump()
 		return nil
 	}
 	out := make(map[string]providerRecheckState, len(providerRecheckStat))
@@ -87,6 +89,7 @@ func saveProviderRecheckStateLocked() error {
 		log.Printf("provider sync state save failed: %v", err)
 		return err
 	}
+	catalogversion.Bump()
 	return nil
 }
 

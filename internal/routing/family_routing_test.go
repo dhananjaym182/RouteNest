@@ -140,3 +140,20 @@ func TestFreeCompatibilityAliasDelegatesOnlyToManagedRouteRunner(t *testing.T) {
 	}
 	response.Body.Close()
 }
+
+func TestResolveModelReferenceRepairsStaleDefaultToUniqueFamily(t *testing.T) {
+	state := domain.NewProviderFamilyState()
+	state.Families["old"] = domain.ProviderFamily{ID: "old", Name: "Old", Prefix: "old"}
+	state.Families["new"] = domain.ProviderFamily{ID: "new", Name: "New", Prefix: "new"}
+	state.InstanceFamilies["p_new"] = "new"
+	state.DefaultProviderByModel["shared/model"] = "old"
+	offerings := []domain.ModelOffering{{ProviderID: "p_new", ModelID: "shared/model"}}
+
+	modelID, pin, err := resolveModelReference("shared/model", &config.Proxy{}, nil, offerings, state)
+	if err != nil {
+		t.Fatalf("stale default should repair: %v", err)
+	}
+	if modelID != "shared/model" || pin.FamilyID != "new" || !pin.Defaulted {
+		t.Fatalf("resolved = %q pin=%+v, want new-defaulted", modelID, pin)
+	}
+}

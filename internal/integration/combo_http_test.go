@@ -57,6 +57,7 @@ func TestComboChatEndToEndFirstSucceeds(t *testing.T) {
 	cfg.Combos = []ModelCombo{{ID: "c", Name: "C", Enabled: true,
 		Entries: []ComboEntry{{Model: "combo-a"}, {Model: "combo-b"}}}}
 	installConfig(t, cfg)
+	resetRuntimeAvailability()
 	seen := comboHTTPTransport(t, func(req *http.Request, model string) *http.Response {
 		return stubResp(req, http.StatusOK, comboOkCompletion)
 	})
@@ -79,6 +80,7 @@ func TestComboChatEndToEndFallback(t *testing.T) {
 	cfg.Combos = []ModelCombo{{ID: "c", Name: "C", Enabled: true,
 		Entries: []ComboEntry{{Model: "combo-a"}, {Model: "combo-b"}}}}
 	installConfig(t, cfg)
+	resetRuntimeAvailability()
 	comboHTTPTransport(t, func(req *http.Request, model string) *http.Response {
 		if model == "combo-a" {
 			return stubResp(req, http.StatusInternalServerError, `{"error":"boom"}`)
@@ -104,6 +106,7 @@ func TestComboChatDisabledRejected(t *testing.T) {
 	cfg.Combos = []ModelCombo{{ID: "c-off", Name: "Off", Enabled: false,
 		Entries: []ComboEntry{{Model: "combo-a"}}}}
 	installConfig(t, cfg)
+	resetRuntimeAvailability()
 
 	baseURL := protocolTestServer(t)
 	status, body := comboPost(t, baseURL+"/v1/chat/completions",
@@ -125,6 +128,7 @@ func TestComboModelsExposedViaHTTP(t *testing.T) {
 		{ID: "c-off", Name: "Off", Enabled: false, Entries: []ComboEntry{{Model: "combo-a"}}},
 	}
 	installConfig(t, cfg)
+	resetRuntimeAvailability()
 
 	baseURL := protocolTestServer(t)
 	client := &http.Client{Timeout: 5 * time.Second}
@@ -166,6 +170,7 @@ func TestComboResponsesEndToEnd(t *testing.T) {
 	cfg.Combos = []ModelCombo{{ID: "c", Name: "C", Enabled: true,
 		Entries: []ComboEntry{{Model: "combo-a"}, {Model: "combo-b"}}}}
 	installConfig(t, cfg)
+	resetRuntimeAvailability()
 	seen := comboHTTPTransport(t, func(req *http.Request, model string) *http.Response {
 		return stubResp(req, http.StatusOK, comboOkCompletion)
 	})
@@ -188,6 +193,7 @@ func TestComboAnthropicStreamFallbackBeforeContent(t *testing.T) {
 	cfg.Combos = []ModelCombo{{ID: "c", Name: "C", Enabled: true,
 		Entries: []ComboEntry{{Model: "combo-a"}, {Model: "combo-b"}}}}
 	installConfig(t, cfg)
+	resetRuntimeAvailability()
 
 	calls := 0
 	old := egress.Client.Transport
@@ -229,6 +235,7 @@ func TestComboAnthropicStreamNoRestartAfterContent(t *testing.T) {
 	cfg.Combos = []ModelCombo{{ID: "c", Name: "C", Enabled: true,
 		Entries: []ComboEntry{{Model: "combo-a"}, {Model: "combo-b"}}}}
 	installConfig(t, cfg)
+	resetRuntimeAvailability()
 
 	var seen []string
 	old := egress.Client.Transport
@@ -260,6 +267,7 @@ func TestComboChatPreservesToolCalls(t *testing.T) {
 	cfg.Combos = []ModelCombo{{ID: "c", Name: "C", Enabled: true,
 		Entries: []ComboEntry{{Model: "combo-a"}, {Model: "combo-b"}}}}
 	installConfig(t, cfg)
+	resetRuntimeAvailability()
 	comboHTTPTransport(t, func(req *http.Request, model string) *http.Response {
 		return stubResp(req, http.StatusOK,
 			`{"id":"tc","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"SF\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`)

@@ -3,6 +3,7 @@ package providers
 import (
 	"fmt"
 	"log"
+	"routenest/internal/catalogversion"
 	"sort"
 	"strings"
 	"sync"
@@ -93,6 +94,7 @@ func SaveLocked() {
 	if err := providerstore.Save(FilePath, CustomProviders); err != nil {
 		log.Printf("providers save failed: %v", err)
 	}
+	catalogversion.Bump()
 }
 
 // PruneConnectionRefs drops a deleted connection ID from every
@@ -260,6 +262,7 @@ func UpsertChecked(p *CustomProvider) (CustomProvider, error) {
 		}
 	}
 	CustomProviders = next
+	catalogversion.Bump()
 	return *cloneProvider(p), nil
 }
 
@@ -327,6 +330,7 @@ func DeleteChecked(id string) error {
 		return err
 	}
 	CustomProviders = next
+	catalogversion.Bump()
 	var scopes []domain.AvailabilityScope
 	if _, exists := Cooldowns[id]; exists {
 		if scope, ok := legacyCooldownScope(id); ok {

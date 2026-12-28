@@ -2,6 +2,7 @@ package routing
 
 import (
 	"fmt"
+	"log"
 	"strings"
 
 	"routenest/internal/config"
@@ -29,6 +30,11 @@ func ResolveModelReference(raw string) (string, CandidatePin, error) {
 		return "", CandidatePin{}, err
 	}
 	modelID, pin, err := resolveModelReference(raw, cfg, instances, offerings, familyState)
+	if err == nil && pin.Repaired && pin.FamilyID != "" {
+		if repairErr := providers.SetDefaultProviderFamily(strings.TrimSpace(raw), pin.FamilyID); repairErr != nil {
+			log.Printf("routing: persist repaired default family %q for %q: %v", pin.FamilyID, raw, repairErr)
+		}
+	}
 	if err != nil {
 		_, name := providers.SplitPin(raw)
 		matches := 0
@@ -82,6 +88,9 @@ func resolveModelReference(raw string, cfg *config.Proxy, instances []domain.Pro
 		if offering.ModelID == raw {
 			if familyID := familyState.DefaultProviderByModel[raw]; familyID != "" {
 				if !familyOffersModel(familyState, familyID, raw, offerings) {
+					if replacement, ok := uniqueOfferingFamily(familyState, raw, offerings); ok {
+						return raw, CandidatePin{FamilyID: replacement, Defaulted: true, Repaired: true}, nil
+					}
 					return raw, CandidatePin{FamilyID: familyID, Defaulted: true}, fmt.Errorf("configured default provider family %q no longer offers model %q", familyID, raw)
 				}
 				return raw, CandidatePin{FamilyID: familyID, Defaulted: true}, nil
@@ -130,6 +139,25 @@ func familyOffersModel(state domain.ProviderFamilyState, familyID domain.Provide
 		}
 	}
 	return false
+}
+
+func uniqueOfferingFamily(state domain.ProviderFamilyState, modelID string, offerings []domain.ModelOffering) (domain.ProviderFamilyID, bool) {
+	var found domain.ProviderFamilyID
+	for _, offering := range offerings {
+		if offering.ModelID != modelID {
+			continue
+		}
+		familyID := state.InstanceFamilies[offering.ProviderID]
+		family, ok := state.Families[familyID]
+		if !ok || family.Tombstoned {
+			continue
+		}
+		if found != "" && found != familyID {
+			return "", false
+		}
+		found = familyID
+	}
+	return found, found != ""
 }
 
 // ResolveComboEntry converts a qualified reference into the existing raw model

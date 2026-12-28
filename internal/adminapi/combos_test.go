@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"routenest/internal/combos"
 	"routenest/internal/domain"
 	"routenest/internal/httpx"
 )
@@ -272,5 +273,15 @@ func TestCombosCloneLocalizesError(t *testing.T) {
 	}
 	if resp := decodeEnvelope(t, rec); resp.Error != "localized:boom" {
 		t.Fatalf("error = %q", resp.Error)
+	}
+}
+
+func TestCombosSaveRevisionConflictReturns409(t *testing.T) {
+	store := &fakeComboStore{upsertErr: combos.ErrComboRevisionConflict}
+	body := `{"id":"fast","name":"Fast","entries":[{"model":"m1"}],"revision":1}`
+	rec := httptest.NewRecorder()
+	comboHandler(store).Save(rec, httptest.NewRequest(http.MethodPost, "/admin/api/combos/save", strings.NewReader(body)))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409 (%s)", rec.Code, rec.Body.String())
 	}
 }

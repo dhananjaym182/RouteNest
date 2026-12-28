@@ -90,11 +90,12 @@ func RateLimitBody(body string) bool { return rateLimitBody(body) }
 
 func quotaBody(body string) bool {
 	return containsAny(body, "quota", "insufficient", "billing", "payment", "resourceexhausted",
-		"free usage limit", "usage limit", "time limit", "daily limit", "limit exceeded", "exhausted")
+		"resource exhausted", "free usage limit", "usage limit", "time limit", "daily limit",
+		"quota exhausted", "usage exhausted", "allowance exhausted")
 }
 
 func rateLimitBody(body string) bool {
-	return quotaBody(body) || containsAny(body, "rate limit", "too many requests", "limit reached", "overloaded", "busy")
+	return quotaBody(body) || containsAny(body, "rate limit", "too many requests", "limit reached", "limit exceeded", "overloaded", "busy")
 }
 
 // RateLimitCooldown returns the default cooldown for a rate-limit response
@@ -161,13 +162,11 @@ func DetectStandardFailureAt(failure HTTPFailure, now time.Time) []domain.Availa
 		confidence := domain.ConfidenceFallback
 		if reset, ok := parseResetHeaderAt(failure.Header, now); ok {
 			until, source, confidence = reset, "reset-header", domain.ConfidenceExplicit
-			if !quota {
-				if capped := now.Add(CapRateLimitWait(false, reset.Sub(now))); until.After(capped) {
-					until = capped
-				}
+			if capped := now.Add(CapRateLimitWait(quota, reset.Sub(now))); until.After(capped) {
+				until = capped
 			}
 			if kind == domain.ObservationQuotaExhausted {
-				resetAt = reset
+				resetAt = until
 			}
 		} else if retry := ParseRetryAfterAt(failure.Header.Get("Retry-After"), now); retry > 0 {
 			retry = CapRateLimitWait(quota, retry)
@@ -221,9 +220,11 @@ func DetectClineFailure(failure HTTPFailure) []domain.AvailabilityObservation {
 func DetectClineFailureAt(failure HTTPFailure, now time.Time) []domain.AvailabilityObservation {
 	if failure.StatusCode == http.StatusTooManyRequests {
 		if reset, ok := parseClineResetAt(failure.Body, now); ok {
-			return []domain.AvailabilityObservation{observation(domain.ObservationQuotaExhausted, failure, reset, reset, "body", domain.ConfidenceExplicit)}
+			until := now.Add(CapRateLimitWait(true, reset.Sub(now)))
+			return []domain.AvailabilityObservation{observation(domain.ObservationQuotaExhausted, failure, until, until, "body", domain.ConfidenceExplicit)}
 		}
-		return []domain.AvailabilityObservation{observation(domain.ObservationQuotaExhausted, failure, now.Add(time.Hour), time.Time{}, "fallback", domain.ConfidenceFallback)}
+		until := now.Add(CapRateLimitWait(true, time.Hour))
+		return []domain.AvailabilityObservation{observation(domain.ObservationQuotaExhausted, failure, until, time.Time{}, "fallback", domain.ConfidenceFallback)}
 	}
 	if failure.StatusCode == http.StatusPaymentRequired {
 		return []domain.AvailabilityObservation{observation(domain.ObservationQuotaExhausted, failure, now.Add(30*time.Minute), time.Time{}, "fallback", domain.ConfidenceFallback)}

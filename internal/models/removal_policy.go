@@ -1,6 +1,9 @@
 package models
 
-import "routenest/internal/domain"
+import (
+	"routenest/internal/catalogversion"
+	"routenest/internal/domain"
+)
 
 // OfferingRemovalReserved reads an already-locked pool. Only builtin providers
 // need reservations; custom providers own their persisted model declarations.
@@ -38,6 +41,7 @@ func ReserveOfferingRemoval(pool *domain.AccountPool, input domain.ModelRemovalR
 	}
 	next := append([]domain.ModelRemovalRef(nil), pool.RemovedModelOfferings...)
 	pool.RemovedModelOfferings = append(next, ref)
+	catalogversion.Bump()
 	return true
 }
 

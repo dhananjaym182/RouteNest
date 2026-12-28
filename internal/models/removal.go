@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"routenest/internal/accounts"
+	"routenest/internal/catalogversion"
 	"routenest/internal/config"
 	"routenest/internal/domain"
 )
@@ -125,5 +126,6 @@ func reconcileRemoval(ref domain.ModelRemovalRef, claims []ProviderClaim, delist
 	if err := accounts.SavePoolCandidateStrictLocked(p); err != nil {
 		return false, protected, err
 	}
+	catalogversion.Bump()
 	return removed, protected, nil
 }

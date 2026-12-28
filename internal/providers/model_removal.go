@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"routenest/internal/catalogversion"
 	"routenest/internal/config"
 	"routenest/internal/domain"
 	"routenest/internal/modelcatalog"
@@ -241,6 +242,7 @@ func removeProviderDeclarationStrict(providerID, modelID string) error {
 		return fmt.Errorf("persist provider declaration: %w", err)
 	}
 	CustomProviders = next
+	catalogversion.Bump()
 	return nil
 }
 
