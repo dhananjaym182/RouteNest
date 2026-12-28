@@ -290,9 +290,9 @@ try {
       step = label + ': inspect unified credential inventory';
       check(await page.locator('#configurationCredentials').isVisible() && !await page.locator('#keysList').isVisible(), 'Provider Credentials shows the unified inventory separately from Client API Keys');
       step = label + ': open API provider editor';
-      await page.locator('#tab-credentials button[onclick="openProviderSetup()"]').click();
+      await page.locator('#tab-credentials button[onclick="openProviderSetup()"]').first().click();
       await page.locator('#providerSetup.open').waitFor();
-      await page.locator('[data-setup-kind="api"]').click();
+      await page.locator('[data-setup-kind="api"]').first().click();
       await page.locator('#providerEditor.open').waitFor();
       check(await page.evaluate(() => location.hash === '#providers') && await page.locator('#provKey').getAttribute('type') === 'password', 'Connect account opens the existing masked provider editor');
       await page.evaluate(() => { hideProviderEditor(); showPageSubTab('providers', 'inventory'); });
@@ -609,8 +609,8 @@ try {
       result.cases.push({ theme, width, checks: result.checks - beforeChecks });
       console.error('Verified provider setup ' + label + '.');
     } catch (error) {
-      result.failures.push({ step, errorType: error.name });
-      console.error('Provider setup failed at ' + step + ' (' + error.name + ').');
+      result.failures.push({ step, errorType: error.name, errorMessage: String(error && error.message || error) });
+      console.error('Provider setup failed at ' + step + ' (' + error.name + '): ' + (error && (error.stack || error.message) || error));
     } finally {
       if (releaseCatalogue) releaseCatalogue();
       for (const release of [releaseConnectionRead, releaseZenRead, releaseLoginStart, releaseLoginStatus]) if (release) release();
