@@ -2,6 +2,19 @@
 
 Notable user-facing changes are grouped by release, newest first. Beta releases are previews, not stable releases.
 
+## [0.5.20] - 2026-12-28
+
+### Fixed
+
+- Admin console readability and mobile layout: Models & Offerings metadata is at least 12px on desktop tables and mobile cards, mobile cards use compact inline metadata and load 10 offerings at a time, and buttons, links and disclosure summaries keep 40px touch targets. Security subtabs wrap on phones instead of clipping, the request-detail header wraps cleanly, sortable provider headers meet the desktop target size, and Provider Health defaults to needs-attention items when any exist.
+- Page headings are now semantic (`<h1>` page titles, `<h2>` section headings). The credentials page title follows the active subtab (Accounts & Credentials or Client API Keys), and the quota empty state includes a Connect provider action.
+- Language switching no longer leaks English or Chinese labels: login password placeholder and Forgot password link translate, provider auth kinds and summary labels localize, provider tabs and the managed free-route combo name localize, and About privacy text with inline code restores Chinese correctly.
+- Combo saves use an optimistic revision check: an outdated revision returns HTTP 409 and the console reloads instead of overwriting a newer edit. Legacy revision 0 saves remain accepted; toggles and prune operations advance the revision.
+- Deleting a provider or tombstoning a provider family clears stale family defaults and prunes pinned combo entries, including the managed free route. Joining another family cleans up the old family and reseeds defaults. Stale defaults redirect to the unique remaining family offering and are persisted.
+- Disabled provider model IDs remain valid combo targets so entries can survive until the provider is re-enabled. Crash recovery prunes references to providers that were already deleted.
+- Routing model-offering projections are cached per catalog generation and cloned on return; configuration, provider, family, model and removal mutations bump the generation so cached offerings stay fresh.
+- Rate-limit detection recognizes `resource exhausted` variants as quota signals, keeps `limit exceeded` as a transient rate limit, and caps Cline reset windows consistently.
+
 ## [0.5.19] - 2026-12-27
 
 ### Fixed

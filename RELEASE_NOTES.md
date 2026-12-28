@@ -1,10 +1,13 @@
-# RouteNest — transient rate-limit retry and cooldown fixes
+# RouteNest — console readability, combo safety and catalog freshness
 
-**Stable release.** Generic `"Too many requests"` responses retry the same
-provider briefly before moving on, quota/free-usage limits still skip the
-provider, successful calls clear stale transient cooldowns, and family errors
-explain when a model is cooling down instead of claiming it has no enabled
-route. Back up your data before upgrading. Desktop builds remain unsigned.
+**Stable release.** The admin console has clearer typography, compact mobile
+model cards, full-size touch targets, visible security tabs on phones and
+semantic page headings, with translation leaks fixed across login, providers,
+combos and About. Combo saves now reject stale edits with a revision check,
+provider and provider-family deletions clean up defaults and pinned combo
+entries, stale defaults repair themselves, and routing catalog caches expire
+whenever configuration changes. Back up your data before upgrading. Desktop
+builds remain unsigned.
 
 ## Documentation
 
@@ -18,21 +21,36 @@ route. Back up your data before upgrading. Desktop builds remain unsigned.
 
 ## Highlights
 
-- **Same-provider retry for transient 429s.** For example, TokenRouter's
-  `"Too many requests. Please try again later."` now replays the same provider
-  and model up to two times with 1s/2s backoff instead of immediately disabling
-  the route. After exhaustion, only a short 5-second cooldown applies, and long
-  `Retry-After` values are capped rather than disabling for 30 minutes.
-- **Quota responses are not retried.** `FreeUsageLimitError` and quota/usage/time
-  limit responses still skip the provider and move to the next combo entry,
-  while honoring quota reset or retry-after evidence.
-- **Successful calls clear stale cooldowns.** A successful retry or provider
-  Test clears transient cooldown state for that provider/model, so a working
-  route is not left blocked.
-- **Clearer family errors.** Provider-family failures now report the real
-  blocker, such as `cooling down until ...`, instead of the misleading `has no
-  enabled route` message. Both legacy and enforce dispatch paths share the
-  same retry and cooldown policy.
+- **Readable, touch-friendly admin console.** Models & Offerings metadata is at
+  least 12px on desktop tables and mobile cards. Mobile cards show compact
+  inline metadata, load 10 offerings initially and keep buttons, links and
+  disclosure summaries at a 40px touch target. Security subtabs wrap instead
+  of clipping on phones, the request-detail header no longer splits its title,
+  sortable provider headers meet the desktop target size, and Provider Health
+  opens on needs-attention items when there are any.
+- **Semantic headings and consistent page titles.** Every page now uses an
+  `<h1>` for its title and `<h2>` for section headings. The Accounts & Credentials
+  title changes to Client API Keys on the client-keys subtab, matching the
+  topbar, and the quota empty state offers a Connect provider action.
+- **Language switching without leaks.** The login password placeholder and
+  Forgot password link translate, provider auth and summary labels translate in
+  both directions, managed combo names and provider tabs localize, and About
+  privacy bullets with inline code switch back to Chinese correctly.
+- **Optimistic combo revisions.** Saving a combo with an outdated revision now
+  returns HTTP 409 and prompts the console to reload instead of overwriting a
+  newer edit. Revision 0 remains accepted for older clients, and toggles and
+  prunes advance the revision.
+- **Provider and family cleanup.** Deleting a provider or tombstoning a family
+  now clears stale family defaults and prunes pinned combo entries. Lingering
+  managed free-route entries are pruned too, joining a different family cleans
+  up the old family and reseeds defaults, and stale defaults redirect and
+  persist to the unique remaining family offering.
+- **Catalog cache invalidation.** Routing model-offering projections are cached
+  per catalog generation and cloned on return; config, provider, family, model
+  and removal changes bump the generation so cached offerings never go stale.
+- **Rate-limit evidence refinements.** `resource exhausted` variants are treated
+  as quota signals, `limit exceeded` remains a transient rate limit, and Cline
+  reset windows are capped consistently.
 
 ## Downloads
 
