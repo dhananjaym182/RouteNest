@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const TABS = ['dashboard', 'providers', 'credentials', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'];
+const TABS = ['dashboard', 'providers', 'credentials', 'client-keys', 'network', 'models', 'routing', 'combos', 'logs', 'quota', 'health', 'security', 'settings', 'updates', 'about', 'quickstart'];
 const ALIASES = { global: 'providers', accounts: 'credentials', import: 'credentials', upstreams: 'network' };
 const AUTH_COOKIE = 'cline_admin_session';
 const CSRF_COOKIE = 'routenest_admin_csrf';
